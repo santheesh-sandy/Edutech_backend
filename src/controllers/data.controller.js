@@ -26,7 +26,9 @@ export function dataController({ data, accounts }) {
       // the answer depends on who asks (video links for enrolled learners): never cached
       // a caller sending the tag of its last answer gets "304 not changed" when nothing changed (checked here:
       // browsers send no-cache with these requests, so the automatic Express check would not apply)
-      const body = JSON.stringify(await data.courseCatalog(req.ctx));
+      let body = JSON.stringify(await data.courseCatalog(req.ctx));
+      // the list is kept for a minute: its links may hold the local PUBLIC_API_URL (public-url.middleware)
+      if (req.linkBase) body = body.split(req.linkBase.from + '/api/').join(req.linkBase.to + '/api/');
       const etag = 'W/"' + createHash('sha1').update(body).digest('base64url') + '"';
       res.set({ 'Cache-Control': 'private, no-store', Vary: 'Origin, Authorization', ETag: etag });
       if (req.get('if-none-match') === etag) return res.status(304).end();

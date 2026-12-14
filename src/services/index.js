@@ -10,6 +10,7 @@ import { createPaymentService } from './payment.service.js';
 import { createChatService } from './chat.service.js';
 import { createFormService } from './form.service.js';
 import { createWebsiteService } from './website.service.js';
+import { createCourseSyncService } from './course-sync.service.js';
 import { createWebsiteAdminService } from './website-admin.service.js';
 import { createAdminReportService } from './admin-report.service.js';
 import { createCourseMediaService } from './course-media.service.js';
@@ -19,16 +20,18 @@ export function createServices({ config, mailer = createMailer(config) }) {
   const s3 = createS3Service(config);
   const courses = createCourseService({ config, s3 });
   const payments = createPaymentService({ config });
+  const data = createDataService({ courses });
   return {
     mailer, auth, s3, courses, payments,
     forms: createFormService({ config, mailer, payments }),
-    data: createDataService({ courses }),
+    data,
+    courseSync: createCourseSyncService({ s3, data }),
     accounts: createAccountService(),
     storage: createStorageService({ config, limit: auth.limit }),
     chat: createChatService({ config, auth }),
-    website: createWebsiteService({ auth, config }),
+    website: createWebsiteService({ auth, config, courseService: courses }),
     websiteAdmin: createWebsiteAdminService(),
     adminReports: createAdminReportService(),
-    courseMedia: createCourseMediaService({ config, s3 }),
+    courseMedia: createCourseMediaService({ config, s3, courses }),
   };
 }

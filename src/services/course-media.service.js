@@ -3,6 +3,7 @@
 //   receive() the same file sent through the backend instead (the browser could not reach S3: bucket CORS), streamed on
 //   finish()  checks the file is in S3 with the right size → status "uploaded"; the lesson keeps fileUrl
 //   list()    the uploads of a course
+// A course photo (part "cover") goes to course-image/<course number>.jpg: course.service shows it as the course picture.
 // Learners never get the S3 address itself: course.service turns it into short-lived /api/media links for enrolled
 // learners and staff only.
 import { Course, CourseMediaFile } from '../models/index.js';
@@ -13,14 +14,15 @@ const VIDEO = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'vi
 const DOCS = { pdf: 'application/pdf', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
-const PARTS = ['lesson', 'module-video', 'material'];
+const PARTS = ['lesson', 'module-video', 'material', 'cover'];
+const PICS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 // one folder or file name in S3: no slashes or odd characters
 const seg = (v, max = 80) => String(v || '').normalize('NFKC').replace(/[\\/\u0000-\u001f<>:"|?*#%{}^~[\]`]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 const two = (n) => String(n).padStart(2, '0');
 const stamp = (d) => d.getUTCFullYear() + two(d.getUTCMonth() + 1) + two(d.getUTCDate()) + '-' + two(d.getUTCHours()) + two(d.getUTCMinutes()) + two(d.getUTCSeconds());
 const fileOf = (name) => { const n = seg(name, 120).replace(/\s+/g, '-'); return n || 'file'; };
 
-export function createCourseMediaService({ config, s3 }) {
+export function createCourseMediaService({ config, s3, courses }) {
   const maxBytes = () => (config.aws.maxUploadMB || 4096) * 1048576;
 
   // the folder this course's files are in: the one its other S3 files use, else its title
@@ -40,6 +42,7 @@ export function createCourseMediaService({ config, s3 }) {
     if (!s3.configured) throw new ApiError(503, 'Amazon S3 is not set up on the server (AWS keys missing).', 's3_off');
     const courseNumber = parseInt(b.courseNumber, 10), part = PARTS.includes(b.part) ? b.part : 'lesson';
     if (!(courseNumber > 0)) throw new ApiError(400, 'Which course is this file for?', 'bad_request');
+    if (part === 'cover') return startCover(ctx, courseNumber, b);
     const moduleNumber = part === 'material' ? null : parseInt(b.moduleNumber, 10);
     if (part !== 'material' && !(moduleNumber > 0)) throw new ApiError(400, 'Which module is this file for?', 'bad_request');
     const lessonNumber = part === 'lesson' ? parseInt(b.lessonNumber, 10) || null : null;
@@ -55,6 +58,22 @@ export function createCourseMediaService({ config, s3 }) {
     const where = part === 'material' ? 'materials' : `Module ${two(moduleNumber)}/${kind === 'video' ? 'videos' : 'documents'}`;
     const s3Key = `${folder}/${where}/${stamp(now)}-${part === 'module-video' ? 'explanation-' : ''}${fileOf(b.fileName)}`;
     const doc = { courseNumber, courseTitle: title, moduleNumber, lessonNumber, part, kind, fileName: seg(b.fileName, 200), contentType, size,
+      s3Key, fileUrl: s3.urlOf(s3Key), status: 'uploading', via: 'direct', uploadedBy: toObjectId(ctx.uid), uploadedByEmail: ctx.email || null, createdAt: now };
+    const { insertedId } = await CourseMediaFile.collection.insertOne(doc);
+    return { id: String(insertedId), s3Key, fileUrl: doc.fileUrl, contentType, uploadUrl: await s3.uploadUrl(s3Key, contentType) };
+  }
+
+  // the course photo: always <folder>/<course number>.<ext>, so a new upload replaces the old one
+  async function startCover(ctx, courseNumber, b) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(String(b.fileName || '')) || [])[1]?.toLowerCase() || '';
+    if (!PICS[ext]) throw new ApiError(400, 'Upload a .jpg, .png or .webp picture.', 'bad_type');
+    const size = +b.size;
+    if (!(size > 0)) throw new ApiError(400, 'The file is empty.', 'bad_request');
+    if (size > 5 * 1048576) throw new ApiError(413, 'The picture is larger than 5 MB.', 'too_large');
+    const c = await Course.collection.findOne({ courseNumber }, { projection: { title: 1 } });
+    const now = new Date(), contentType = PICS[ext];
+    const s3Key = `${config.aws.coverFolder || 'course-image'}/${courseNumber}.${ext === 'jpeg' ? 'jpg' : ext}`;
+    const doc = { courseNumber, courseTitle: (c && c.title) || seg(b.courseTitle) || '', moduleNumber: null, lessonNumber: null, part: 'cover', kind: 'image', fileName: seg(b.fileName, 200), contentType, size,
       s3Key, fileUrl: s3.urlOf(s3Key), status: 'uploading', via: 'direct', uploadedBy: toObjectId(ctx.uid), uploadedByEmail: ctx.email || null, createdAt: now };
     const { insertedId } = await CourseMediaFile.collection.insertOne(doc);
     return { id: String(insertedId), s3Key, fileUrl: doc.fileUrl, contentType, uploadUrl: await s3.uploadUrl(s3Key, contentType) };
@@ -90,7 +109,10 @@ export function createCourseMediaService({ config, s3 }) {
       throw new ApiError(409, 'The file did not arrive in Amazon S3 completely. Please upload it again.', 'not_uploaded');
     }
     await CourseMediaFile.collection.updateOne({ _id: d._id }, { $set: { status: 'uploaded', uploadedAt: d.uploadedAt || new Date() }, $unset: { error: '' } });
-    return { id: String(d._id), status: 'uploaded', fileUrl: d.fileUrl, s3Key: d.s3Key, size: d.size };
+    const out = { id: String(d._id), status: 'uploaded', fileUrl: d.fileUrl, s3Key: d.s3Key, size: d.size };
+    // a course photo: shown at once (the list of course-image/ files is read again), at its new link
+    if (d.part === 'cover') { if (courses) courses.forgetCovers(); out.imageUrl = `${config.publicUrl}/api/course-image/${d.courseNumber}?v=${Date.now().toString(36)}`; }
+    return out;
   }
 
   async function list(q = {}) {

@@ -306,7 +306,8 @@ export function createDataService({ courses }) {
   const forgetCourses = () => { kept = null; };
   async function readCourses() {
     const docs = await withParts(await TABLES.site_courses.model.find(PORTAL_COURSE).sort({ courseNumber: 1 }).lean());
-    return docs.map((d) => courses.imageLink(toRow('site_courses', d, 'courseNumber,content,isDeleted')));
+    const map = await courses.coverMap();
+    return Promise.all(docs.map((d) => courses.imageLink(toRow('site_courses', d, 'courseNumber,content,isDeleted'), map)));
   }
   async function courseCatalog(ctx) {
     if (!kept || Date.now() - kept.at > 60000) {
@@ -344,5 +345,5 @@ export function createDataService({ courses }) {
     return { questions, profiles, progress, staff, payments, avatar: ownProfile?.profilePhoto || null };
   }
 
-  return { read, add, save, change, remove, courseCatalog, learnerDashboard, staffDashboard };
+  return { read, add, save, change, remove, courseCatalog, learnerDashboard, staffDashboard, forgetCourses };
 }

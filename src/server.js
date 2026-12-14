@@ -7,8 +7,13 @@ loadDotEnv();
 const config = readConfig();
 await connect(config.mongoUri, config.dbName);
 const { app, services } = createApp({ config });
+// courses with "add new S3 files automatically" on (Admin → Courses → Sync from S3) get them every 10 minutes
+services.courseSync.startAuto(+(process.env.S3_SYNC_MINUTES || 10));
 const server = app.listen(config.port, config.host, () => {
   console.log(`InGage backend → ${config.publicUrl}  (MongoDB database "${config.dbName}")`);
+  if (/localhost|127\.0\.0\.1/.test(config.publicUrl) && process.env.NODE_ENV === 'production') {
+    console.warn('WARNING: PUBLIC_API_URL is a local address. Set PUBLIC_API_URL=https://<your site> in .env (links use the site address meanwhile).');
+  }
   console.log(`Allowed sites: ${config.allowedOrigins.join(', ') || '(none)'}`);
   if (!config.smtpUrl) console.log('SMTP_URL is not set: account emails are printed here instead of being sent.');
   if (!config.googleClientId) console.log('GOOGLE_CLIENT_ID is not set: "Continue with Google" is switched off.');

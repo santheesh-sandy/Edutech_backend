@@ -151,7 +151,7 @@ test('Admin: a new course gets a public page; edits show there; old addresses ke
   assert.equal(p.image, undefined);
   await save(101, { ...data, coverImage: 'data:image/png;base64,iVBORw0KGgo=' });
   p = (await coursePage('cloud-and-devops-basics')).body.data;
-  assert.match(p.image, /\/api\/course-image\/101\?v=\d+$/);
+  assert.match(p.image, /\/api\/course-image\/101\?v=[0-9a-z]+$/);
   // a save that does not mention the page keeps it
   await save(101, { ...data, fee: 2500 });
   assert.equal((await coursePage('cloud-and-devops-basics')).body.data.price, 2500);

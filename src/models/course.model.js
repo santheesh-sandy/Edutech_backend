@@ -11,7 +11,7 @@ import { opts, model, Mixed, ObjectId } from './model-base.js';
 
 // fields that describe the record, not the course content (everything else is content)
 export const COURSE_RECORD_FIELDS = ['_id', 'courseNumber', 'isDeleted', 'isBuiltIn', 'updatedAt', 'updatedBy', 'moduleCount', 'capstoneCount',
-  'courseType', 'sortOrder', 'slugAliases', 'slugKeywords', 'pageModules', 'pageProjects', 'createdAt'];
+  'courseType', 'sortOrder', 'slugAliases', 'slugKeywords', 'pageModules', 'pageProjects', 'createdAt', 's3AutoSync', 'lastS3Sync'];
 // public page fields Admin edits with the course: sent to staff only, and kept when a save does not mention them
 export const COURSE_PAGE_FIELDS = ['slug', 'pageImage', 'pageDescription', 'level'];
 export const PAGE_ONLY_TYPES = ['google', 'jobRole'];

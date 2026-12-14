@@ -1,7 +1,7 @@
 // Amazon S3 (course videos and slides, bucket AWS_S3_BUCKET, e.g. "ingage-lms" in ap-south-1).
 // With AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY set, every file is opened through a short-lived signed link, so the
 // bucket can be private. Without them the plain S3 address is used (the bucket must then allow public reads).
-import { S3Client, GetObjectCommand, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand, HeadObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const S3_URL = /^https:\/\/([a-z0-9.-]+?)\.s3(?:[.-]([a-z0-9-]+))?\.amazonaws\.com\/(.+)$/i;
@@ -40,6 +40,24 @@ export function createS3Service(config) {
       if (!client) return null;
       try { const r = await client.send(new HeadObjectCommand({ Bucket: a.bucket, Key: key })); return { size: r.ContentLength, contentType: r.ContentType }; }
       catch (e) { if (e && (e.name === 'NotFound' || (e.$metadata && e.$metadata.httpStatusCode === 404))) return null; throw e; }
+    },
+    // the objects in a folder ("course-image/"): [{ key, etag, lastModified }] (needs s3:ListBucket); [] without AWS keys
+    async list(prefix) {
+      if (!client) return [];
+      const out = [];
+      let token;
+      do {
+        const r = await client.send(new ListObjectsV2Command({ Bucket: a.bucket, Prefix: prefix, ContinuationToken: token }));
+        for (const o of r.Contents || []) out.push({ key: o.Key, etag: String(o.ETag || '').replace(/"/g, ''), lastModified: o.LastModified ? +new Date(o.LastModified) : 0 });
+        token = r.IsTruncated ? r.NextContinuationToken : undefined;
+      } while (token && out.length < 5000);
+      return out;
+    },
+    // a signed link straight to S3 for reading one object (keyPath as written in a link), valid from signingDate for
+    // expiresIn seconds; the plain S3 address without AWS keys (the bucket must then allow public reads)
+    async signedGet(keyPath, expiresIn, signingDate) {
+      if (!client) return `https://${a.bucket}.s3.${a.region}.amazonaws.com/${keyPath}`;
+      return getSignedUrl(client, new GetObjectCommand({ Bucket: a.bucket, Key: keyOf(keyPath) }), { expiresIn, signingDate });
     },
     // where the browser should fetch the object now
     async openUrl(keyPath) {

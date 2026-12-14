@@ -12,6 +12,7 @@ import { seedWebsite } from '../scripts/seed-website.js';
 import { mergePrograms } from '../scripts/merge-programs.js';
 import { LearnerProgress, StaffMember, OnlinePayment, Course, CareerHubRecord, PaymentError, LearnerEnrollment } from '../src/models/index.js';
 import { toObjectId } from '../src/utils/ids.js';
+import jwt from 'jsonwebtoken';
 import { financialYear, nextInvoiceNumber } from '../src/services/invoice-number.js';
 
 const ORIGIN = 'http://localhost:5173';
@@ -37,7 +38,8 @@ before(async () => {
     CCAVENUE_MERCHANT_ID: '123456', CCAVENUE_ACCESS_CODE: 'AVTEST00AA00AA', CCAVENUE_WORKING_KEY: WK,
     AWS_ACCESS_KEY_ID: 'AKIATESTTESTTESTTEST', AWS_SECRET_ACCESS_KEY: 'testsecret/testsecret/testsecret12345678', AWS_S3_BUCKET: 'ingage-lms', AWS_REGION: 'ap-south-1',
   });
-  const { app } = createApp({ config, mailer: createMailer(config, () => {}), log: () => {} });
+  const { app, services } = createApp({ config, mailer: createMailer(config, () => {}), log: () => {} });
+  services.s3.list = async () => []; // the test AWS keys are fake: no S3 course-image/ files
   server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
   base = 'http://127.0.0.1:' + server.address().port;
@@ -72,10 +74,13 @@ const withTokens = (res) => { const c = cookiesOf(res); return res.body && typeo
 
 // sign-up does not sign in: sign up, then log in
 const signup = async (email) => { await call('/auth/v1/signup', { body: { email, password: 'Passw0rd1' } }); return (await call('/auth/v1/login', { body: { email, password: 'Passw0rd1' } })).body; };
-const s3Links = (x) => (JSON.stringify(x).match(/amazonaws\.com/g) || []).length;
-const mediaLinks = (x) => JSON.stringify(x).match(/\/api\/media\/[^"]+/g) || [];
+// S3 addresses that would work for ever (no signature) / signed S3 links (they expire)
+const s3Links = (x) => (JSON.stringify(x).match(/https:\/\/[^"]*amazonaws\.com\/[^"?]*(?="|\?(?![^"]*X-Amz-Signature))/g) || []).length;
+const mediaLinks = (x) => JSON.stringify(x).match(/https:\/\/ingage-lms\.s3\.ap-south-1\.amazonaws\.com\/[^"]+X-Amz-Signature=[^"]+/g) || [];
 
 let learner, other, staff;
+// an /api/media token as the server made them before signed S3 links (course 2's folder "PCB+Design")
+const mediaTokenOf = async (who, c) => jwt.sign({ c, u: who.user.id, p: ['PCB+Design'] }, config.jwtSecret, { algorithm: 'HS256', expiresIn: 3600 });
 
 test('seed: every course is in MongoDB, seeding again keeps edits', async () => {
   const again = await seedCourses({ quiet: true });
@@ -112,18 +117,25 @@ test('videos: no S3 link for visitors or learners not enrolled; titles still sho
   }
 });
 
-test('videos: an enrolled learner gets server media links that open S3 through a signed link', async () => {
+test('videos: an enrolled learner gets signed S3 links (straight to AWS); the old /api/media links still work', async () => {
   await LearnerProgress.updateOne({ userId: toObjectId(learner.user.id) }, { $set: { enrollments: [{ courseNumber: 2, transactionId: 't', amountPaid: 1 }] } }, { upsert: true });
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: learner.access_token });
   const pcb = rows.body.find((r) => r.courseNumber === 2), ev = rows.body.find((r) => r.courseNumber === 8);
-  assert.equal(s3Links(pcb), 0, 'still no raw S3 address');
+  assert.equal(s3Links(pcb), 0, 'no S3 address without a signature');
   const links = mediaLinks(pcb);
-  assert.ok(links.length > 10, 'PCB lessons have media links');
+  assert.ok(links.length > 10, 'PCB lessons have signed S3 links');
+  const signedVideo = new URL(links.find((l) => /Videos/.test(l)));
+  assert.match(decodeURIComponent(signedVideo.pathname), /^\/PCB Design\/Videos\//);
+  assert.equal(+signedVideo.searchParams.get('X-Amz-Expires'), 6 * 3600, 'valid for MEDIA_LINK_HOURS');
+  assert.deepEqual(mediaLinks((await call('/rest/v1/course-catalog', { method: 'GET', token: learner.access_token })).body.find((r) => r.courseNumber === 2)), links, 'the same links when asked again');
   assert.equal(mediaLinks(ev).length, 0, 'not enrolled in EV: no links there');
   const asked = (r) => r.content.curriculum.flatMap((m) => m.quiz || []).filter((x) => x.question);
   assert.ok(asked(pcb).length > 0 && asked(pcb)[0].options.length > 1, 'full quiz for an enrolled learner');
   assert.equal(asked(ev).length, 0, 'quiz of another course stays locked');
-  const video = links.find((l) => /Videos/.test(l));
+  // an /api/media link (pages opened before this change, course 1's folder) still opens S3
+  const token = await mediaTokenOf(learner, 2);
+  const keyPath = decodeURIComponent(signedVideo.pathname.slice(1)).split('/').map((x) => encodeURIComponent(x).replace(/%20/g, '+')).join('/');
+  const video = `/api/media/${token}/${keyPath}`;
   const open = await call(video, { method: 'GET' });
   assert.equal(open.status, 302);
   const to = new URL(open.headers.get('location'));
@@ -131,7 +143,6 @@ test('videos: an enrolled learner gets server media links that open S3 through a
   assert.ok(to.searchParams.get('X-Amz-Signature'), 'signed S3 link (AWS keys set)');
   assert.match(decodeURIComponent(to.pathname), /^\/PCB Design\/Videos\//, 'key decoded from the link');
   // the token only opens this course's folder, and an edited / bad token is refused
-  const token = video.split('/')[3];
   assert.equal((await call(`/api/media/${token}/Cyber+Security/x.mp4`, { method: 'GET' })).status, 403);
   assert.equal((await call(`/api/media/${token}x/PCB+Design/x.mp4`, { method: 'GET' })).status, 403);
   assert.equal((await call(`/api/media/${token}/PCB+Design/../Cyber/x.mp4`, { method: 'GET' })).status, 403);
@@ -142,7 +153,9 @@ test('videos: an enrolled learner gets server media links that open S3 through a
 test('videos: staff get links for every course (Admin)', async () => {
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: staff.access_token });
   assert.ok(mediaLinks(rows.body.find((r) => r.courseNumber === 8)).length > 0);
-  assert.match(rows.body.find((r) => r.courseNumber === 1).content.mediaBaseUrl, /\/api\/media\/.+\/IT\+Network\+System\+Administrator\/$/);
+  const c1 = rows.body.find((r) => r.courseNumber === 1).content;
+  assert.match(c1.mediaBaseUrl, /\/api\/media\/.+\/IT\+Network\+System\+Administrator\/$/);
+  assert.equal(typeof c1.mediaFiles, 'object', 'course 1: its folder files with signed links (none listed in this test)');
 });
 
 test('Admin saving a course keeps the permanent S3 addresses', async () => {
@@ -206,10 +219,10 @@ test('course pictures: lists carry a cached picture link, Admin saves keep the s
 test('course catalog: an unchanged list is not sent again to a learner, a saved course shows at once', async () => {
   const get = (token, tag) => fetch(base + '/rest/v1/course-catalog', { headers: { Origin: ORIGIN, Authorization: 'Bearer ' + token, ...(tag ? { 'If-None-Match': tag } : {}) } });
   const first = await get(learner.access_token), tag = first.headers.get('etag');
-  assert.match(await first.text(), /\/api\/media\//, 'an enrolled learner has video links');
+  assert.match(await first.text(), /X-Amz-Signature=/, 'an enrolled learner has video links');
   assert.equal((await get(learner.access_token, tag)).status, 304);
   const visitor = await (await fetch(base + '/rest/v1/course-catalog', { headers: { Origin: ORIGIN } })).text();
-  assert.doesNotMatch(visitor, /\/api\/media\//, 'a visitor never gets the links of the learner before');
+  assert.doesNotMatch(visitor, /X-Amz-Signature=|\/api\/media\//, 'a visitor never gets the links of the learner before');
 
   const c3 = (await call('/rest/v1/course-catalog', { method: 'GET', token: staff.access_token })).body.find((x) => x.courseNumber === 3);
   const save = (title) => call('/rest/v1/course-catalog', { method: 'PUT', body: { courseNumber: 3, content: { ...c3.content, title }, isDeleted: false }, token: staff.access_token });

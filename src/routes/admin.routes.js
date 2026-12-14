@@ -13,4 +13,7 @@ export function adminRoutes(r, { services }) {
   r.post('/api/admin/media', requireStaff, json, A.mediaStart);         // { courseNumber, moduleNumber, lessonNumber, part, fileName, size } → { id, uploadUrl }
   r.put('/api/admin/media/:id/file', requireStaff, A.mediaFile);        // the file itself, when the browser cannot PUT to S3 directly
   r.post('/api/admin/media/:id/finish', requireStaff, A.mediaFinish);   // checks the file is in S3
+  // Admin → Courses → Edit → "Sync from S3": files in the course's S3 folder that no lesson uses yet → lessons
+  r.get('/api/admin/s3-sync/:courseNumber', requireStaff, A.syncPlan);    // what would be added
+  r.post('/api/admin/s3-sync/:courseNumber', requireStaff, json, A.syncApply); // { apply: true, auto: true|false }
 }

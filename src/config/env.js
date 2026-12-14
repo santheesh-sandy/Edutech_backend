@@ -40,6 +40,8 @@ export function readConfig(env = process.env) {
       accessKeyId: env.AWS_ACCESS_KEY_ID || '',
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY || '',
       signedUrlSeconds: +(env.S3_SIGNED_URL_SECONDS || 3600),
+      // course photos: <folder>/<course title or number>.jpg (Admin uploads go to <folder>/<course number>.jpg)
+      coverFolder: String(env.S3_COURSE_IMAGE_FOLDER || 'course-image').trim().replace(/^\/+|\/+$/g, '') || 'course-image',
       // largest file Admin can upload to S3 (one upload: at most 5 GB)
       maxUploadMB: Math.min(5120, +(env.MEDIA_UPLOAD_MAX_MB || 4096)),
     },

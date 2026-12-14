@@ -32,7 +32,7 @@ function paging(q) {
   return { page, size, skip: (page - 1) * size, info: (totalItems) => ({ page, size, totalItems, totalPages: Math.ceil(totalItems / size) }) };
 }
 
-export function createWebsiteService({ auth, config }) {
+export function createWebsiteService({ auth, config, courseService }) {
   // the parts every course answer has, for both kinds of course
   function basics(c) {
     const portal = isPortal(c);
@@ -47,9 +47,11 @@ export function createWebsiteService({ auth, config }) {
   async function withCovers(rows) {
     const need = rows.filter((c) => !c.pageImage && isPortal(c));
     if (!need.length) return rows;
-    const covers = await Course.find({ courseNumber: { $in: need.map((c) => c.courseNumber) } }, { _id: 0, courseNumber: 1, coverImage: 1 }).lean();
+    const covers = await Course.find({ courseNumber: { $in: need.map((c) => c.courseNumber) } }, { _id: 0, courseNumber: 1, title: 1, coverImage: 1 }).lean();
     for (const c of need) {
-      const img = covers.find((x) => x.courseNumber === c.courseNumber)?.coverImage || '';
+      const d = covers.find((x) => x.courseNumber === c.courseNumber) || { courseNumber: c.courseNumber, title: c.title };
+      if (courseService) { c.pageImage = await courseService.coverLink(d); continue; }
+      const img = d.coverImage || '';
       c.pageImage = img.startsWith('data:image/') ? `${config.publicUrl}/api/course-image/${c.courseNumber}?v=${c.updatedAt ? +new Date(c.updatedAt) : 0}` : img;
     }
     return rows;
