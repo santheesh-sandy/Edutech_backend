@@ -1,0 +1,52 @@
+// All Mongoose models, one file per MongoDB collection (see backend/STRUCTURE.md for the full name mapping).
+// Import from here: import { User, OnlinePayment } from '../models/index.js'
+import { User } from './user.model.js';
+import { LoginSession } from './login-session.model.js';
+import { EmailLink } from './email-link.model.js';
+import { StaffMember } from './staff-member.model.js';
+import { LearnerProfile } from './learner-profile.model.js';
+import { LearnerProgress } from './learner-progress.model.js';
+import { LearnerQuestion } from './learner-question.model.js';
+import { Course } from './course.model.js';
+import { QrPayment } from './qr-payment.model.js';
+import { OnlinePayment } from './online-payment.model.js';
+import { CareerHubRecord } from './career-hub-record.model.js';
+import { WebsiteForm } from './website-form.model.js';
+import { RateLimit } from './rate-limit.model.js';
+import { Counter } from './counter.model.js';
+import { CourseModule } from './course-module.model.js';
+import { CourseLesson } from './course-lesson.model.js';
+import { CourseQuizQuestion } from './course-quiz-question.model.js';
+import { CourseCapstone } from './course-capstone.model.js';
+import { JobOpening } from './job-opening.model.js';
+import { Hackathon } from './hackathon.model.js';
+import { SearchEntry } from './search-entry.model.js';
+import { Coupon } from './coupon.model.js';
+import { LearnerQuizResult } from './learner-quiz-result.model.js';
+import { LearnerResume } from './learner-resume.model.js';
+import { LearnerJobApplication } from './learner-job-application.model.js';
+import { LearnerCertificate } from './learner-certificate.model.js';
+import { PaymentError } from './payment-error.model.js';
+import { BuiltInQuizQuestion } from './built-in-quiz-question.model.js';
+import { CourseMediaFile } from './course-media-file.model.js';
+import { LearnerEnrollment } from './learner-enrollment.model.js';
+import { LearnerModuleProgress } from './learner-module-progress.model.js';
+import { TABLES } from './tables.js';
+
+export {
+  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, QrPayment,
+  OnlinePayment, CareerHubRecord, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone, TABLES,
+  JobOpening, Hackathon, SearchEntry, Coupon, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile,
+};
+
+export const ALL_MODELS = [
+  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, QrPayment,
+  OnlinePayment, CareerHubRecord, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone,
+  JobOpening, Hackathon, SearchEntry, Coupon, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile,
+];
+
+// next number of a sequence (questionNumber)
+export async function nextNumber(name) {
+  const r = await Counter.findOneAndUpdate({ name }, { $inc: { value: 1 } }, { upsert: true, returnDocument: 'after', lean: true });
+  return (r && r.value) || 1;
+}

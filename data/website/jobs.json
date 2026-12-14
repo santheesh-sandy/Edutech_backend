@@ -1,0 +1,968 @@
+[
+ {
+  "title": "AR/VR Developer",
+  "department": "Immersive Technology",
+  "location": "Chennai (HQ)",
+  "type": "Full-time",
+  "level": "Experienced",
+  "experience": "2–5 Years",
+  "about": "We are looking for an AR/VR Developer to build next-generation spatial computing simulations, interactive educational labs, and enterprise digital twin applications using Unity/Unreal Engine.",
+  "responsibilities": [
+   "Design, build, and optimize immersive AR/VR applications for Meta Quest, HTC Vive, and Apple Vision Pro.",
+   "Collaborate with 3D artists and instructional designers to integrate physics-based interactions and spatial audio.",
+   "Optimize rendering pipelines for high frame rates and zero motion latency on standalone VR headsets.",
+   "Integrate live hardware telemetry (MQTT/WebSockets) into 3D spatial digital twins."
+  ],
+  "requirements": [
+   "Strong proficiency in C# and Unity 3D or C++ and Unreal Engine 5.",
+   "Solid understanding of 3D math, spatial coordinate systems, shaders, and physics engines.",
+   "Experience with OpenXR SDK, WebXR, and VR controller interaction toolkits.",
+   "B.E./B.Tech in Computer Science, Game Design, or equivalent practical experience."
+  ],
+  "skills": [
+   "Unity 3D",
+   "Unreal Engine 5",
+   "C#",
+   "OpenXR",
+   "3D Math",
+   "Shaders",
+   "Spatial Audio"
+  ],
+  "jobCode": "ar-vr-dev",
+  "listingType": "career",
+  "sortOrder": 1
+ },
+ {
+  "title": "Unity Developer",
+  "department": "Technology",
+  "location": "Chennai (HQ)",
+  "type": "Full-time",
+  "level": "Graduate / Experienced",
+  "experience": "1–4 Years",
+  "about": "Join our core technology team to architect interactive educational simulations, gamified learning modules, and modular 3D simulation scenes deployed in university CoE labs.",
+  "responsibilities": [
+   "Implement clean, modular game logic and simulation state machines in Unity C#.",
+   "Profile and optimize memory usage, draw calls, and lighting for cross-platform desktop and mobile delivery.",
+   "Build reusable UI toolkits for technical experiments and interactive lab equipment.",
+   "Write automated unit tests and participate in active peer code reviews."
+  ],
+  "requirements": [
+   "Strong command of C# object-oriented programming and Unity component architecture.",
+   "Experience with Unity UI Toolkit, animations, and Particle Systems.",
+   "Familiarity with version control (Git) and CI/CD asset build pipelines.",
+   "Passion for creating smooth, responsive, user-friendly interactive experiences."
+  ],
+  "skills": [
+   "C#",
+   "Unity Engine",
+   "Git",
+   "UI Toolkit",
+   "Profiler",
+   "Cross-Platform Deployment"
+  ],
+  "jobCode": "unity-dev",
+  "listingType": "career",
+  "sortOrder": 2
+ },
+ {
+  "title": "3D Spatial Designer",
+  "department": "Creative Technology",
+  "location": "Chennai (HQ)",
+  "type": "Full-time",
+  "level": "Experienced",
+  "experience": "2–4 Years",
+  "about": "Create high-precision 3D models, photorealistic materials, and optimized industrial CAD assets for engineering lab simulations and spatial digital twins.",
+  "responsibilities": [
+   "Model, unwrap, texture, and rig detailed industrial machinery, robotics arms, drones, and lab equipment.",
+   "Create PBR materials and lighting setups in Blender / Maya and Substance Painter.",
+   "Optimize poly counts and LODs (Levels of Detail) for real-time WebGL and standalone VR engines.",
+   "Work closely with XR developers to verify visual fidelity and accurate scale dimensions."
+  ],
+  "requirements": [
+   "Extensive portfolio showcasing hard-surface 3D modeling, texturing, and lighting.",
+   "Mastery of Blender, Maya, Substance 3D Painter, and Photoshop.",
+   "Deep understanding of real-time PBR workflows, draw call budgets, and texture atlas optimization.",
+   "Knowledge of CAD file conversions (STEP, IGES, STL) to real-time polygons is a strong plus."
+  ],
+  "skills": [
+   "Blender",
+   "Maya",
+   "Substance Painter",
+   "PBR Texturing",
+   "Hard Surface Modeling",
+   "Low Poly LODs"
+  ],
+  "jobCode": "3d-designer",
+  "listingType": "career",
+  "sortOrder": 3
+ },
+ {
+  "title": "AI / ML Developer",
+  "department": "Artificial Intelligence",
+  "location": "Chennai (HQ)",
+  "type": "Full-time",
+  "level": "Experienced",
+  "experience": "2–5 Years",
+  "about": "Develop edge computer vision models, anomaly detection algorithms, and LLM fine-tuning pipelines integrated into InGage's smart lab hardware and educational platforms.",
+  "responsibilities": [
+   "Train, fine-tune, and evaluate deep learning models for object detection, defect inspection, and gesture recognition.",
+   "Quantize and deploy neural networks on edge compute nodes (NVIDIA Jetson, TensorRT, ONNX).",
+   "Build RESTful microservices for real-time model inferencing and telemetry processing.",
+   "Mentor student cohorts on practical ML pipelines and cloud sandbox topologies."
+  ],
+  "requirements": [
+   "Strong proficiency in Python, PyTorch, OpenCV, and scikit-learn.",
+   "Experience deploying models using TensorRT, ONNX Runtime, and Docker containers.",
+   "Solid foundation in linear algebra, statistics, and neural network optimization.",
+   "Familiarity with cloud platforms (Google Cloud Vertex AI / AWS SageMaker)."
+  ],
+  "skills": [
+   "Python",
+   "PyTorch",
+   "OpenCV",
+   "TensorRT",
+   "Docker",
+   "Edge AI",
+   "Computer Vision"
+  ],
+  "jobCode": "ai-ml-dev",
+  "listingType": "career",
+  "sortOrder": 4
+ },
+ {
+  "title": "IoT & Embedded Systems Engineer",
+  "department": "Hardware Engineering",
+  "location": "Chennai (HQ)",
+  "type": "Full-time",
+  "level": "Graduate / Experienced",
+  "experience": "1–4 Years",
+  "about": "Design custom microcontroller firmware, industrial sensor arrays, and IoT telemetry gateways that power physical CoE research labs in engineering colleges.",
+  "responsibilities": [
+   "Develop embedded C/C++ firmware for ARM Cortex-M microcontrollers and ESP32 nodes.",
+   "Implement industrial communication protocols: MQTT, CoAP, Modbus, CAN, and LoRaWAN.",
+   "Design and test custom sensor PCBs and test fixtures for agricultural and robotics telemetry.",
+   "Ensure robust error-handling, low-power sleep cycles, and encrypted over-the-air (OTA) updates."
+  ],
+  "requirements": [
+   "Solid knowledge of Embedded C/C++, FreeRTOS, and hardware interfacing (I2C, SPI, UART).",
+   "Hands-on experience with oscilloscopes, logic analyzers, and PCB schematic design (KiCAD/Eagle).",
+   "Understanding of network stacks, sockets, and MQTT cloud integration.",
+   "Degree in Electronics & Communication, Electrical, Mechatronics, or related field."
+  ],
+  "skills": [
+   "Embedded C",
+   "FreeRTOS",
+   "ARM Cortex",
+   "MQTT",
+   "LoRaWAN",
+   "KiCAD",
+   "PCB Debugging"
+  ],
+  "jobCode": "iot-embedded-eng",
+  "listingType": "career",
+  "sortOrder": 5
+ },
+ {
+  "title": "Technical Trainer & Lab Consultant",
+  "department": "Academic Enablement",
+  "location": "Chennai (Hybrid)",
+  "type": "Full-time",
+  "level": "Experienced",
+  "experience": "2–5 Years",
+  "about": "Deliver instructor-led training modules in Google Cloud, Drone Technology, and AI/IoT to faculty members and student cohorts across partner universities.",
+  "responsibilities": [
+   "Conduct hands-on technical bootcamps and Faculty Development Programs (FDPs) on campus.",
+   "Guide students through end-to-end capstone projects and Google/Oracle certification pathways.",
+   "Assist institutions with lab testbench commissioning and technical curriculum mapping.",
+   "Serve as a technical judge and mentor during state and national hackathons."
+  ],
+  "requirements": [
+   "Strong presentation, communication, and hands-on lab demonstration skills.",
+   "Technical proficiency in at least two domains: Cloud (GCP/AWS), Python AI, IoT, or Robotics.",
+   "Google Cloud ACE or Oracle OCI certification is a significant advantage.",
+   "Passion for empowering students and elevating academic learning outcomes."
+  ],
+  "skills": [
+   "Google Cloud",
+   "Technical Pedagogy",
+   "Python",
+   "IoT Labs",
+   "FDP Delivery",
+   "Public Speaking"
+  ],
+  "jobCode": "academic-trainer",
+  "listingType": "career",
+  "sortOrder": 6
+ },
+ {
+  "title": "Full Stack Software Developer",
+  "department": "Technology",
+  "category": "JOBS",
+  "location": "Chennai, India",
+  "experienceLevel": "0–3 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "React",
+   "Node.js",
+   "TypeScript",
+   "PostgreSQL"
+  ],
+  "description": "Build and contribute to practical educational cloud solutions, student portals, and interactive client platforms within agile engineering squads.",
+  "highlights": [
+   "Production code contributions",
+   "Direct mentoring from senior architects",
+   "Hybrid flexibility"
+  ],
+  "jobCode": "opp-job-1",
+  "listingType": "apply",
+  "sortOrder": 1
+ },
+ {
+  "title": "AR / VR Spatial Engineer",
+  "department": "Immersive Tech",
+  "category": "JOBS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "1–4 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Unity 3D",
+   "C#",
+   "Unreal Engine 5",
+   "Spatial UI"
+  ],
+  "description": "Design high-immersion physics simulations and spatial computing applications deployed in university Center of Excellence labs.",
+  "highlights": [
+   "Enterprise VR headset benches",
+   "Interactive 3D simulation builds",
+   "Fast-paced research sprints"
+  ],
+  "jobCode": "opp-job-2",
+  "listingType": "apply",
+  "sortOrder": 2
+ },
+ {
+  "title": "DevOps & Cloud Engineer",
+  "department": "Cloud & DevOps",
+  "category": "JOBS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "1–4 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Docker",
+   "Kubernetes",
+   "AWS / GCP",
+   "Terraform",
+   "CI/CD"
+  ],
+  "description": "Architect multi-cloud deployment pipelines, container orchestration on Kubernetes, automated Terraform IaC, and SRE monitoring systems.",
+  "highlights": [
+   "Zero-downtime microservice clusters",
+   "Multi-cloud infrastructure management",
+   "Competitive compensation"
+  ],
+  "jobCode": "opp-job-3",
+  "listingType": "apply",
+  "sortOrder": 3
+ },
+ {
+  "title": "Data Scientist & Machine Learning Engineer",
+  "department": "Data & AI",
+  "category": "JOBS",
+  "location": "Chennai, India",
+  "experienceLevel": "1–4 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Python",
+   "PyTorch",
+   "Scikit-Learn",
+   "FastAPI",
+   "MLOps"
+  ],
+  "description": "Develop predictive AI algorithms, computer vision pipelines, and production inference APIs powering intelligent educational platforms.",
+  "highlights": [
+   "Applied deep learning research",
+   "GPU computing cluster access",
+   "Production model deployments"
+  ],
+  "jobCode": "opp-job-4",
+  "listingType": "apply",
+  "sortOrder": 4
+ },
+ {
+  "title": "Embedded IoT & Hardware Specialist",
+  "department": "Hardware & Systems",
+  "category": "JOBS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "1–4 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Embedded C++",
+   "ESP32",
+   "FreeRTOS",
+   "MQTT",
+   "PCB Design"
+  ],
+  "description": "Develop low-power sensor telemetry nodes, edge gateways, and industrial robotics hardware integrations for nationwide CoE deployments.",
+  "highlights": [
+   "State-of-the-art testing cages",
+   "Patent co-authorship encouragement",
+   "Hardware sandbox access"
+  ],
+  "jobCode": "opp-job-5",
+  "listingType": "apply",
+  "sortOrder": 5
+ },
+ {
+  "title": "Software QA Automation Engineer (SDET)",
+  "department": "Quality Engineering",
+  "category": "JOBS",
+  "location": "Chennai, India",
+  "experienceLevel": "0–3 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Playwright",
+   "Selenium",
+   "Postman API",
+   "TestNG",
+   "Java/Python"
+  ],
+  "description": "Author automated UI and REST API test frameworks, execute performance benchmarks with JMeter, and maintain CI/CD quality gates.",
+  "highlights": [
+   "Modern test automation frameworks",
+   "Comprehensive regression test design",
+   "Direct agile sprint involvement"
+  ],
+  "jobCode": "opp-job-6",
+  "listingType": "apply",
+  "sortOrder": 6
+ },
+ {
+  "title": "AI Application Developer",
+  "department": "Data & AI",
+  "category": "JOBS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "0–3 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "LangChain",
+   "Gemini API",
+   "FastAPI",
+   "Pinecone",
+   "RAG"
+  ],
+  "description": "Build intelligent enterprise applications powered by Generative AI, LLM chains, Vector databases, and autonomous AI agents.",
+  "highlights": [
+   "Cutting-edge GenAI stack",
+   "Rapid prototyping culture",
+   "Direct cloud API credits"
+  ],
+  "jobCode": "opp-job-7",
+  "listingType": "apply",
+  "sortOrder": 7
+ },
+ {
+  "title": "Enterprise Network & Security Specialist",
+  "department": "Technology",
+  "category": "JOBS",
+  "location": "Chennai, India",
+  "experienceLevel": "1–4 Years",
+  "applicationType": "Full-Time",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Cisco IOS",
+   "OSPF / BGP",
+   "Firewalls",
+   "VPNs",
+   "Wireshark"
+  ],
+  "description": "Design, configure, and secure enterprise routing, multi-branch VLAN switching, stateful firewall rules, and hybrid cloud network connections.",
+  "highlights": [
+   "Live Cisco sandbox topologies",
+   "Enterprise network security defense",
+   "Industry certification alignment"
+  ],
+  "jobCode": "opp-job-8",
+  "listingType": "apply",
+  "sortOrder": 8
+ },
+ {
+  "title": "Computer Vision & AI Research Fellow",
+  "department": "R&D Labs",
+  "category": "INTERNSHIPS",
+  "location": "Chennai, India",
+  "experienceLevel": "Student / Fresher",
+  "applicationType": "6-Month Internship",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Python",
+   "OpenCV",
+   "PyTorch",
+   "YOLOv8"
+  ],
+  "description": "Collaborate on deep learning computer vision pipelines, autonomous edge inference models, and real-time telemetry processing in our CoE labs.",
+  "highlights": [
+   "Monthly stipend provided",
+   "Direct CoE lab immersion",
+   "Pre-Placement Offer (PPO) potential"
+  ],
+  "jobCode": "opp-intern-1",
+  "listingType": "apply",
+  "sortOrder": 9
+ },
+ {
+  "title": "Full-Stack Web Engineering Intern",
+  "department": "Technology",
+  "category": "INTERNSHIPS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "Final Year Student",
+  "applicationType": "Semester Internship",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "React",
+   "TypeScript",
+   "Tailwind CSS",
+   "Node.js"
+  ],
+  "description": "Contribute to modern responsive portals, interactive assessment dashboards, and student analytics interfaces alongside senior developers.",
+  "highlights": [
+   "Flexible academic hours",
+   "Industry certificate upon completion",
+   "1-on-1 code reviews"
+  ],
+  "jobCode": "opp-intern-2",
+  "listingType": "apply",
+  "sortOrder": 10
+ },
+ {
+  "title": "AR/VR Interactive Simulation Intern",
+  "department": "Immersive Tech",
+  "category": "INTERNSHIPS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "Student / Graduate",
+  "applicationType": "6-Month Internship",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Unity 3D",
+   "C# Scripting",
+   "3D Math",
+   "Blender"
+  ],
+  "description": "Develop interactive 3D spatial simulations, VR mechanics, and physics-driven virtual training modules for partner institutions.",
+  "highlights": [
+   "Hands-on VR hardware benches",
+   "Portfolio project delivery",
+   "Experienced technical art mentors"
+  ],
+  "jobCode": "opp-intern-3",
+  "listingType": "apply",
+  "sortOrder": 11
+ },
+ {
+  "title": "Cloud Infrastructure & DevOps Intern",
+  "department": "Cloud & DevOps",
+  "category": "INTERNSHIPS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "Student / Fresher",
+  "applicationType": "Semester Internship",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Linux",
+   "Docker",
+   "GitHub Actions",
+   "GCP / AWS Basics"
+  ],
+  "description": "Learn to containerize web services, build automated CI/CD deployment pipelines, and configure cloud monitoring telemetry.",
+  "highlights": [
+   "Cloud sandbox access",
+   "Real-world DevOps workflows",
+   "PPO conversion eligibility"
+  ],
+  "jobCode": "opp-intern-4",
+  "listingType": "apply",
+  "sortOrder": 12
+ },
+ {
+  "title": "IoT & Smart Electronics Intern",
+  "department": "Hardware & Systems",
+  "category": "INTERNSHIPS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "Student / Fresher",
+  "applicationType": "6-Month Internship",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Embedded C",
+   "ESP32",
+   "Sensors Interfacing",
+   "MQTT"
+  ],
+  "description": "Wire hardware sensor circuits, flash ESP32 firmware, and transmit telemetry to cloud dashboards for smart building automation.",
+  "highlights": [
+   "Hardware laboratory access",
+   "Guided circuit schematics",
+   "Verifiable project credentials"
+  ],
+  "jobCode": "opp-intern-5",
+  "listingType": "apply",
+  "sortOrder": 13
+ },
+ {
+  "title": "Business Intelligence & Data Analytics Intern",
+  "department": "Data & AI",
+  "category": "INTERNSHIPS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "Student / Fresher",
+  "applicationType": "Semester Internship",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "SQL",
+   "Power BI",
+   "Excel Modeling",
+   "Python"
+  ],
+  "description": "Extract transactional metrics using SQL queries, cleanse datasets, and construct executive visual dashboards in Microsoft Power BI.",
+  "highlights": [
+   "Real analytics casework",
+   "Portfolio dashboard creation",
+   "Industry mentor guidance"
+  ],
+  "jobCode": "opp-intern-6",
+  "listingType": "apply",
+  "sortOrder": 14
+ },
+ {
+  "title": "Google Cloud Engineering (GCE) Career Program",
+  "department": "Certified Pathways",
+  "category": "COURSES",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "All Levels",
+  "applicationType": "45-Hour Program",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "GCP Compute",
+   "Kubernetes",
+   "IAM Security",
+   "Terraform IaC"
+  ],
+  "description": "Master production cloud infrastructure, compute VMs, VPC networking, storage, and container orchestration with official Google curriculum.",
+  "highlights": [
+   "Official digital credentials",
+   "Live browser cloud sandboxes",
+   "Industry placement support"
+  ],
+  "jobCode": "opp-course-1",
+  "listingType": "apply",
+  "sortOrder": 15
+ },
+ {
+  "title": "Google Cloud Computing Foundations (GCCF)",
+  "department": "Certified Pathways",
+  "category": "COURSES",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "Beginner / Student",
+  "applicationType": "40-Hour Program",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Cloud Foundations",
+   "Storage & DBs",
+   "BigQuery",
+   "Security"
+  ],
+  "description": "Build strong cloud foundational literacy covering cloud architecture, managed services, compute types, and security compliance.",
+  "highlights": [
+   "Beginner friendly curriculum",
+   "Interactive step-by-step labs",
+   "Verified completion certificate"
+  ],
+  "jobCode": "opp-course-2",
+  "listingType": "apply",
+  "sortOrder": 16
+ },
+ {
+  "title": "Generative AI & LLM Application Mastery",
+  "department": "Data & AI",
+  "category": "COURSES",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "All Levels",
+  "applicationType": "40-Hour Program",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Prompt Engineering",
+   "LangChain",
+   "Gemini API",
+   "RAG Systems"
+  ],
+  "description": "Learn prompt engineering, LangChain chaining, Pinecone vector indexing, Retrieval-Augmented Generation (RAG), and autonomous agents.",
+  "highlights": [
+   "Build 4 GenAI applications",
+   "Live API sandbox environments",
+   "FastAPI deployment coverage"
+  ],
+  "jobCode": "opp-course-3",
+  "listingType": "apply",
+  "sortOrder": 17
+ },
+ {
+  "title": "Google Cyber Security Career Certificate",
+  "department": "Certified Pathways",
+  "category": "COURSES",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "All Levels",
+  "applicationType": "45-Hour Program",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "SIEM Triage",
+   "Python Security",
+   "Wireshark",
+   "SOC Analysis"
+  ],
+  "description": "Hands-on defensive cybersecurity triage, packet analysis, vulnerability management, and incident response aligned with Google standards.",
+  "highlights": [
+   "Verifiable industry credentials",
+   "Live breach forensics simulations",
+   "Career counseling"
+  ],
+  "jobCode": "opp-course-4",
+  "listingType": "apply",
+  "sortOrder": 18
+ },
+ {
+  "title": "Google Data Analytics Professional Program",
+  "department": "Data & AI",
+  "category": "COURSES",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "All Levels",
+  "applicationType": "45-Hour Program",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "SQL Data Modeling",
+   "Power BI",
+   "Tableau",
+   "BigQuery"
+  ],
+  "description": "Extract insights from complex datasets with SQL queries, build dynamic Power BI & Tableau dashboards, and present data-driven narratives.",
+  "highlights": [
+   "End-to-end case studies",
+   "Interactive visual portfolio",
+   "Recruiter-ready badge"
+  ],
+  "jobCode": "opp-course-5",
+  "listingType": "apply",
+  "sortOrder": 19
+ },
+ {
+  "title": "Industrial Digital Twin Capstone",
+  "department": "R&D Labs",
+  "category": "PROJECTS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "Student / Graduate",
+  "applicationType": "Capstone Project",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Unreal Engine 5",
+   "Blender 3D",
+   "CAD Import",
+   "Physics Systems"
+  ],
+  "description": "Build high-fidelity 3D digital replicas of manufacturing machinery and interactive simulation benches for enterprise demonstrations.",
+  "highlights": [
+   "Portfolio-ready milestone",
+   "Mentorship by 3D supervisors",
+   "CoE hardware access"
+  ],
+  "jobCode": "opp-proj-1",
+  "listingType": "apply",
+  "sortOrder": 20
+ },
+ {
+  "title": "Patient Health & Telemedicine Tracker",
+  "department": "Technology",
+  "category": "PROJECTS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "Student / Graduate",
+  "applicationType": "Portfolio Capstone",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "React",
+   "Node.js",
+   "WebSockets",
+   "MongoDB",
+   "Tailwind CSS"
+  ],
+  "description": "Design a production healthcare portal with doctor appointment scheduling, real-time vital telemetry streams, and medical history charts.",
+  "highlights": [
+   "Live cloud domain deployment",
+   "Full-stack portfolio code",
+   "GitHub code review"
+  ],
+  "jobCode": "opp-proj-2",
+  "listingType": "apply",
+  "sortOrder": 21
+ },
+ {
+  "title": "Smart City Public Transport & IoT Tracking",
+  "department": "Hardware & Systems",
+  "category": "PROJECTS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "Student / Graduate",
+  "applicationType": "IoT Capstone",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "ESP32",
+   "MQTT Broker",
+   "AWS IoT Core",
+   "GPS Telemetry"
+  ],
+  "description": "Build an IoT tracking node reading GPS coordinates and streaming live transit telemetry over WiFi/4G to cloud monitoring dashboards.",
+  "highlights": [
+   "Physical microcontroller lab",
+   "Cloud telemetry alerts",
+   "Hardware firmware code"
+  ],
+  "jobCode": "opp-proj-3",
+  "listingType": "apply",
+  "sortOrder": 22
+ },
+ {
+  "title": "Multiplayer 3D Arena Game Project",
+  "department": "Immersive Tech",
+  "category": "PROJECTS",
+  "location": "Chennai Innovation Hub",
+  "experienceLevel": "Student / Graduate",
+  "applicationType": "Game Lab Capstone",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Unity 3D",
+   "Photon Fusion",
+   "C# Gameplay",
+   "Multiplayer"
+  ],
+  "description": "Develop a networked multiplayer arena game with room matchmaking, client prediction, synced projectile physics, and scoreboard.",
+  "highlights": [
+   "Playable WebGL build",
+   "Steam-ready project files",
+   "Technical game review"
+  ],
+  "jobCode": "opp-proj-4",
+  "listingType": "apply",
+  "sortOrder": 23
+ },
+ {
+  "title": "Zero-Downtime Multi-Cloud CI/CD Pipeline",
+  "department": "Cloud & DevOps",
+  "category": "PROJECTS",
+  "location": "Remote / Hybrid",
+  "experienceLevel": "Graduate / Experienced",
+  "applicationType": "Cloud Capstone",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Terraform",
+   "GitHub Actions",
+   "Kubernetes",
+   "ArgoCD GitOps"
+  ],
+  "description": "Architect an automated GitOps release pipeline deploying microservices to Kubernetes with blue/green traffic shifting and automated testing.",
+  "highlights": [
+   "Production GitOps blueprint",
+   "Terraform multi-tier code",
+   "SRE dashboard integration"
+  ],
+  "jobCode": "opp-proj-5",
+  "listingType": "apply",
+  "sortOrder": 24
+ },
+ {
+  "title": "Master Drive Career Acceleration Program",
+  "department": "Certified Pathways",
+  "category": "TRAINING",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "Students & Freshers",
+  "applicationType": "Placement Intensive",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "DSA Patterns",
+   "System Design HLD/LLD",
+   "Live Mocks",
+   "Placement Drives"
+  ],
+  "description": "Elite technical accelerator covering 150+ DSA algorithmic patterns, High/Low-Level System Design, resume engineering, and live corporate hiring drives.",
+  "highlights": [
+   "1-on-1 mock interviews",
+   "Direct corporate referrals",
+   "ATS resume optimization"
+  ],
+  "jobCode": "opp-train-1",
+  "listingType": "apply",
+  "sortOrder": 25
+ },
+ {
+  "title": "Enterprise Cybersecurity Defense Cohort",
+  "department": "Technology",
+  "category": "TRAINING",
+  "location": "Hybrid Cohort",
+  "experienceLevel": "0–3 Years",
+  "applicationType": "Intensive Cohort",
+  "targetJourney": [
+   "students",
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "SIEM Triage",
+   "Wireshark",
+   "Linux Hardening",
+   "SOC Protocols"
+  ],
+  "description": "Hands-on defensive cybersecurity triage, live breach simulation, and vulnerability assessment aligned with industry standards.",
+  "highlights": [
+   "Verifiable cryptographic badges",
+   "Live incident response triage",
+   "Career counseling"
+  ],
+  "jobCode": "opp-train-2",
+  "listingType": "apply",
+  "sortOrder": 26
+ },
+ {
+  "title": "Cloud-Native Kubernetes & SRE Accelerator",
+  "department": "Cloud & DevOps",
+  "category": "TRAINING",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "Graduate / Professional",
+  "applicationType": "Hands-on Bootcamp",
+  "targetJourney": [
+   "freshers",
+   "experienced"
+  ],
+  "skills": [
+   "Kubernetes CKA",
+   "Helm",
+   "Prometheus",
+   "Grafana Observability"
+  ],
+  "description": "Master Kubernetes cluster operations, Helm package management, Prometheus metrics alerting, and enterprise reliability engineering.",
+  "highlights": [
+   "Production cluster sandboxes",
+   "Aligned with CKA exam domains",
+   "Expert practitioner mentors"
+  ],
+  "jobCode": "opp-train-3",
+  "listingType": "apply",
+  "sortOrder": 27
+ },
+ {
+  "title": "Full-Stack SaaS Product Accelerator",
+  "department": "Technology",
+  "category": "TRAINING",
+  "location": "Online / Hybrid CoE",
+  "experienceLevel": "Students & Freshers",
+  "applicationType": "Intensive Bootcamp",
+  "targetJourney": [
+   "students",
+   "freshers"
+  ],
+  "skills": [
+   "Next.js",
+   "Prisma ORM",
+   "Docker",
+   "Stripe Checkout"
+  ],
+  "description": "Build, containerize, and deploy complete multi-tenant SaaS products with authentication, database persistence, and payment gateways.",
+  "highlights": [
+   "Ship 2 production web apps",
+   "Live portfolio hosting",
+   "Code architecture reviews"
+  ],
+  "jobCode": "opp-train-4",
+  "listingType": "apply",
+  "sortOrder": 28
+ }
+]

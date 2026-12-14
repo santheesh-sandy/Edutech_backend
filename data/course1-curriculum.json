@@ -1,0 +1,1117 @@
+[
+ {
+  "moduleCode": "m1",
+  "title": "Networking fundamentals and addressing",
+  "lessons": [
+   {
+    "lessonCode": "m1p1",
+    "id": "m1p1",
+    "type": "doc",
+    "title": "Networking basics, scope and job roles",
+    "duration": "22 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M1-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m1p2",
+    "id": "m1p2",
+    "type": "doc",
+    "title": "IT Network Systems Administration overview and addressing",
+    "duration": "10 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M1-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m1p3",
+    "id": "m1p3",
+    "type": "doc",
+    "title": "IPv4, IPv6 and Packet Tracer setup",
+    "duration": "10 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M1-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m1v3",
+    "id": "m1v3",
+    "type": "video",
+    "title": "IPv4, IPv6 and Packet Tracer setup",
+    "duration": "19 min",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/1-cisco-packet-tracer.mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "What does a computer network allow devices to do?",
+    "options": [
+     "Share data and resources",
+     "Only play video",
+     "Only store passwords",
+     "Only print pages"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "How many bits are in an IPv4 address?",
+    "options": [
+     "16",
+     "32",
+     "64",
+     "128"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "How many bits are in an IPv6 address?",
+    "options": [
+     "96",
+     "64",
+     "128",
+     "32"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Which tool is used in this course to build and test network labs?",
+    "options": [
+     "Photoshop",
+     "Excel",
+     "Tally",
+     "Cisco Packet Tracer"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "IPv4 addresses are written as four numbers called?",
+    "options": [
+     "Octets",
+     "Frames",
+     "Nibbles",
+     "Hextets"
+    ],
+    "correctOption": 0
+   }
+  ],
+  "qid": "m1q",
+  "evid": "m1ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m2",
+  "title": "Network devices and routing in Packet Tracer",
+  "lessons": [
+   {
+    "lessonCode": "m2p1",
+    "id": "m2p1",
+    "type": "doc",
+    "title": "Hub and switch setup",
+    "duration": "16 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M2-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m2v1",
+    "id": "m2v1",
+    "type": "video",
+    "title": "Hub and switch setup",
+    "duration": "19 min",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/2-hub-configuration.mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m2p2",
+    "id": "m2p2",
+    "type": "doc",
+    "title": "Router setup and introduction to routing",
+    "duration": "13 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M2-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m2v2",
+    "id": "m2v2",
+    "type": "video",
+    "title": "Router setup and introduction to routing",
+    "duration": "26 min",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/3-switch-and-router.mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m2p3",
+    "id": "m2p3",
+    "type": "doc",
+    "title": "Static and dynamic routing",
+    "duration": "15 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M2-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m2v3",
+    "id": "m2v3",
+    "type": "video",
+    "title": "Static and dynamic routing (part 1)",
+    "duration": "30 min",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video-4+Static+Routing+(Task+no_2).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m2v3-2",
+    "id": "m2v3-2",
+    "type": "video",
+    "title": "Static and dynamic routing (part 2)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video-5+Static+continue+and+Dynamic+routing(Task+no_2).mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "Which device broadcasts data to all connected devices?",
+    "options": [
+     "Router",
+     "Hub",
+     "Firewall",
+     "Switch"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Which device sends data only to the intended device in a LAN?",
+    "options": [
+     "Cable",
+     "Modem",
+     "Switch",
+     "Hub"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Which device connects different networks and selects the best path?",
+    "options": [
+     "Hub",
+     "Switch",
+     "Repeater",
+     "Router"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "Static routing means routes are?",
+    "options": [
+     "Entered manually by an administrator",
+     "Encrypted",
+     "Learned automatically",
+     "Never used"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "Which is a dynamic routing protocol?",
+    "options": [
+     "HTTP",
+     "RIP",
+     "FTP",
+     "DHCP"
+    ],
+    "correctOption": 1
+   }
+  ],
+  "qid": "m2q",
+  "evid": "m2ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m3",
+  "title": "GNS3 network simulation",
+  "lessons": [
+   {
+    "lessonCode": "m3p1",
+    "id": "m3p1",
+    "type": "doc",
+    "title": "GNS3 introduction, installation and project",
+    "duration": "9 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M3-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m3v1",
+    "id": "m3v1",
+    "type": "video",
+    "title": "GNS3 introduction, installation and project",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+-6+GNS3+INTRO+-SWITCH++config(Task+no_3).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m3p2",
+    "id": "m3p2",
+    "type": "doc",
+    "title": "GNS3 router configuration",
+    "duration": "9 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M3-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m3v2",
+    "id": "m3v2",
+    "type": "video",
+    "title": "GNS3 router configuration",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video-7+GNS3+router+Config(Task+no_+4).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m3p3",
+    "id": "m3p3",
+    "type": "doc",
+    "title": "RIP routing in GNS3",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M3-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m3v3",
+    "id": "m3v3",
+    "type": "video",
+    "title": "RIP routing in GNS3",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video-8+GNS3+RIP+Routing+config(Task+no_4).mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "GNS3 is mainly used to?",
+    "options": [
+     "Write documents",
+     "Edit photos",
+     "Simulate and emulate networks",
+     "Play music"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Which file does GNS3 need to run a Cisco router?",
+    "options": [
+     "MP3 file",
+     "DOC file",
+     "PDF file",
+     "IOS image"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "Which protocol was configured on three routers in the GNS3 RIP lab?",
+    "options": [
+     "RIP",
+     "SMTP",
+     "SNMP",
+     "POP3"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "Which command checks connectivity between two PCs?",
+    "options": [
+     "format",
+     "ping",
+     "delete",
+     "copy"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Is GNS3 free and open source?",
+    "options": [
+     "Only on Linux",
+     "No",
+     "Yes",
+     "Only for banks"
+    ],
+    "correctOption": 2
+   }
+  ],
+  "qid": "m3q",
+  "evid": "m3ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m4",
+  "title": "Wireshark traffic analysis",
+  "lessons": [
+   {
+    "lessonCode": "m4p1",
+    "id": "m4p1",
+    "type": "doc",
+    "title": "Wireshark introduction and features",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M4-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m4p2",
+    "id": "m4p2",
+    "type": "doc",
+    "title": "Wireshark installation and traffic capture",
+    "duration": "7 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M4-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m4p3",
+    "id": "m4p3",
+    "type": "doc",
+    "title": "Capturing GNS3 traffic and exporting data",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M4-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m4v3",
+    "id": "m4v3",
+    "type": "video",
+    "title": "Capturing GNS3 traffic and exporting data",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video-9+Traffic+capture+Wireshark+from+GNS3(Task+no_5).mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "Wireshark is a?",
+    "options": [
+     "Web browser",
+     "Video editor",
+     "Antivirus",
+     "Network protocol analyzer"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "What does Wireshark capture?",
+    "options": [
+     "Live network traffic (packets)",
+     "Only emails",
+     "Only printer jobs",
+     "Only photos"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "Which display filter shows only HTTP traffic?",
+    "options": [
+     "tcp-stop",
+     "http",
+     "ping",
+     "ftp-only"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Which menu option exports packet details to CSV?",
+    "options": [
+     "Edit > Undo",
+     "Help > About",
+     "File > Export Packet Dissections",
+     "View > Zoom"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Wireshark display filters are used to?",
+    "options": [
+     "Speed up the internet",
+     "Install drivers",
+     "Delete packets",
+     "Narrow down the traffic you analyse"
+    ],
+    "correctOption": 3
+   }
+  ],
+  "qid": "m4q",
+  "evid": "m4ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m5",
+  "title": "Network services: DNS, DHCP, HTTP, FTP",
+  "lessons": [
+   {
+    "lessonCode": "m5p1",
+    "id": "m5p1",
+    "type": "doc",
+    "title": "DNS, FTP, protocols and DHCP concepts",
+    "duration": "12 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M5-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m5v1",
+    "id": "m5v1",
+    "type": "video",
+    "title": "DNS, FTP, protocols and DHCP concepts (part 1)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video-10+DHCP%2CDNS(Task+no_6).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m5v1-2",
+    "id": "m5v1-2",
+    "type": "video",
+    "title": "DNS, FTP, protocols and DHCP concepts (part 2)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/video+25-File+sharing+through+IP(Task+no+-18).mp4.mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m5p2",
+    "id": "m5p2",
+    "type": "doc",
+    "title": "DHCP and HTTP/HTTPS lab",
+    "duration": "11 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M5-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m5v2",
+    "id": "m5v2",
+    "type": "video",
+    "title": "DHCP and HTTP/HTTPS lab",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/video+23-DHCP+service+Configuration(Task+no+-16).mp4.mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m5p3",
+    "id": "m5p3",
+    "type": "doc",
+    "title": "DNS lab and server configuration",
+    "duration": "7 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M5-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m5v3",
+    "id": "m5v3",
+    "type": "video",
+    "title": "DNS lab and server configuration",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/video+22-DNS+service+Configuration(Task+no+-15).mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "DNS converts domain names into?",
+    "options": [
+     "IP addresses",
+     "Passwords",
+     "MAC addresses",
+     "Files"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "DHCP is used to?",
+    "options": [
+     "Encrypt email",
+     "Assign IP addresses automatically",
+     "Store files",
+     "Block websites"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Which DHCP message does a client broadcast first?",
+    "options": [
+     "Release",
+     "Offer",
+     "Discover",
+     "Request"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "FTP is used for?",
+    "options": [
+     "Sending email",
+     "Routing packets",
+     "Resolving names",
+     "Transferring files"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "How long a device keeps its DHCP-assigned IP is called?",
+    "options": [
+     "Lease time",
+     "Subnet",
+     "Gateway",
+     "Hop count"
+    ],
+    "correctOption": 0
+   }
+  ],
+  "qid": "m5q",
+  "evid": "m5ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m6",
+  "title": "Virtualization and Windows Server",
+  "lessons": [
+   {
+    "lessonCode": "m6p1",
+    "id": "m6p1",
+    "type": "doc",
+    "title": "Virtualization and VirtualBox",
+    "duration": "13 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M6-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6v1",
+    "id": "m6v1",
+    "type": "video",
+    "title": "Virtualization and VirtualBox (part 1)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+11-Introduction+about+Virtualization(Task+no-7).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6v1-2",
+    "id": "m6v1-2",
+    "type": "video",
+    "title": "Virtualization and VirtualBox (part 2)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+12-Download+and+Installation+of+Virtual+Box(Task+no-7).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6p2",
+    "id": "m6p2",
+    "type": "doc",
+    "title": "Windows Server roles and features",
+    "duration": "11 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M6-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6v2",
+    "id": "m6v2",
+    "type": "video",
+    "title": "Windows Server roles and features",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+13-Introduction+about+Window+server+OS+2019(Task+no_8).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6p3",
+    "id": "m6p3",
+    "type": "doc",
+    "title": "Windows Server OS and versions",
+    "duration": "8 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M6-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6v3",
+    "id": "m6v3",
+    "type": "video",
+    "title": "Windows Server OS and versions (part 1)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+14-Virtual+Machine+Creation+and+Windows+server+2019+server+OS+installation(Task+no_8).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m6v3-2",
+    "id": "m6v3-2",
+    "type": "video",
+    "title": "Windows Server OS and versions (part 2)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+15-Changing+System+Name(Task+no_9).mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "Software that creates and manages virtual machines is called a?",
+    "options": [
+     "Browser",
+     "Hypervisor",
+     "Compiler",
+     "Firewall"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Which is a free virtualization tool from Oracle?",
+    "options": [
+     "Photoshop",
+     "Tally",
+     "VirtualBox",
+     "Excel"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "The real computer that runs the VMs is called the?",
+    "options": [
+     "Guest",
+     "Node",
+     "Client",
+     "Host"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "An ISO file contains?",
+    "options": [
+     "A complete copy of an OS setup disc",
+     "Only a password",
+     "Only a photo",
+     "A game save"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "Which Windows Server role manages users, groups and logins in a domain?",
+    "options": [
+     "IIS",
+     "Active Directory Domain Services",
+     "WSUS",
+     "Hyper-V"
+    ],
+    "correctOption": 1
+   }
+  ],
+  "qid": "m6q",
+  "evid": "m6ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m7",
+  "title": "Virtual networking and Active Directory",
+  "lessons": [
+   {
+    "lessonCode": "m7p1",
+    "id": "m7p1",
+    "type": "doc",
+    "title": "Network adapters and virtual network modes",
+    "duration": "24 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M7-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m7v1",
+    "id": "m7v1",
+    "type": "video",
+    "title": "Network adapters and virtual network modes",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+16-Network+Adapters(Task+no-10).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m7p2",
+    "id": "m7p2",
+    "type": "doc",
+    "title": "Active Directory Domain Services",
+    "duration": "11 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M7-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m7v2",
+    "id": "m7v2",
+    "type": "video",
+    "title": "Active Directory Domain Services",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+17-Introduction+of+Active+Directory+service(Task+no_11).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m7p3",
+    "id": "m7p3",
+    "type": "doc",
+    "title": "Tree, forest and domain controller",
+    "duration": "9 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M7-3.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m7v3",
+    "id": "m7v3",
+    "type": "video",
+    "title": "Tree, forest and domain controller",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+18-Installation+of+Active+Directory+Domain+service(Task+no_11).mp4",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "Which VirtualBox network mode gives no internet and only host-to-VM access?",
+    "options": [
+     "Bridged",
+     "NAT",
+     "Host-Only",
+     "Generic"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Which mode makes the VM act like a real computer on the same network?",
+    "options": [
+     "NAT",
+     "Internal",
+     "Host-Only",
+     "Bridged"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "The server where AD DS is installed is called a?",
+    "options": [
+     "Domain Controller",
+     "Workgroup",
+     "Proxy",
+     "Switch"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "The main Active Directory database file is?",
+    "options": [
+     "SAM",
+     "NTDS.dit",
+     "index.html",
+     "config.sys"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "The largest logical structure in Active Directory is a?",
+    "options": [
+     "Group",
+     "Tree",
+     "Forest",
+     "OU"
+    ],
+    "correctOption": 2
+   }
+  ],
+  "qid": "m7q",
+  "evid": "m7ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m8",
+  "title": "Client OS, Group Policy and OUs",
+  "lessons": [
+   {
+    "lessonCode": "m8p1",
+    "id": "m8p1",
+    "type": "doc",
+    "title": "Client OS deployment",
+    "duration": "6 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M8-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m8v1",
+    "id": "m8v1",
+    "type": "video",
+    "title": "Client OS deployment (part 1)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/video+19-Windows+10+OS+installation(task+no_12).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m8v1-2",
+    "id": "m8v1-2",
+    "type": "video",
+    "title": "Client OS deployment (part 2)",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/Video+20-User+Domain+Joining(Task+no_13).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m8p2",
+    "id": "m8p2",
+    "type": "doc",
+    "title": "Group Policy basics",
+    "duration": "5 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M8-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m8v2",
+    "id": "m8v2",
+    "type": "video",
+    "title": "Group Policy basics",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/video+21-Group+policy+creation(Task+no_14).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m8p3",
+    "id": "m8p3",
+    "type": "doc",
+    "title": "Types of Group Policy",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M8-3.pptx",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "Group Policy is used to?",
+    "options": [
+     "Print documents",
+     "Edit photos",
+     "Back up phones",
+     "Apply rules to users and computers centrally"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "GPO stands for?",
+    "options": [
+     "Group Policy Object",
+     "Global Port Order",
+     "General Print Option",
+     "Group Port Output"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "An OU is used to?",
+    "options": [
+     "Store videos",
+     "Group users or computers in a domain",
+     "Encrypt disks",
+     "Browse the web"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Which is NOT a Group Policy level?",
+    "options": [
+     "OU-level",
+     "Domain-level",
+     "Mobile-level",
+     "Site-level"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Which Windows version was deployed as the client OS in the lab?",
+    "options": [
+     "Windows 3.1",
+     "Windows ME",
+     "Windows 95",
+     "Windows 10 Pro"
+    ],
+    "correctOption": 3
+   }
+  ],
+  "qid": "m8q",
+  "evid": "m8ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m9",
+  "title": "VPN and remote access",
+  "lessons": [
+   {
+    "lessonCode": "m9p1",
+    "id": "m9p1",
+    "type": "doc",
+    "title": "VPN introduction and uses",
+    "duration": "5 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M9-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m9p2",
+    "id": "m9p2",
+    "type": "doc",
+    "title": "VPN roles in Active Directory and NPS",
+    "duration": "3 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M9-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m9v2",
+    "id": "m9v2",
+    "type": "video",
+    "title": "VPN roles in Active Directory and NPS",
+    "duration": "",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/videos/video+24-VPN+Configuration(Task+no+-17).mp4",
+    "text": ""
+   },
+   {
+    "lessonCode": "m9p3",
+    "id": "m9p3",
+    "type": "doc",
+    "title": "Routing, remote users and VPN clients",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M9-3.pptx",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "A VPN creates a?",
+    "options": [
+     "Secure encrypted connection over the internet",
+     "Bigger disk",
+     "Faster monitor",
+     "New keyboard"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "In Windows Server, VPN is provided through which role?",
+    "options": [
+     "Print Server",
+     "Remote Access",
+     "DHCP",
+     "WSUS"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "NPS is used to?",
+    "options": [
+     "Format disks",
+     "Create websites",
+     "Verify VPN users and apply access rules",
+     "Edit videos"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "A remote client is a computer that?",
+    "options": [
+     "Is the domain controller",
+     "Is a router",
+     "Is a printer",
+     "Connects to the VPN server from outside"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "Which is a common use of a VPN?",
+    "options": [
+     "Work from home",
+     "Cooking",
+     "Painting",
+     "Gaming only"
+    ],
+    "correctOption": 0
+   }
+  ],
+  "qid": "m9q",
+  "evid": "m9ev",
+  "ev": "",
+  "pmk": 60
+ },
+ {
+  "moduleCode": "m10",
+  "title": "Ubuntu and Linux basics",
+  "lessons": [
+   {
+    "lessonCode": "m10p1",
+    "id": "m10p1",
+    "type": "doc",
+    "title": "Introduction to Ubuntu",
+    "duration": "6 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M10-1.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m10p2",
+    "id": "m10p2",
+    "type": "doc",
+    "title": "Ubuntu types: desktop, server and LTS",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M10-2.pptx",
+    "text": ""
+   },
+   {
+    "lessonCode": "m10p3",
+    "id": "m10p3",
+    "type": "doc",
+    "title": "Ubuntu flavours, Core and ISO files",
+    "duration": "4 slides",
+    "fileUrl": "https://ingage-lms.s3.ap-south-1.amazonaws.com/IT+Network+System+Administrator/slides/M10-3.pptx",
+    "text": ""
+   }
+  ],
+  "quiz": [
+   {
+    "question": "Ubuntu is based on?",
+    "options": [
+     "Windows",
+     "Linux",
+     "macOS",
+     "DOS"
+    ],
+    "correctOption": 1
+   },
+   {
+    "question": "Ubuntu LTS releases get standard security updates for how long?",
+    "options": [
+     "1 month",
+     "6 months",
+     "5 years",
+     "10 days"
+    ],
+    "correctOption": 2
+   },
+   {
+    "question": "Ubuntu Server mainly works with?",
+    "options": [
+     "Only voice",
+     "Only touch",
+     "Only a mouse",
+     "Commands (no GUI by default)"
+    ],
+    "correctOption": 3
+   },
+   {
+    "question": "Which Ubuntu version is made for IoT and embedded devices?",
+    "options": [
+     "Ubuntu Core",
+     "Ubuntu Gaming",
+     "Ubuntu Office",
+     "Ubuntu Desktop"
+    ],
+    "correctOption": 0
+   },
+   {
+    "question": "Is Ubuntu free and open source?",
+    "options": [
+     "Only on Mac",
+     "Yes",
+     "No",
+     "Only for students"
+    ],
+    "correctOption": 1
+   }
+  ],
+  "qid": "m10q",
+  "evid": "m10ev",
+  "ev": "",
+  "pmk": 60
+ }
+]

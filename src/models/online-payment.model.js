@@ -1,0 +1,27 @@
+// OnlinePayment → collection "ccavenuePayments": CCAvenue payments (cards, UPI, net banking, wallets).
+import mongoose from 'mongoose';
+import { opts, model, Mixed, ObjectId } from './model-base.js';
+
+const onlinePaymentSchema = new mongoose.Schema({
+  orderNumber: { type: String, unique: true },     // the order id sent to CCAvenue
+  purpose: { type: String, enum: ['course', 'registration', 'program'], default: 'course' },
+  userId: ObjectId,
+  email: String,
+  courseNumber: Number,
+  courseTitle: String,
+  amount: Number,
+  listPrice: Number,
+  couponCode: String,
+  status: { type: String, enum: ['initiated', 'paid', 'failed', 'cancelled'] },
+  trackingId: String,             // from CCAvenue
+  bankReference: String,
+  paymentMode: String,
+  gatewayMessage: String,
+  billing: Mixed,                                  // billing address (course orders)
+  registration: Mixed,                             // the form's details (registration / program orders)
+  createdAt: Date,
+  completedAt: Date,
+}, opts('ccavenuePayments'));
+onlinePaymentSchema.index({ userId: 1, createdAt: -1 });
+
+export const OnlinePayment = model('OnlinePayment', onlinePaymentSchema);

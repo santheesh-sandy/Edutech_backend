@@ -1,0 +1,21 @@
+// The Express app: security → who is calling → routes → errors.
+//   React website / learning portal  ⇄  routes → middleware → controllers → services → Mongoose models  ⇄  MongoDB
+import express from 'express';
+import { cors } from './middleware/cors.middleware.js';
+import { attachUser } from './middleware/auth.middleware.js';
+import { notFound, errorHandler } from './middleware/error.middleware.js';
+import { createServices } from './services/index.js';
+import { buildRoutes } from './routes/index.js';
+
+export function createApp({ config, mailer, log = console.error }) {
+  const services = createServices({ config, mailer });
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(cors(config));
+  app.use(attachUser(services.auth));
+  app.use(buildRoutes({ services, config }));
+  app.use(notFound);
+  app.use(errorHandler(log));
+  return { app, services, auth: services.auth };
+}

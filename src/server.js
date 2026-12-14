@@ -1,0 +1,19 @@
+// Start the backend:  npm start   (settings in backend/.env; see .env.example and API-KEYS.md)
+import { loadDotEnv, readConfig } from './config/env.js';
+import { connect } from './config/database.js';
+import { createApp } from './app.js';
+
+loadDotEnv();
+const config = readConfig();
+await connect(config.mongoUri, config.dbName);
+const { app, services } = createApp({ config });
+const server = app.listen(config.port, config.host, () => {
+  console.log(`InGage backend → ${config.publicUrl}  (MongoDB database "${config.dbName}")`);
+  console.log(`Allowed sites: ${config.allowedOrigins.join(', ') || '(none)'}`);
+  if (!config.smtpUrl) console.log('SMTP_URL is not set: account emails are printed here instead of being sent.');
+  if (!config.googleClientId) console.log('GOOGLE_CLIENT_ID is not set: "Continue with Google" is switched off.');
+  if (!services.s3.configured) console.log('AWS keys are not set: course files open from their public S3 address.');
+  if (!services.payments.ready()) console.log('CCAvenue keys are not set: online payment is off (Scan QR & pay still works).');
+});
+// a course video sent through this server (Admin upload, up to 4 GB) can take long: no 5-minute cut-off for a request
+server.requestTimeout = 0;

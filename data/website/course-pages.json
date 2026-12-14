@@ -1,0 +1,784 @@
+[
+ {
+  "courseNumber": 2,
+  "slug": "pcb-design",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/coe/embedded-lab.jpg",
+  "pageDescription": "Learn practical PCB design workflows including schematic creation, component selection, PCB layout, routing, design validation, and preparation of boards for real-world electronic applications.",
+  "sortOrder": 1
+ },
+ {
+  "courseNumber": 9,
+  "slug": "industrial-robot-programming",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/robotics-lab.jpg",
+  "pageDescription": "Master industrial articulated and collaborative robot programming, coordinate frame kinematics, tool center point (TCP) calibration, logic integration, and pick-and-place automation workflows.",
+  "sortOrder": 2
+ },
+ {
+  "courseNumber": 23,
+  "slug": "embedded-systems",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/coe/embedded-lab.jpg",
+  "pageDescription": "Develop firmware and hardware interfacing solutions using C/C++, ARM Cortex microcontrollers, peripheral drivers (GPIO, I2C, SPI, UART, ADC), timers, interrupts, and RTOS principles.",
+  "sortOrder": 3,
+  "pageModules": [
+   {
+    "title": "MCU Architecture, Toolchains & Bare-Metal GPIO",
+    "description": "Explore ARM Cortex-M internal memory maps, register programming, and toolchain build steps.",
+    "topics": [
+     "Memory maps (Flash vs SRAM)",
+     "Register bit manipulation",
+     "Clock tree configuration",
+     "GPIO input/output modes"
+    ]
+   },
+   {
+    "title": "Interrupts, Hardware Timers & PWM Generation",
+    "description": "Configure system tick timers, external interrupt lines, and PWM channels for actuator control.",
+    "topics": [
+     "Interrupt service routines (ISR)",
+     "NVIC priority management",
+     "Timer prescalers and auto-reload",
+     "PWM duty cycle tuning"
+    ]
+   },
+   {
+    "title": "Serial Communication Protocols (UART, I2C, SPI)",
+    "description": "Implement master/slave communication drivers to interface external sensors, displays, and memories.",
+    "topics": [
+     "UART baud rate generators & ring buffers",
+     "I2C protocol transactions & ACKs",
+     "SPI high-speed mode transitions",
+     "Logic analyzer protocol decoding"
+    ]
+   },
+   {
+    "title": "Real-Time Operating Systems (FreeRTOS) Concepts",
+    "description": "Structure complex firmware into deterministic concurrent tasks using RTOS primitives.",
+    "topics": [
+     "Task creation and priority preemption",
+     "Queue message passing",
+     "Mutexes vs binary semaphores",
+     "Software timers & memory management"
+    ]
+   },
+   {
+    "title": "Production Device Integration & Low-Power Design",
+    "description": "Optimize power consumption using sleep modes, watchdog timers, and non-volatile memory logging.",
+    "topics": [
+     "Watchdog timer (WDT) recovery",
+     "Sleep/Deep-sleep modes",
+     "Flash / EEPROM persistence",
+     "Firmware packaging & flashing"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "Bare-Metal Sensor Reader & Display",
+    "difficulty": "BEGINNER",
+    "description": "Write bare-metal register drivers to sample analog voltage inputs and display calibrated metrics on a character LCD.",
+    "tools": [
+     "C Language",
+     "GPIO Registers",
+     "ADC Peripheral",
+     "Bitwise Operations"
+    ],
+    "outcome": "Working bare-metal firmware reading and displaying sensor metrics."
+   },
+   {
+    "title": "Interrupt-Driven Serial Data Logger",
+    "difficulty": "INTERMEDIATE",
+    "description": "Develop an event-driven system collecting digital sensor data and storing it in SPI EEPROM with timestamp tags.",
+    "tools": [
+     "ARM Cortex-M",
+     "SPI Protocol",
+     "Hardware Timers",
+     "Ring Buffers"
+    ],
+    "outcome": "Reliable data logger firmware running with zero missed sensor samples."
+   },
+   {
+    "title": "FreeRTOS Smart Telemetry Node",
+    "difficulty": "ADVANCED",
+    "description": "Architect a multi-threaded embedded application featuring FreeRTOS queues, watchdog safety, sensor acquisition, and low-power sleep profiling.",
+    "tools": [
+     "FreeRTOS",
+     "I2C / SPI / UART",
+     "Power Profiling",
+     "Hardware Debugging"
+    ],
+    "outcome": "Production-ready firmware project with full architecture and timing documentation."
+   }
+  ]
+ },
+ {
+  "courseNumber": 15,
+  "slug": "network-essentials",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/track-network-engineer.jpg",
+  "pageDescription": "Build hands-on computer networking fundamentals: OSI & TCP/IP models, IPv4/IPv6 subnetting, switch VLANs, router configuration, DHCP/DNS services, and network diagnostic troubleshooting.",
+  "sortOrder": 4
+ },
+ {
+  "courseNumber": 11,
+  "slug": "network-cabling",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/track-network-engineer.jpg",
+  "pageDescription": "Master structured cabling systems, TIA/EIA standards, Cat6/Cat6A termination (T568A/T568B), patch panels, fiber optic fundamentals, cable testing, and enterprise rack cable management.",
+  "sortOrder": 5
+ },
+ {
+  "courseNumber": 8,
+  "slug": "ev-technology",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/drone-lab.jpg",
+  "pageDescription": "Design and evaluate Electric Vehicle systems: Li-ion battery chemistry, Battery Management Systems (BMS), cell balancing, BLDC motor control, regenerative braking, CAN bus telemetry, and EV charging protocols.",
+  "sortOrder": 6
+ },
+ {
+  "courseNumber": 1,
+  "slug": "it-network-administration",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/courses/track-network-engineer.jpg",
+  "pageDescription": "Administer enterprise network infrastructures: Windows Active Directory, Linux server management, DNS/DHCP servers, VPN gateways, firewall policies, SNMP network monitoring, and automated backup routines.",
+  "sortOrder": 7
+ },
+ {
+  "courseNumber": 3,
+  "slug": "3d-modelling-lidar",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/coe/metaverse-lab.jpg",
+  "pageDescription": "Transform terrestrial and aerial LiDAR point clouds into accurate 3D BIM, CAD, and mesh models: point cloud cleaning, registration, classification, surface reconstruction, and CAD export.",
+  "sortOrder": 8,
+  "pageModules": [
+   {
+    "title": "LiDAR Principles, Sensor Types & Data Formats",
+    "description": "Understand laser pulse time-of-flight physics, terrestrial laser scanners (TLS), aerial LiDAR, and LAS/LAZ/E57 file formats.",
+    "topics": [
+     "Time-of-flight vs Phase shift sensors",
+     "LAS/LAZ and E57 point cloud structures",
+     "Intensity returns & RGB colorization",
+     "Coordinate reference systems (CRS)"
+    ]
+   },
+   {
+    "title": "Point Cloud Registration, Alignment & Filtering",
+    "description": "Register multiple scans using target-based and targetless Iterative Closest Point (ICP) algorithms, and remove noise.",
+    "topics": [
+     "Target-based registration vs Fine ICP alignment",
+     "Statistical Outlier Removal (SOR) filtering",
+     "Voxel grid spatial subsampling",
+     "Registration error RMS reporting"
+    ]
+   },
+   {
+    "title": "Feature Classification & Terrain Modeling (DEM/DTM)",
+    "description": "Segment ground surfaces from above-ground assets using automated Cloth Simulation Filtering (CSF).",
+    "topics": [
+     "Ground extraction algorithms (CSF)",
+     "Vegetation height segmentation",
+     "Digital Terrain Models (DTM) & Digital Surface Models (DSM)",
+     "Contour line generation"
+    ]
+   },
+   {
+    "title": "Surface Reconstruction & 3D Mesh Generation",
+    "description": "Transform point clouds into 3D polygon meshes using Poisson surface reconstruction and texture projection.",
+    "topics": [
+     "Normal estimation & orientation",
+     "Screened Poisson surface reconstruction",
+     "Mesh simplification & decimation",
+     "Texture mapping from photographic imagery"
+    ]
+   },
+   {
+    "title": "Scan-to-BIM & As-Built CAD Modeling",
+    "description": "Import processed point clouds into BIM/CAD tools to draft exact architectural walls, columns, and piping.",
+    "topics": [
+     "Point cloud slicing in CAD/BIM software",
+     "Modeling walls, floors, and openings over point slices",
+     "Tolerance deviation heatmaps",
+     "Final client deliverable preparation"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "Point Cloud Cleaning & Registration Package",
+    "difficulty": "BEGINNER",
+    "description": "Register multiple raw terrestrial scans using ICP alignment and produce cleaned, noise-free point clouds.",
+    "tools": [
+     "CloudCompare",
+     "ICP Alignment",
+     "SOR Filtering",
+     "E57 Export"
+    ],
+    "outcome": "Registered and cleaned point cloud dataset with alignment metrics."
+   },
+   {
+    "title": "Aerial LiDAR Terrain & Forestry Classification",
+    "difficulty": "INTERMEDIATE",
+    "description": "Classify aerial LiDAR into ground, high vegetation, and structures to generate DTM and canopy height models.",
+    "tools": [
+     "Cloth Simulation Filter",
+     "DEM/DTM Generation",
+     "GIS Integration",
+     "Canopy Metrics"
+    ],
+    "outcome": "High-resolution terrain elevation model and forestry height map."
+   },
+   {
+    "title": "Turnkey Scan-to-BIM As-Built Building Model",
+    "difficulty": "ADVANCED",
+    "description": "Execute an end-to-end Scan-to-BIM project producing watertight 3D architectural models with tolerance heatmaps.",
+    "tools": [
+     "Scan-to-BIM",
+     "Revit / Blender",
+     "Poisson Meshing",
+     "Tolerance Verification"
+    ],
+    "outcome": "Complete BIM architectural model verified against source point cloud data."
+   }
+  ]
+ },
+ {
+  "courseNumber": 17,
+  "slug": "digital-marketing",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/track-fullstack-dev.jpg",
+  "pageDescription": "Execute high-ROI digital marketing campaigns: technical SEO audits, Google Search & Performance Max ads, Meta Ads targeting, conversion rate optimization (CRO), GA4 tracking, and analytics dashboards.",
+  "sortOrder": 9
+ },
+ {
+  "courseNumber": 12,
+  "slug": "computer-networking",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/track-network-engineer.jpg",
+  "pageDescription": "Deep-dive into enterprise computer networking: OSPF dynamic routing, Spanning Tree Protocol (STP), EtherChannel link aggregation, BGP concepts, network security, and SDN basics.",
+  "sortOrder": 10
+ },
+ {
+  "courseNumber": 7,
+  "slug": "mobile-app-development",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/track-fullstack-dev.jpg",
+  "pageDescription": "Build cross-platform mobile apps for iOS and Android: React Native / Flutter architecture, UI components, state management (Redux/Provider), REST API integration, device camera/GPS, local storage, and app store deployment.",
+  "sortOrder": 11
+ },
+ {
+  "courseNumber": 5,
+  "slug": "digital-twin",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/metaverse-lab.jpg",
+  "pageDescription": "Create industrial Digital Twins: 3D asset modeling, real-time IoT sensor telemetry integration (MQTT/OPC-UA), physics simulation, telemetry dashboards, and predictive maintenance visualization.",
+  "sortOrder": 12
+ },
+ {
+  "courseNumber": 14,
+  "slug": "industry-5",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/robotics-lab.jpg",
+  "pageDescription": "Bridge human expertise with smart automation: collaborative robotics (Cobots), human-centric manufacturing workflows, industrial AI vision inspection, edge computing, and sustainable green manufacturing.",
+  "sortOrder": 13
+ },
+ {
+  "courseNumber": 19,
+  "slug": "industrial-metaverse",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/metaverse-lab.jpg",
+  "pageDescription": "Build immersive industrial simulations: OpenUSD asset pipelines, multi-user spatial collaboration, real-time physics engines, VR/XR operator training environments, and industrial layout simulation.",
+  "sortOrder": 14,
+  "pageModules": [
+   {
+    "title": "Universal Scene Description (USD) & Metaverse Concepts",
+    "description": "Understand OpenUSD principles, stage composition, layering, and cross-platform asset pipelines.",
+    "topics": [
+     "OpenUSD schemas & layer stacking",
+     "USD references, payloads, and variants",
+     "Omniverse / Real-time engine ecosystem",
+     "Asset optimization for large-scale scenes"
+    ]
+   },
+   {
+    "title": "Physics Simulation & Interactive 3D Environments",
+    "description": "Implement accurate rigid body dynamics, collision envelopes, and mechanical constraints.",
+    "topics": [
+     "Physics engines (PhysX / Chaos)",
+     "Convex vs Concave collision hulls",
+     "Kinematic conveyor belts and rotating mechanisms",
+     "Photorealistic material shaders"
+    ]
+   },
+   {
+    "title": "VR/XR Spatial Interactions & Teleportation",
+    "description": "Develop natural VR hand interactions, object snapping, dial rotation, and ergonomic teleportation.",
+    "topics": [
+     "OpenXR standards & hardware runtimes",
+     "Physics-based hand grabbing & socket snapping",
+     "Lever and push-button actuation mechanics",
+     "VR comfort locomotion & teleportation"
+    ]
+   },
+   {
+    "title": "Multi-User Networking & Spatial Audio Collaboration",
+    "description": "Synchronize user avatars, transform coordinates, and positional audio across local and remote clients.",
+    "topics": [
+     "Client-server & P2P spatial networking",
+     "Replication of physics objects and tool states",
+     "Spatial 3D audio attenuation",
+     "Avatar representation and gesture tracking"
+    ]
+   },
+   {
+    "title": "Operator Training Scenarios & Evaluation Analytics",
+    "description": "Structure guided procedural checklists, emergency fire response drills, and automated scoring.",
+    "topics": [
+     "State machine checklist engines",
+     "Safety violation detection (Missing PPE, incorrect order)",
+     "Performance scoring & time-to-completion metrics",
+     "LMS xAPI integration"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "3D Industrial Asset Stage in OpenUSD",
+    "difficulty": "BEGINNER",
+    "description": "Compose a modular industrial warehouse environment using USD layers, variants, and PBR lighting.",
+    "tools": [
+     "OpenUSD",
+     "PBR Materials",
+     "Scene Composition",
+     "3D Optimization"
+    ],
+    "outcome": "Interoperable 3D industrial scene compatible with modern metaverse runtimes."
+   },
+   {
+    "title": "Interactive VR Machine Maintenance Sim",
+    "difficulty": "INTERMEDIATE",
+    "description": "Develop an interactive VR training scenario with tool physics, button controls, and sequential step verification.",
+    "tools": [
+     "OpenXR",
+     "VR Interactivity",
+     "Physics Grabbing",
+     "Checklist Logic"
+    ],
+    "outcome": "Functional VR operator training experience with error trapping."
+   },
+   {
+    "title": "Turnkey Multi-User Industrial Metaverse Platform",
+    "difficulty": "ADVANCED",
+    "description": "Build an end-to-end multi-user metaverse platform featuring spatial voice, synchronized physics, guided safety drills, and telemetry overlays.",
+    "tools": [
+     "Unreal Engine / Unity",
+     "Spatial Networking",
+     "OpenUSD Pipeline",
+     "XR Simulation"
+    ],
+    "outcome": "Enterprise-grade industrial metaverse portfolio with packaged executable builds."
+   }
+  ]
+ },
+ {
+  "courseNumber": 22,
+  "slug": "data-warehousing",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/courses/track-data-analyst.jpg",
+  "pageDescription": "Design and implement scalable enterprise data warehouses: dimensional modeling (Star & Snowflake schemas), ETL/ELT data pipelines, SQL data transformations, columnar data storage, data lakes, and BI dashboard integration.",
+  "sortOrder": 15
+ },
+ {
+  "courseNumber": 25,
+  "slug": "ui-ux-design",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/gcp-ux.jpg",
+  "pageDescription": "Design intuitive digital products: user research, user journey mapping, information architecture, wireframing, high-fidelity Figma UI design, design systems, micro-interactions, and usability testing.",
+  "sortOrder": 16,
+  "pageModules": [
+   {
+    "title": "User Research, Empathy & Information Architecture",
+    "description": "Conduct user interviews, analyze competitive landscapes, and map intuitive user task flows.",
+    "topics": [
+     "User research methods & interview protocols",
+     "Persona creation & empathy maps",
+     "Customer journey mapping",
+     "Card sorting & sitemap architecture"
+    ]
+   },
+   {
+    "title": "Low-Fidelity Wireframing & Rapid Prototyping",
+    "description": "Translate research insights into structural wireframes focusing on layout hierarchy and UX flows.",
+    "topics": [
+     "Paper sketching vs digital wireframing",
+     "Layout grids (8pt grid system)",
+     "Visual hierarchy & content prioritization",
+     "Clickable low-fidelity wireframe flows"
+    ]
+   },
+   {
+    "title": "Figma Mastery & Scalable Design Systems",
+    "description": "Build robust design systems with reusable atomic components, auto-layout, and design tokens.",
+    "topics": [
+     "Figma auto-layout & responsive constraints",
+     "Design tokens (Colors, Typography, Spacing)",
+     "Component properties, variants, and boolean switches",
+     "Dark mode / light mode variable theming"
+    ]
+   },
+   {
+    "title": "High-Fidelity UI Design & Micro-Interactions",
+    "description": "Design polished visual screens with modern typography, imagery, micro-animations, and states.",
+    "topics": [
+     "Visual design principles (Contrast, Alignment, Rhythm)",
+     "Iconography & illustration integration",
+     "Smart animate & interactive component variants",
+     "Micro-interaction triggers (Hover, Pressed, Loading)"
+    ]
+   },
+   {
+    "title": "Usability Testing, Accessibility & Developer Handoff",
+    "description": "Validate designs with real users, check WCAG compliance, and prepare production specs for developers.",
+    "topics": [
+     "Usability testing script formulation & metrics",
+     "WCAG 2.1 AA color contrast compliance",
+     "Figma Dev Mode & redline specifications",
+     "Component export assets & design tokens JSON"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "Mobile App Wireframing & UX Flow",
+    "difficulty": "BEGINNER",
+    "description": "Conduct user research and design clean low-fidelity wireframes for a food delivery mobile application.",
+    "tools": [
+     "Figma Wireframing",
+     "User Flows",
+     "8pt Grid System",
+     "Information Architecture"
+    ],
+    "outcome": "Clear wireframe prototype establishing core user journey and layout."
+   },
+   {
+    "title": "Scalable Atomic Design System in Figma",
+    "difficulty": "INTERMEDIATE",
+    "description": "Build a comprehensive UI design system with color variables, typography scales, auto-layout, and interactive components.",
+    "tools": [
+     "Figma Components",
+     "Design Tokens",
+     "Auto-Layout",
+     "WCAG Accessibility"
+    ],
+    "outcome": "Production-ready Figma UI component library for web and mobile."
+   },
+   {
+    "title": "Turnkey Web & Mobile Product Design Case Study",
+    "difficulty": "ADVANCED",
+    "description": "Design an end-to-end digital product featuring user research, full design system, high-fidelity prototypes, and usability testing reports.",
+    "tools": [
+     "Figma Prototyping",
+     "Smart Animate",
+     "Usability Testing",
+     "Dev Handoff"
+    ],
+    "outcome": "Comprehensive UI/UX case study portfolio ready for product design recruitment."
+   }
+  ]
+ },
+ {
+  "courseNumber": 21,
+  "slug": "graphic-design",
+  "level": "Beginner / Intermediate",
+  "pageImage": "/assets/courses/track-fullstack-dev.jpg",
+  "pageDescription": "Master visual communication and brand identity design: typography systems, color theory, vector illustration (Illustrator), image manipulation (Photoshop), layout design (InDesign), brand guidelines, and print/digital assets.",
+  "sortOrder": 17,
+  "pageModules": [
+   {
+    "title": "Design Principles, Color Theory & Typography",
+    "description": "Master visual balance, contrast, hierarchy, color psychology, and typographic font classifications.",
+    "topics": [
+     "Gestalt principles in graphic design",
+     "Color harmony (Complementary, Analogous, Triadic)",
+     "Serif vs Sans-serif vs Display typefaces",
+     "Kerning, leading, and tracking rules"
+    ]
+   },
+   {
+    "title": "Vector Illustration & Logo Design (Illustrator)",
+    "description": "Master the pen tool, shape builder, pathfinders, and geometric grid systems to build logos.",
+    "topics": [
+     "Pen tool bezier curve precision",
+     "Golden ratio and geometric logo construction",
+     "Dynamic gradients and vector patterns",
+     "Exporting SVG, EPS, and PDF vector formats"
+    ]
+   },
+   {
+    "title": "Photo Manipulation & Retouching (Photoshop)",
+    "description": "Execute non-destructive photo editing, masking, frequency separation, and composite imagery.",
+    "topics": [
+     "Layer masks and clipping masks",
+     "Adjustment layers and color grading curves",
+     "Skin retouching and object removal",
+     "Creative photo manipulation and light blending"
+    ]
+   },
+   {
+    "title": "Brand Identity Manual & Stationery Collateral",
+    "description": "Develop a cohesive corporate identity system including business cards, letterheads, and brand books.",
+    "topics": [
+     "Brand identity components",
+     "Stationery layout grids",
+     "Brand guidelines structure (Clear space, forbidden usages)",
+     "Mockup presentation techniques"
+    ]
+   },
+   {
+    "title": "Packaging Design, Prepress & Digital Assets",
+    "description": "Design retail packaging dielines and export cohesive social media promotional assets.",
+    "topics": [
+     "Packaging dielines & fold lines",
+     "CMYK vs RGB color spaces & spot Pantones",
+     "Prepress verification & PDF/X standards",
+     "Social media templates and campaign graphics"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "Typographic Poster & Vector Mark Series",
+    "difficulty": "BEGINNER",
+    "description": "Design expressive typographic posters and vector icons demonstrating balance and hierarchy.",
+    "tools": [
+     "Adobe Illustrator",
+     "Typography",
+     "Color Theory",
+     "Vector Geometry"
+    ],
+    "outcome": "Clean vector graphics and poster design portfolio."
+   },
+   {
+    "title": "Commercial Key Visual & Social Campaign Kit",
+    "difficulty": "INTERMEDIATE",
+    "description": "Create retouched product key visuals and a matching suite of digital social media advertisements.",
+    "tools": [
+     "Adobe Photoshop",
+     "Photo Manipulation",
+     "Color Grading",
+     "Social Creatives"
+    ],
+    "outcome": "Cohesive digital advertising campaign package."
+   },
+   {
+    "title": "Turnkey Brand Identity & Packaging Suite",
+    "difficulty": "ADVANCED",
+    "description": "Develop a complete corporate brand identity from logo design to brand manual, stationery, and print packaging.",
+    "tools": [
+     "Illustrator & Photoshop",
+     "InDesign",
+     "Prepress CMYK",
+     "Brand Strategy"
+    ],
+    "outcome": "Comprehensive brand identity case study ready for agency and corporate portfolios."
+   }
+  ]
+ },
+ {
+  "courseNumber": 18,
+  "slug": "architectural-visualization",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/metaverse-lab.jpg",
+  "pageDescription": "Produce photorealistic architectural renders and cinematic walkthroughs: 3D CAD/BIM import, realistic PBR materials, natural and artificial lighting setup, camera composition, and real-time ray-traced rendering.",
+  "sortOrder": 18,
+  "pageModules": [
+   {
+    "title": "Blueprint Import, 3D Modeling & Environment Setup",
+    "description": "Import floor plans, extrude architectural walls, construct structural openings, and establish exterior terrain.",
+    "topics": [
+     "CAD/BIM import workflows",
+     "Precision architectural modeling techniques",
+     "Window, door, and ceiling construction",
+     "Landscape terrain and vegetation scattering"
+    ]
+   },
+   {
+    "title": "Physically Based Rendering (PBR) Materials",
+    "description": "Master roughness, metallic, normal, and displacement texture maps to build realistic architectural surfaces.",
+    "topics": [
+     "PBR texture maps (Albedo, Roughness, Normal, Height)",
+     "Architectural glass and refraction indices",
+     "Weathered concrete and wood grain shaders",
+     "UV unwrapping and texture scaling"
+    ]
+   },
+   {
+    "title": "Daylight Systems, HDRI Skies & IES Artificial Lighting",
+    "description": "Simulate natural sunlight conditions and interior lighting using calibrated IES photometric profiles.",
+    "topics": [
+     "HDRI environment dome lighting",
+     "Direct sun angles and shadow sharpness",
+     "IES light profile integration for recessed spotlights",
+     "Color temperature (Kelvin) balancing"
+    ]
+   },
+   {
+    "title": "Camera Composition, Framing & Still Rendering",
+    "description": "Apply professional architectural photography rules, vertical line correction, and depth of field.",
+    "topics": [
+     "Two-point perspective & vertical tilt shift",
+     "Rule of thirds and leading lines",
+     "Depth of field and focal length selection",
+     "Path tracing render settings and denoising"
+    ]
+   },
+   {
+    "title": "Cinematic Walkthrough Animation & Post-Processing",
+    "description": "Animate smooth camera movements, render video sequences, and apply color grading.",
+    "topics": [
+     "Camera keyframing and smooth easing curves",
+     "Vegetation wind animation and ambient motion",
+     "Color grading and tone mapping in Photoshop / Premiere",
+     "360-degree VR panorama export"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "3D Architectural Interior Room Render",
+    "difficulty": "BEGINNER",
+    "description": "Model, texture, and render a modern interior room with natural window daylighting and realistic PBR furniture.",
+    "tools": [
+     "3D Modeling",
+     "PBR Textures",
+     "Daylight Setup",
+     "Camera Framing"
+    ],
+    "outcome": "Clean, high-resolution interior render."
+   },
+   {
+    "title": "Contemporary Exterior Villa Rendering",
+    "difficulty": "INTERMEDIATE",
+    "description": "Build a complete exterior architectural scene with landscape vegetation, realistic materials, and dual-time lighting.",
+    "tools": [
+     "Exterior Lighting",
+     "Vegetation Scattering",
+     "IES Photometrics",
+     "Post-Processing"
+    ],
+    "outcome": "Photorealistic daytime and twilight architectural renders."
+   },
+   {
+    "title": "Turnkey ArchViz Suite with Cinematic Animation",
+    "difficulty": "ADVANCED",
+    "description": "Deliver a complete architectural visualization package including 4K still renders, a 60-second cinematic video walkthrough, and 360° VR panoramas.",
+    "tools": [
+     "Real-Time Ray Tracing",
+     "Cinematic Walkthrough",
+     "360° VR Panoramas",
+     "Color Grading"
+    ],
+    "outcome": "Professional architectural visualization portfolio ready for client and studio presentation."
+   }
+  ]
+ },
+ {
+  "courseNumber": 4,
+  "slug": "augmented-virtual-reality",
+  "level": "Intermediate / Advanced",
+  "pageImage": "/assets/coe/metaverse-lab.jpg",
+  "pageDescription": "Develop interactive AR and VR applications: Unity / Unreal Engine XR development, OpenXR standard, spatial tracking, plane detection, 6DoF hand interactions, spatial UI, and mobile AR (ARKit / ARCore).",
+  "sortOrder": 19,
+  "pageModules": [
+   {
+    "title": "XR Architecture, OpenXR & VR Headset Setup",
+    "description": "Set up Unity/Unreal XR toolchains, configure OpenXR runtimes, and master 6DoF head and hand tracking.",
+    "topics": [
+     "XR device landscape (Meta Quest, Apple Vision Pro, Mobile AR)",
+     "OpenXR plugin architecture and action mapping",
+     "6DoF tracking coordinates & eye buffers",
+     "VR player locomotion & teleportation"
+    ]
+   },
+   {
+    "title": "VR Physics, Hand Interactions & Grabbing Mechanics",
+    "description": "Implement physics-based grabbing, throw physics, socket snapping, and direct hand tracking.",
+    "topics": [
+     "XR Interaction Toolkit (XRI) / Meta XR SDK",
+     "Direct hand tracking joint detection",
+     "Distance grab vs Direct touch grabbing",
+     "Two-handed weapon/tool manipulation"
+    ]
+   },
+   {
+    "title": "Mobile Augmented Reality (ARCore & ARKit)",
+    "description": "Detect horizontal/vertical planes, track 2D reference images, and anchor 3D digital twins in real spaces.",
+    "topics": [
+     "ARFoundation architecture",
+     "Surface plane detection & raycasting",
+     "2D image tracking & anchor management",
+     "Lighting estimation & environmental reflection mapping"
+    ]
+   },
+   {
+    "title": "Spatial User Interfaces & 3D Interaction Ergonomics",
+    "description": "Design ergonomic diegetic UI menus, curved spatial canvases, and haptic feedback triggers.",
+    "topics": [
+     "Diegetic vs Non-diegetic spatial UI",
+     "Curved world-space UI canvases",
+     "Gaze and pointer ray interactor mechanics",
+     "Haptic controller vibration profiles"
+    ]
+   },
+   {
+    "title": "Turnkey AR/VR Experience & XR Optimization",
+    "description": "Profile framerates using XR profilers, optimize draw calls, and build the interactive training capstone.",
+    "topics": [
+     "Single-pass instanced rendering",
+     "Draw call batching & texture atlasing",
+     "Fixed foveated rendering (FFR)",
+     "Standalone APK packaging & deployment"
+    ]
+   }
+  ],
+  "pageProjects": [
+   {
+    "title": "Mobile AR Object Placement & Tracking",
+    "difficulty": "BEGINNER",
+    "description": "Develop a mobile AR app with plane detection, tap-to-place mechanics, and realistic shadow projection.",
+    "tools": [
+     "Unity ARFoundation",
+     "ARCore / ARKit",
+     "Raycasting",
+     "Shadow Planes"
+    ],
+    "outcome": "Stable mobile AR application running on smartphones."
+   },
+   {
+    "title": "Interactive VR Physics & Hand Tracking Scene",
+    "difficulty": "INTERMEDIATE",
+    "description": "Build a VR experience with direct hand tracking, two-handed tool manipulation, and spatial audio feedback.",
+    "tools": [
+     "OpenXR",
+     "Hand Tracking SDK",
+     "Physics Sockets",
+     "Spatial Audio"
+    ],
+    "outcome": "Functional VR interaction module with natural hand gestures."
+   },
+   {
+    "title": "Turnkey Immersive AR/VR Training Platform",
+    "difficulty": "ADVANCED",
+    "description": "Engineer an end-to-end XR training solution combining standalone VR procedures with mobile AR overlay companions.",
+    "tools": [
+     "Unity / Unreal XR",
+     "OpenXR & ARFoundation",
+     "Spatial UI",
+     "Performance Optimization"
+    ],
+    "outcome": "Complete AR/VR portfolio project with packaged builds and video demonstrations."
+   }
+  ]
+ }
+]

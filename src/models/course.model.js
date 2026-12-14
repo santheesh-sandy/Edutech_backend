@@ -1,0 +1,80 @@
+// Course → collection "courses": one flat document per course (no wrapper object).
+// courseNumber 999999 holds job listings ({ listType: 'jobs', jobs, jobIndexesByCourse }), 999998 hackathons
+// ({ listType: 'hackathons', hackathons }).
+// courseType says what a course is:
+//   portal             learners buy and study it in the learning portal; with a "slug" it also has a public page
+//   google / jobRole   a public program page only (courseNumber from 900001): never listed, sold or opened in the portal
+// Modules, lessons, quiz questions and capstones are in their own collections (models/course-parts.js);
+// only short lists of words or numbers (skills, jobRoles, jobIndexes …) stay arrays here.
+import mongoose from 'mongoose';
+import { opts, model, Mixed, ObjectId } from './model-base.js';
+
+// fields that describe the record, not the course content (everything else is content)
+export const COURSE_RECORD_FIELDS = ['_id', 'courseNumber', 'isDeleted', 'isBuiltIn', 'updatedAt', 'updatedBy', 'moduleCount', 'capstoneCount',
+  'courseType', 'sortOrder', 'slugAliases', 'slugKeywords', 'pageModules', 'pageProjects', 'createdAt'];
+// public page fields Admin edits with the course: sent to staff only, and kept when a save does not mention them
+export const COURSE_PAGE_FIELDS = ['slug', 'pageImage', 'pageDescription', 'level'];
+export const PAGE_ONLY_TYPES = ['google', 'jobRole'];
+export const PORTAL_COURSE = { courseType: { $nin: PAGE_ONLY_TYPES } }; // filter: courses of the learning portal
+export const FIRST_PAGE_ONLY_NUMBER = 900001;
+
+const courseSchema = new mongoose.Schema({
+  courseNumber: { type: Number, unique: true },
+  title: String,
+  category: String,
+  icon: String,
+  coverImage: String,
+  summary: String,
+  durationHours: Number,
+  fee: Number,
+  deliveryMode: String,
+  comingSoon: Boolean,
+  isHidden: Boolean,
+  skills: { type: [Mixed], default: undefined },
+  learningOutcomes: { type: [Mixed], default: undefined },
+  projectOutcomes: { type: [Mixed], default: undefined },
+  jobRoles: { type: [Mixed], default: undefined },
+  industries: { type: [Mixed], default: undefined },
+  prerequisites: { type: [Mixed], default: undefined },
+  salaryRanges: { type: [Mixed], default: undefined },        // [{ jobRole, minLakhs, maxLakhs }]
+  jobIndexes: { type: [Mixed], default: undefined },
+  mediaBaseUrl: String,
+  moduleCount: Number,          // modules in courseModules (null = no curriculum)
+  capstoneCount: Number,        // projects in courseCapstoneProjects (null = none)
+  // --- public page (/courses/…) ---
+  courseType: { type: String, enum: ['portal', ...PAGE_ONLY_TYPES] },
+  slug: String,                 // page address; empty = no public page
+  slugAliases: { type: [String], default: undefined },  // other addresses that open the page
+  slugKeywords: { type: [String], default: undefined },
+  sortOrder: Number,
+  level: String,
+  pageImage: String,            // empty = the cover image
+  pageDescription: String,      // empty = the summary
+  pageModules: { type: [Mixed], default: undefined },   // shown until the course has a curriculum
+  pageProjects: { type: [Mixed], default: undefined },  // shown until the course has capstone projects
+  // --- google / jobRole pages only ---
+  programTitle: String,
+  programCode: String,           // the team's own code, e.g. GEN-AI-101 (never sent to the website)
+  trackLabel: String,
+  domainLabel: String,
+  duration: String,             // "8–12 Weeks"
+  courseDays: String,
+  isHighDemand: Boolean,
+  originalPrice: { type: Number, min: 0 },
+  hero: Mixed,
+  program: Mixed,               // { name, badgeCode, color, modules }
+  enrollment: Mixed,            // price card wording
+  projects: { type: [Mixed], default: undefined },
+  responsibilitiesSection: Mixed,
+  careerFlow: Mixed,
+  careerOpportunities: Mixed,
+  hiringCompanies: Mixed,
+  createdAt: Date,
+  isDeleted: { type: Boolean, default: false },
+  isBuiltIn: Boolean,
+  updatedAt: Date,
+  updatedBy: ObjectId,
+}, opts('courses'));
+courseSchema.index({ slug: 1 }, { unique: true, partialFilterExpression: { slug: { $gt: '' } } });
+
+export const Course = model('Course', courseSchema);

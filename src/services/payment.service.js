@@ -1,0 +1,225 @@
+// CCAvenue online payments (cards, UPI, net banking, wallets). Two kinds of order:
+//   course        a signed-in learner buys a course in the portal; on success the course is added to their enrolments
+//   registration  the Registration & payment form (no sign-in): on success a registration is saved for Admin to verify
+// 1. createOrder: the fee is read from MongoDB (the course, or the program's price), never from the browser; the order is
+//    saved as "initiated" and the request is encrypted with the CCAvenue working key. The browser then posts
+//    them to CCAvenue's payment page (as encRequest and access_code, the names CCAvenue asks for).
+// 2. handleResponse: CCAvenue posts the encrypted result back (redirect_url / cancel_url). It is decrypted and checked
+//    against the saved order (order id, amount, currency). Each order is settled once.
+import { PORTAL_COURSE } from '../models/course.model.js';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { Course, OnlinePayment, LearnerProgress, CareerHubRecord, WebsiteForm, RateLimit } from '../models/index.js';
+import { nextInvoiceNumber } from './invoice-number.js';
+import { logPaymentError } from './payment-errors.js';
+import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
+import { toObjectId, isObjectIdText } from '../utils/ids.js';
+import { ApiError } from '../utils/api-error.js';
+
+// CCAvenue's encryption, the same as its Node.js integration kit. The kit has two versions and an account uses one of them
+// (CCAVENUE_ENCRYPTION): each has its own address at CCAvenue.
+//   aes-256   AES-256-GCM, key = the 32-character working key, hex text of: random IV (12 bytes) + data + check tag (16 bytes)
+//   aes-128   AES-128-CBC, key = MD5(working key), fixed IV 0x00…0x0f, hex text
+const IV = Buffer.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+const keyOf = (workingKey) => createHash('md5').update(workingKey).digest();
+const CIPHERS = {
+  'aes-128': {
+    path: '/transaction/transaction.do',
+    encrypt(text, workingKey) {
+      const c = createCipheriv('aes-128-cbc', keyOf(workingKey), IV);
+      return Buffer.concat([c.update(text, 'utf8'), c.final()]);
+    },
+    decrypt(data, workingKey) {
+      const d = createDecipheriv('aes-128-cbc', keyOf(workingKey), IV);
+      return Buffer.concat([d.update(data), d.final()]);
+    },
+  },
+  'aes-256': {
+    path: '/gTransaction.do',
+    encrypt(text, workingKey) {
+      const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', Buffer.from(workingKey, 'utf8'), iv);
+      return Buffer.concat([iv, c.update(text, 'utf8'), c.final(), c.getAuthTag()]);
+    },
+    decrypt(data, workingKey) { // throws when the answer was changed on the way
+      const d = createDecipheriv('aes-256-gcm', Buffer.from(workingKey, 'utf8'), data.subarray(0, 12), { authTagLength: 16 });
+      d.setAuthTag(data.subarray(-16));
+      return Buffer.concat([d.update(data.subarray(12, -16)), d.final()]);
+    },
+  },
+};
+export const encrypt = (text, workingKey, version = 'aes-128') => CIPHERS[version].encrypt(text, workingKey).toString('hex');
+export const decrypt = (hex, workingKey, version = 'aes-128') => CIPHERS[version].decrypt(Buffer.from(String(hex), 'hex'), workingKey).toString('utf8');
+export const gatewayUrl = ({ live, encryption }) => `https://${live ? 'secure' : 'test'}.ccavenue.com${CIPHERS[encryption].path}?command=initiateTransaction`;
+
+const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const okMail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 320;
+
+// fee of a program or course chosen by name in the registration form: null = not sold online
+async function feeByTitle(title) {
+  // a Google program is chosen by the name on its card, the same one its website page and the portal show
+  const c = await Course.findOne({ courseType: 'google', isDeleted: { $ne: true }, $or: [{ programTitle: title }, { title, programTitle: { $in: [null, ''] } }] }).lean()
+    || await Course.findOne({ title, isDeleted: { $ne: true }, ...PORTAL_COURSE }).lean();
+  return c && +c.fee > 0 && !c.comingSoon && !c.isHidden ? Math.round(+c.fee) : null;
+}
+
+export function createPaymentService({ config }) {
+  const cc = config.ccavenue;
+  const ready = () => !!(cc.merchantId && cc.accessCode && cc.workingKey);
+  // Only server-configured origins can receive an encrypted payment response.
+  const paymentBase = () => cc.publicUrl || config.publicUrl;
+  const returnUrl = () => paymentBase() + '/api/payments/ccavenue/response';
+
+  const newId = () => 'ING' + Date.now().toString(36).toUpperCase() + randomBytes(3).toString('hex').toUpperCase();
+  function request(o, billing, params) {
+    const p = {
+      merchant_id: cc.merchantId, order_id: o.orderNumber, currency: 'INR', amount: o.amount.toFixed(2),
+      redirect_url: returnUrl(), cancel_url: returnUrl(), language: 'EN',
+      billing_name: clip(billing.name, 60), billing_email: clip(billing.email, 70), billing_tel: String(billing.phone || '').replace(/[^\d+]/g, '').slice(0, 15),
+      billing_address: clip(billing.address, 150), billing_city: clip(billing.city, 30), billing_state: clip(billing.state, 30), billing_zip: clip(billing.pinCode, 15), billing_country: 'India',
+      ...params,
+    };
+    const plain = Object.entries(p).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    return { orderId: o.orderNumber, amount: o.amount, gatewayUrl: gatewayUrl(cc), encryptedRequest: encrypt(plain, cc.workingKey, cc.encryption), accessCode: cc.accessCode };
+  }
+
+  // Registration & payment form: { registration: { name, email, phone, college, course (title) } }
+  async function createRegistrationOrder(ctx, r) {
+    const reg = { name: clip(r.name, 120), email: clip(r.email, 320).toLowerCase(), phone: clip(r.phone, 20), college: clip(r.college, 200), course: clip(r.course, 200) };
+    if (!reg.name || !okMail(reg.email) || !/^[+\d][\d\s-]{7,}$/.test(reg.phone) || !reg.college || !reg.course) throw new ApiError(400, 'Please fill in the name, email, phone, college and course.');
+    const fee = await feeByTitle(reg.course);
+    if (!fee) throw new ApiError(400, 'This course cannot be paid online. Please use the QR code.');
+    const o = { orderNumber: newId(), purpose: 'registration', userId: toObjectId(ctx.uid), email: reg.email, courseNumber: null, courseTitle: reg.course, amount: fee, registration: reg, status: 'initiated', createdAt: new Date() };
+    await OnlinePayment.create(o);
+    return request(o, { ...reg, address: r.address }, { merchant_param1: 'registration', merchant_param3: reg.college.slice(0, 100) });
+  }
+
+  // website program registration (₹PROGRAM_FEE): the order is made with the form; the learner opens payUrl,
+  // a page on this server that sends them on to CCAvenue (a form post the website's own page could not make)
+  async function createProgramOrder(r) {
+    const reg = { name: clip(r.name, 120), email: clip(r.email, 320).toLowerCase(), phone: clip(r.phone, 20), college: clip(r.college, 200), course: clip(r.program, 200), submission: r.submission };
+    const o = { orderNumber: newId(), purpose: 'program', userId: null, email: reg.email, courseNumber: null, courseTitle: reg.course, amount: config.programFee, registration: reg, status: 'initiated', createdAt: new Date() };
+    await OnlinePayment.create(o);
+    return { orderId: o.orderNumber, amount: o.amount, payUrl: paymentBase() + '/api/payments/ccavenue/pay/' + o.orderNumber };
+  }
+
+  // HTML page that posts the order to CCAvenue (orders still unpaid and under 2 hours old)
+  async function payPage(orderId) {
+    if (!ready()) throw new ApiError(503, 'Online payment is not set up yet.', 'payments_off');
+    const o = await OnlinePayment.findOne({ orderNumber: String(orderId) }).lean();
+    if (!o || o.purpose !== 'program') { await logPaymentError({ stage: 'pay-page', status: 404, message: 'Payment link for an unknown order', orderNumber: orderId }); throw new ApiError(404, 'Order not found', 'not_found'); }
+    if (o.status !== 'initiated' || Date.now() - new Date(o.createdAt) > 2 * 3600e3) await logPaymentError({ stage: 'pay-page', status: 410, message: 'Payment link opened after it expired (order ' + o.status + ')', orderNumber: o.orderNumber, email: o.email, amount: o.amount });
+    if (o.status !== 'initiated' || Date.now() - new Date(o.createdAt) > 2 * 3600e3) throw new ApiError(410, 'This payment link has expired. Please register again.', 'expired');
+    const r = request(o, o.registration || {}, { merchant_param1: 'program', merchant_param3: String((o.registration || {}).college || '').slice(0, 100) });
+    const esc = (v) => String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Secure payment</title></head>'
+      + '<body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 16px"><p>Taking you to CCAvenue secure payment for ₹' + esc(o.amount) + '…</p>'
+      + '<form id="f" method="post" action="' + esc(r.gatewayUrl) + '"><input type="hidden" name="encRequest" value="' + esc(r.encryptedRequest) + '"><input type="hidden" name="access_code" value="' + esc(r.accessCode) + '">'
+      + '<noscript><button type="submit">Continue to payment</button></noscript></form><script>document.getElementById("f").submit()</script></body></html>';
+  }
+
+  // an order that could not be made is logged when it is a server problem (not a learner's own mistake such as a wrong coupon)
+  async function createOrder(ctx, body = {}) {
+    try { return await makeOrder(ctx, body); } catch (e) {
+      const st = e && e.status;
+      if (!st || st >= 500) await logPaymentError({ stage: 'order', status: st || 500, message: (e && e.message) || String(e), userId: ctx.uid, email: ctx.email, courseNumber: body.courseNumber, details: body.registration ? { registrationCourse: String(body.registration.course || '').slice(0, 200) } : undefined });
+      throw e;
+    }
+  }
+  async function makeOrder(ctx, body = {}) {
+    if (!ready()) throw new ApiError(503, 'Online payment is not set up yet. Please use Scan QR & pay.', 'payments_off');
+    if (body.registration && typeof body.registration === 'object') return createRegistrationOrder(ctx, body.registration);
+    const { courseNumber, billing = {} } = body;
+    if (!ctx.uid) throw new ApiError(401, 'Please log in to pay', 'no_session');
+    const id = Number(courseNumber);
+    const row = Number.isInteger(id) && id > 0 ? await Course.findOne({ courseNumber: id, isDeleted: { $ne: true }, ...PORTAL_COURSE }).lean() : null;
+    const d = row || {};
+    const list = Math.round(Number(d.fee));
+    if (!list || list <= 0 || d.comingSoon || d.isHidden) throw new ApiError(400, 'This course cannot be bought online yet.');
+    // a discount code, as in the portal's checkout: fee = list price less the discount, never below the minimum fee
+    const code = String(body.couponCode || '').trim().toUpperCase();
+    if (code && !config.coupons[code]) throw new ApiError(400, 'Invalid coupon code.');
+    const fee = Math.max(Math.min(config.minFee, list), Math.floor((list * (100 - (config.coupons[code] || 0))) / 100));
+    const already = await hasEnrollment(toObjectId(ctx.uid), id);
+    if (already) throw new ApiError(409, 'You are already enrolled in this course.', 'already_enrolled');
+    const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, billing: billing && typeof billing === 'object' ? JSON.parse(JSON.stringify(billing).slice(0, 4000)) : {}, status: 'initiated', createdAt: new Date() };
+    await OnlinePayment.create(o);
+    return request(o, { ...billing, email: ctx.email }, { merchant_param1: String(id), merchant_param2: ctx.uid });
+  }
+
+  // returns the site address to send the learner to
+  async function handleResponse({ encResp }) {
+    const site = config.siteUrl;
+    let f;
+    try { f = Object.fromEntries(new URLSearchParams(decrypt(encResp || '', cc.workingKey, cc.encryption))); } catch (e) {
+      await logPaymentError({ stage: 'response', message: 'CCAvenue answer could not be read (wrong working key or changed data): ' + (e && e.message), details: { length: String(encResp || '').length } });
+      return site + '/payment-failed?status=failed';
+    }
+    // what CCAvenue said, kept with any error (never card details)
+    const gateway = { orderStatus: f.order_status, statusCode: f.status_code, statusMessage: f.status_message, failureMessage: f.failure_message, amount: f.amount, currency: f.currency, paymentMode: f.payment_mode, cardName: f.card_name, trackingId: f.tracking_id, bankReference: f.bank_ref_no };
+    const o = await OnlinePayment.findOne({ orderNumber: String(f.order_id || '') }).lean();
+    if (!o) { await logPaymentError({ stage: 'response', message: 'CCAvenue answered for an order that is not in MongoDB', orderNumber: f.order_id, gateway }); return site + '/payment-failed?status=failed'; }
+    const ok = f.order_status === 'Success' && Number(f.amount) === o.amount && f.currency === 'INR';
+    const st = ok ? 'paid' : f.order_status === 'Aborted' ? 'cancelled' : 'failed';
+    // settle once: only an order still "initiated" changes (a repeated post cannot pay twice or undo a payment)
+    const won = await OnlinePayment.findOneAndUpdate({ _id: o._id, status: 'initiated' },
+      { $set: { status: st, trackingId: f.tracking_id || null, bankReference: f.bank_ref_no || null, paymentMode: f.payment_mode || null, gatewayMessage: f.status_message || f.failure_message || null, completedAt: new Date() } },
+      { returnDocument: 'after', lean: true });
+    const about = { orderNumber: o.orderNumber, courseNumber: o.courseNumber, userId: o.userId, email: o.email, amount: o.amount, gateway, details: { purpose: o.purpose, courseTitle: o.courseTitle } };
+    if (!ok) {
+      const amountWrong = f.order_status === 'Success';
+      await logPaymentError({ ...about, stage: 'response', status: amountWrong ? 400 : undefined,
+        message: amountWrong ? 'CCAvenue said Success but the amount or currency does not match the order: not accepted'
+          : 'Payment ' + st + (f.failure_message || f.status_message ? ': ' + (f.failure_message || f.status_message) : '') });
+    } else if (!won && o.status !== 'paid') {
+      await logPaymentError({ ...about, stage: 'response', message: 'A paid answer came for an order already marked ' + o.status });
+    }
+    try {
+    if (won && o.purpose === 'program') {
+      const sub = (o.registration || {}).submission;
+      if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
+    } else if (won && ok && o.purpose === 'registration') {
+      // a registration for Admin → Registrations, paid online (Admin verifies, then invites the student)
+      const r = o.registration || {}, now = new Date();
+      await CareerHubRecord.collection.insertOne({ recordId: randomUUID(), recordType: 'registration', status: 'pending', isDeleted: false, email: r.email || null, createdAt: now, updatedAt: now,
+        details: { ...r, amount: o.amount, payeeName: r.name, paidOn: now.toISOString().slice(0, 10), transactionId: f.tracking_id || o.orderNumber, upiReference: f.bank_ref_no || '', paymentGateway: 'CCAvenue' + (cc.live ? '' : ' (test)'), isTestPayment: !cc.live, paymentMethod: f.payment_mode || '', orderId: o.orderNumber, source: 'Fee payment form' } });
+    } else if (won && ok) {
+      // enrolledOn as shown on the invoice
+      const enrollment = { courseNumber: o.courseNumber, courseTitle: o.courseTitle, transactionId: f.tracking_id, invoiceNumber: await nextInvoiceNumber(), orderNumber: o.orderNumber, enrolledOn: new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }), completedLessons: [], amountPaid: o.amount, listPrice: o.listPrice, couponCode: o.couponCode || '', paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), billing: o.billing || {} };
+      // the learner's progress row (the website reads enrolments through it), then the enrolment in learnerEnrollments
+      await LearnerProgress.updateOne({ userId: o.userId }, { $set: { updatedAt: new Date() }, $setOnInsert: { lmsData: {} } }, { upsert: true });
+      await addEnrollment(o.userId, enrollment);
+    }
+    } catch (e) {
+      // paid, but the enrolment / registration was not saved: the team must finish it by hand
+      await logPaymentError({ ...about, stage: 'after-payment', status: 500, message: 'Paid, but saving the enrolment or registration failed: ' + (e && e.message) });
+      throw e;
+    }
+    const paid = ok || o.status === 'paid';
+    return site + (paid ? '/payment-success' : '/payment-failed') + '?order_id=' + encodeURIComponent(o.orderNumber) + (o.courseNumber ? '&course=' + o.courseNumber : '') + '&kind=' + (o.purpose || 'course') + (paid ? '' : '&status=' + st);
+  }
+
+  // GET /api/payments/ccavenue/status/:orderId → { status: paid | pending | failed | unknown } for the payment result page
+  // (only the status: the order number is long and random, and nothing else about the order is sent)
+  async function orderStatus(orderId) {
+    const id = String(orderId || '');
+    if (!/^ING[A-Z0-9]{6,40}$/.test(id)) return { status: 'unknown' };
+    const o = await OnlinePayment.findOne({ orderNumber: id }, { status: 1 }).lean();
+    return { status: !o ? 'unknown' : o.status === 'paid' ? 'paid' : o.status === 'initiated' ? 'pending' : 'failed' };
+  }
+
+  // POST /api/payments/errors: a problem the browser met (checkout, Scan QR, a portal page that failed to draw).
+  // Anyone may report (a payment can fail before sign-in); 30 reports per 10 minutes from one address.
+  async function reportError(ctx, body = {}, ip, userAgent) {
+    const key = 'payerr:' + createHash('sha256').update(String(ip || '?')).digest('hex').slice(0, 32);
+    const rl = await RateLimit.findOneAndUpdate({ key }, { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(Date.now() + 600e3) } }, { upsert: true, returnDocument: 'after', lean: true });
+    if (rl.expiresAt < new Date()) await RateLimit.deleteOne({ key });
+    else if (rl.count > 30) return { saved: false };
+    const stage = String(body.stage || '').slice(0, 60);
+    if (!/^[a-z][a-z0-9:_-]*$/i.test(stage) || !body.message) throw new ApiError(400, 'stage and message are required', 'bad_request');
+    await logPaymentError({ source: 'browser', stage, message: body.message, status: body.status, orderNumber: body.orderNumber, courseNumber: body.courseNumber,
+      amount: body.amount, userId: ctx.uid, email: ctx.email || body.email, details: body.details, page: body.page, userAgent });
+    return { saved: true };
+  }
+
+  return { ready, createOrder, createProgramOrder, payPage, handleResponse, orderStatus, reportError };
+}

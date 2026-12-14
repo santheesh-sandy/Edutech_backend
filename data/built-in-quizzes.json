@@ -1,0 +1,632 @@
+[
+ {
+  "courseNumber": 1,
+  "moduleNumber": 1,
+  "quizKey": "course1_module1_quiz",
+  "moduleTitle": "Networking fundamentals and addressing",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "What does a computer network allow devices to do?",
+    "options": [
+     "Share data and resources",
+     "Only play video",
+     "Only store passwords",
+     "Only print pages"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 2,
+    "question": "How many bits are in an IPv4 address?",
+    "options": [
+     "16",
+     "32",
+     "64",
+     "128"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 3,
+    "question": "How many bits are in an IPv6 address?",
+    "options": [
+     "96",
+     "64",
+     "128",
+     "32"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 4,
+    "question": "Which tool is used in this course to build and test network labs?",
+    "options": [
+     "Photoshop",
+     "Excel",
+     "Tally",
+     "Cisco Packet Tracer"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 5,
+    "question": "IPv4 addresses are written as four numbers called?",
+    "options": [
+     "Octets",
+     "Frames",
+     "Nibbles",
+     "Hextets"
+    ],
+    "correctOption": 0
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 2,
+  "quizKey": "course1_module2_quiz",
+  "moduleTitle": "Network devices and routing in Packet Tracer",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "Which device broadcasts data to all connected devices?",
+    "options": [
+     "Router",
+     "Hub",
+     "Firewall",
+     "Switch"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 2,
+    "question": "Which device sends data only to the intended device in a LAN?",
+    "options": [
+     "Cable",
+     "Modem",
+     "Switch",
+     "Hub"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 3,
+    "question": "Which device connects different networks and selects the best path?",
+    "options": [
+     "Hub",
+     "Switch",
+     "Repeater",
+     "Router"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 4,
+    "question": "Static routing means routes are?",
+    "options": [
+     "Entered manually by an administrator",
+     "Encrypted",
+     "Learned automatically",
+     "Never used"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 5,
+    "question": "Which is a dynamic routing protocol?",
+    "options": [
+     "HTTP",
+     "RIP",
+     "FTP",
+     "DHCP"
+    ],
+    "correctOption": 1
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 3,
+  "quizKey": "course1_module3_quiz",
+  "moduleTitle": "GNS3 network simulation",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "GNS3 is mainly used to?",
+    "options": [
+     "Write documents",
+     "Edit photos",
+     "Simulate and emulate networks",
+     "Play music"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 2,
+    "question": "Which file does GNS3 need to run a Cisco router?",
+    "options": [
+     "MP3 file",
+     "DOC file",
+     "PDF file",
+     "IOS image"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 3,
+    "question": "Which protocol was configured on three routers in the GNS3 RIP lab?",
+    "options": [
+     "RIP",
+     "SMTP",
+     "SNMP",
+     "POP3"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 4,
+    "question": "Which command checks connectivity between two PCs?",
+    "options": [
+     "format",
+     "ping",
+     "delete",
+     "copy"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 5,
+    "question": "Is GNS3 free and open source?",
+    "options": [
+     "Only on Linux",
+     "No",
+     "Yes",
+     "Only for banks"
+    ],
+    "correctOption": 2
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 4,
+  "quizKey": "course1_module4_quiz",
+  "moduleTitle": "Wireshark traffic analysis",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "Wireshark is a?",
+    "options": [
+     "Web browser",
+     "Video editor",
+     "Antivirus",
+     "Network protocol analyzer"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 2,
+    "question": "What does Wireshark capture?",
+    "options": [
+     "Live network traffic (packets)",
+     "Only emails",
+     "Only printer jobs",
+     "Only photos"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 3,
+    "question": "Which display filter shows only HTTP traffic?",
+    "options": [
+     "tcp-stop",
+     "http",
+     "ping",
+     "ftp-only"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 4,
+    "question": "Which menu option exports packet details to CSV?",
+    "options": [
+     "Edit > Undo",
+     "Help > About",
+     "File > Export Packet Dissections",
+     "View > Zoom"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 5,
+    "question": "Wireshark display filters are used to?",
+    "options": [
+     "Speed up the internet",
+     "Install drivers",
+     "Delete packets",
+     "Narrow down the traffic you analyse"
+    ],
+    "correctOption": 3
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 5,
+  "quizKey": "course1_module5_quiz",
+  "moduleTitle": "Network services: DNS, DHCP, HTTP, FTP",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "DNS converts domain names into?",
+    "options": [
+     "IP addresses",
+     "Passwords",
+     "MAC addresses",
+     "Files"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 2,
+    "question": "DHCP is used to?",
+    "options": [
+     "Encrypt email",
+     "Assign IP addresses automatically",
+     "Store files",
+     "Block websites"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 3,
+    "question": "Which DHCP message does a client broadcast first?",
+    "options": [
+     "Release",
+     "Offer",
+     "Discover",
+     "Request"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 4,
+    "question": "FTP is used for?",
+    "options": [
+     "Sending email",
+     "Routing packets",
+     "Resolving names",
+     "Transferring files"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 5,
+    "question": "How long a device keeps its DHCP-assigned IP is called?",
+    "options": [
+     "Lease time",
+     "Subnet",
+     "Gateway",
+     "Hop count"
+    ],
+    "correctOption": 0
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 6,
+  "quizKey": "course1_module6_quiz",
+  "moduleTitle": "Virtualization and Windows Server",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "Software that creates and manages virtual machines is called a?",
+    "options": [
+     "Browser",
+     "Hypervisor",
+     "Compiler",
+     "Firewall"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 2,
+    "question": "Which is a free virtualization tool from Oracle?",
+    "options": [
+     "Photoshop",
+     "Tally",
+     "VirtualBox",
+     "Excel"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 3,
+    "question": "The real computer that runs the VMs is called the?",
+    "options": [
+     "Guest",
+     "Node",
+     "Client",
+     "Host"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 4,
+    "question": "An ISO file contains?",
+    "options": [
+     "A complete copy of an OS setup disc",
+     "Only a password",
+     "Only a photo",
+     "A game save"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 5,
+    "question": "Which Windows Server role manages users, groups and logins in a domain?",
+    "options": [
+     "IIS",
+     "Active Directory Domain Services",
+     "WSUS",
+     "Hyper-V"
+    ],
+    "correctOption": 1
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 7,
+  "quizKey": "course1_module7_quiz",
+  "moduleTitle": "Virtual networking and Active Directory",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "Which VirtualBox network mode gives no internet and only host-to-VM access?",
+    "options": [
+     "Bridged",
+     "NAT",
+     "Host-Only",
+     "Generic"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 2,
+    "question": "Which mode makes the VM act like a real computer on the same network?",
+    "options": [
+     "NAT",
+     "Internal",
+     "Host-Only",
+     "Bridged"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 3,
+    "question": "The server where AD DS is installed is called a?",
+    "options": [
+     "Domain Controller",
+     "Workgroup",
+     "Proxy",
+     "Switch"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 4,
+    "question": "The main Active Directory database file is?",
+    "options": [
+     "SAM",
+     "NTDS.dit",
+     "index.html",
+     "config.sys"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 5,
+    "question": "The largest logical structure in Active Directory is a?",
+    "options": [
+     "Group",
+     "Tree",
+     "Forest",
+     "OU"
+    ],
+    "correctOption": 2
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 8,
+  "quizKey": "course1_module8_quiz",
+  "moduleTitle": "Client OS, Group Policy and OUs",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "Group Policy is used to?",
+    "options": [
+     "Print documents",
+     "Edit photos",
+     "Back up phones",
+     "Apply rules to users and computers centrally"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 2,
+    "question": "GPO stands for?",
+    "options": [
+     "Group Policy Object",
+     "Global Port Order",
+     "General Print Option",
+     "Group Port Output"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 3,
+    "question": "An OU is used to?",
+    "options": [
+     "Store videos",
+     "Group users or computers in a domain",
+     "Encrypt disks",
+     "Browse the web"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 4,
+    "question": "Which is NOT a Group Policy level?",
+    "options": [
+     "OU-level",
+     "Domain-level",
+     "Mobile-level",
+     "Site-level"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 5,
+    "question": "Which Windows version was deployed as the client OS in the lab?",
+    "options": [
+     "Windows 3.1",
+     "Windows ME",
+     "Windows 95",
+     "Windows 10 Pro"
+    ],
+    "correctOption": 3
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 9,
+  "quizKey": "course1_module9_quiz",
+  "moduleTitle": "VPN and remote access",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "A VPN creates a?",
+    "options": [
+     "Secure encrypted connection over the internet",
+     "Bigger disk",
+     "Faster monitor",
+     "New keyboard"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 2,
+    "question": "In Windows Server, VPN is provided through which role?",
+    "options": [
+     "Print Server",
+     "Remote Access",
+     "DHCP",
+     "WSUS"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 3,
+    "question": "NPS is used to?",
+    "options": [
+     "Format disks",
+     "Create websites",
+     "Verify VPN users and apply access rules",
+     "Edit videos"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 4,
+    "question": "A remote client is a computer that?",
+    "options": [
+     "Is the domain controller",
+     "Is a router",
+     "Is a printer",
+     "Connects to the VPN server from outside"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 5,
+    "question": "Which is a common use of a VPN?",
+    "options": [
+     "Work from home",
+     "Cooking",
+     "Painting",
+     "Gaming only"
+    ],
+    "correctOption": 0
+   }
+  ]
+ },
+ {
+  "courseNumber": 1,
+  "moduleNumber": 10,
+  "quizKey": "course1_module10_quiz",
+  "moduleTitle": "Ubuntu and Linux basics",
+  "questions": [
+   {
+    "questionNumber": 1,
+    "question": "Ubuntu is based on?",
+    "options": [
+     "Windows",
+     "Linux",
+     "macOS",
+     "DOS"
+    ],
+    "correctOption": 1
+   },
+   {
+    "questionNumber": 2,
+    "question": "Ubuntu LTS releases get standard security updates for how long?",
+    "options": [
+     "1 month",
+     "6 months",
+     "5 years",
+     "10 days"
+    ],
+    "correctOption": 2
+   },
+   {
+    "questionNumber": 3,
+    "question": "Ubuntu Server mainly works with?",
+    "options": [
+     "Only voice",
+     "Only touch",
+     "Only a mouse",
+     "Commands (no GUI by default)"
+    ],
+    "correctOption": 3
+   },
+   {
+    "questionNumber": 4,
+    "question": "Which Ubuntu version is made for IoT and embedded devices?",
+    "options": [
+     "Ubuntu Core",
+     "Ubuntu Gaming",
+     "Ubuntu Office",
+     "Ubuntu Desktop"
+    ],
+    "correctOption": 0
+   },
+   {
+    "questionNumber": 5,
+    "question": "Is Ubuntu free and open source?",
+    "options": [
+     "Only on Mac",
+     "Yes",
+     "No",
+     "Only for students"
+    ],
+    "correctOption": 1
+   }
+  ]
+ }
+]
