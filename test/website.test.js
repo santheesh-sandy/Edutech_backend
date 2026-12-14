@@ -8,7 +8,7 @@ import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
 import { seedCourses } from '../scripts/seed-courses.js';
 import { seedWebsite } from '../scripts/seed-website.js';
-import { StaffMember, Hackathon, User, Course } from '../src/models/index.js';
+import { StaffMember, Hackathon, User, Course, Coupon } from '../src/models/index.js';
 
 let mongo, client, server, base;
 before(async () => {
@@ -105,6 +105,12 @@ test('search ranks by title and keyword; odd input is safe', async () => {
 test('coupon codes are checked on the server', async () => {
   assert.equal((await call('/api/website/coupons/ingageedutech')).body.data.discountAmount, 100);
   assert.equal((await call('/api/website/coupons/FREE')).status, 404);
+  // a code saved with small letters (Admin, Compass) is found whatever is typed; its text is not a pattern
+  await Coupon.collection.insertOne({ couponCode: 'Mixed50', discountAmount: 50, isActive: true });
+  assert.equal((await call('/api/website/coupons/MIXED50')).body.data.discountAmount, 50);
+  assert.equal((await call('/api/website/coupons/mixed50')).body.data.discountAmount, 50);
+  assert.equal((await call('/api/website/coupons/' + encodeURIComponent('MIXED.*'))).status, 404);
+  assert.equal((await call('/api/website/coupons/' + encodeURIComponent('.*'))).status, 404);
 });
 
 test('unchanged answers are not sent again', async () => {

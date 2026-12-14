@@ -10,7 +10,7 @@ import { encrypt, decrypt, gatewayUrl, createPaymentService } from '../src/servi
 import { seedCourses } from '../scripts/seed-courses.js';
 import { seedWebsite } from '../scripts/seed-website.js';
 import { mergePrograms } from '../scripts/merge-programs.js';
-import { LearnerProgress, StaffMember, OnlinePayment, Course, CareerHubRecord, PaymentError, LearnerEnrollment } from '../src/models/index.js';
+import { LearnerProgress, StaffMember, OnlinePayment, Course, CareerHubRecord, PaymentError, LearnerEnrollment, Coupon } from '../src/models/index.js';
 import { toObjectId } from '../src/utils/ids.js';
 import jwt from 'jsonwebtoken';
 import { financialYear, nextInvoiceNumber } from '../src/services/invoice-number.js';
@@ -297,6 +297,12 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
   const oc = await call('/api/payments/ccavenue/order', { body: { courseNumber: 9, couponCode: 'ingage10' }, token: other.access_token });
   const list9 = (await Course.findOne({ courseNumber: 9 }).lean()).fee;
   assert.equal(oc.body.amount, Math.max(499, Math.floor((list9 * 90) / 100)));
+  // an Admin coupon (₹ off, any capitals) is taken too; an inactive one is not
+  await Coupon.collection.insertMany([{ couponCode: 'Flat300', discountAmount: 300, isActive: true }, { couponCode: 'OLD', discountAmount: 300, isActive: false }]);
+  const of2 = await call('/api/payments/ccavenue/order', { body: { courseNumber: 9, couponCode: 'flat300' }, token: other.access_token });
+  assert.equal(of2.status, 200);
+  assert.equal(of2.body.amount, Math.max(Math.min(499, list9), list9 - 300));
+  assert.equal((await call('/api/payments/ccavenue/order', { body: { courseNumber: 9, couponCode: 'old' }, token: other.access_token })).status, 400);
 
   // a tampered amount is refused (marked failed, no enrolment)
   const o2 = await call('/api/payments/ccavenue/order', { body: { courseNumber: 9 }, token: other.access_token });
@@ -337,7 +343,7 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
 
   const saved = await OnlinePayment.findOne({ orderNumber: o.body.orderId }).lean();
   assert.ok(saved.createdAt, 'the order has its date');
-  assert.equal(await OnlinePayment.countDocuments({}), 8, 'course 8, 4 button orders, popup order, coupon order, tampered order');
+  assert.equal(await OnlinePayment.countDocuments({}), 9, 'course 8, 4 button orders, popup order, 2 coupon orders (% and Admin ₹), tampered order');
   // now enrolled: the EV videos come with links
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: other.access_token });
   assert.ok(mediaLinks(rows.body.find((x) => x.courseNumber === 8)).length > 0);

@@ -1,7 +1,7 @@
 // The website content kept in MongoDB: courses, jobs, hackathons, search results and coupons. Each method sends only the
 // fields the page uses: no _id, dates, sort numbers, keywords or hidden entries.
 // Page texts and policies are not here: they are JSON files in the frontend (src/mocks).
-import { Course, CourseModule, CourseLesson, CourseCapstone, JobOpening, Hackathon, SearchEntry, Coupon } from '../models/index.js';
+import { Course, CourseModule, CourseLesson, CourseCapstone, JobOpening, Hackathon, SearchEntry, findCoupon } from '../models/index.js';
 import { PAGE_ONLY_TYPES, PORTAL_COURSE } from '../models/course.model.js';
 import { ApiError } from '../utils/api-error.js';
 
@@ -154,7 +154,7 @@ export function createWebsiteService({ auth, config, courseService }) {
 
   async function coupon(code, ip) {
     if (!(await auth.limit('coupon:' + (ip || ''), 20, 300))) throw new ApiError(429, 'Too many tries. Please wait a few minutes.', 'rate_limited');
-    const c = await Coupon.findOne({ couponCode: text(code, 40).toUpperCase(), ...ACTIVE }, { _id: 0, couponCode: 1, discountAmount: 1, message: 1 }).lean();
+    const c = await findCoupon(text(code, 40));
     if (!c) throw new ApiError(404, 'Invalid coupon code. Please try again.', 'invalid_coupon');
     return c;
   }

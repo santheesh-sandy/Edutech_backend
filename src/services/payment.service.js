@@ -9,7 +9,7 @@
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import { Course, OnlinePayment, LearnerProgress, CareerHubRecord, WebsiteForm, RateLimit } from '../models/index.js';
+import { Course, OnlinePayment, LearnerProgress, CareerHubRecord, WebsiteForm, RateLimit, findCoupon } from '../models/index.js';
 import { nextInvoiceNumber } from './invoice-number.js';
 import { logPaymentError } from './payment-errors.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
@@ -140,10 +140,13 @@ export function createPaymentService({ config }) {
     const d = row || {};
     const list = Math.round(Number(d.fee));
     if (!list || list <= 0 || d.comingSoon || d.isHidden) throw new ApiError(400, 'This course cannot be bought online yet.');
-    // a discount code, as in the portal's checkout: fee = list price less the discount, never below the minimum fee
+    // a discount code, as in the portal's checkout: a % code of PAYMENT_COUPONS, or an Admin coupon (₹ off);
+    // fee = list price less the discount, never below the minimum fee
     const code = String(body.couponCode || '').trim().toUpperCase();
-    if (code && !config.coupons[code]) throw new ApiError(400, 'Invalid coupon code.');
-    const fee = Math.max(Math.min(config.minFee, list), Math.floor((list * (100 - (config.coupons[code] || 0))) / 100));
+    const fixed = code && !config.coupons[code] ? await findCoupon(code) : null;
+    if (code && !config.coupons[code] && !fixed) throw new ApiError(400, 'Invalid coupon code.');
+    const less = fixed ? list - Math.round(Number(fixed.discountAmount) || 0) : Math.floor((list * (100 - (config.coupons[code] || 0))) / 100);
+    const fee = Math.max(Math.min(config.minFee, list), less);
     const already = await hasEnrollment(toObjectId(ctx.uid), id);
     if (already) throw new ApiError(409, 'You are already enrolled in this course.', 'already_enrolled');
     const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing: billing && typeof billing === 'object' ? JSON.parse(JSON.stringify(billing).slice(0, 4000)) : {}, status: 'initiated', createdAt: new Date() };
