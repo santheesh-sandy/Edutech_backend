@@ -12,6 +12,7 @@ const onlinePaymentSchema = new mongoose.Schema({
   amount: Number,
   listPrice: Number,
   couponCode: String,
+  paymentMethod: String,          // button clicked in the portal: upi / card / netbanking (CCAvenue opens on it)
   status: { type: String, enum: ['initiated', 'paid', 'failed', 'cancelled'] },
   trackingId: String,             // from CCAvenue
   bankReference: String,

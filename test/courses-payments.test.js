@@ -49,13 +49,13 @@ before(async () => {
 });
 after(async () => { server && server.close(); client && (await client.close()); mongo && (await mongo.stop()); });
 
-async function call(path, { method = 'POST', body, token, form } = {}) {
+async function call(path, { method = 'POST', body, token, form, headers: extra } = {}) {
   const h = { Origin: ORIGIN };
   if (token) h.Authorization = 'Bearer ' + token;
   let b;
   if (form) { h['Content-Type'] = 'application/x-www-form-urlencoded'; b = new URLSearchParams(form).toString(); }
   else if (body !== undefined) { h['Content-Type'] = 'application/json'; b = JSON.stringify(body); }
-  const r = await fetch(base + path, { method, headers: h, body: b, redirect: 'manual' });
+  const r = await fetch(base + path, { method, headers: { ...h, ...extra }, body: b, redirect: 'manual' });
   const t = await r.text();
   let j; try { j = JSON.parse(t); } catch { j = t; }
   const out = { status: r.status, body: j, headers: r.headers };
@@ -267,6 +267,17 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
   assert.equal(req.merchant_id, '123456'); assert.equal(req.order_id, o.body.orderId);
   assert.ok(+req.amount > 1, 'fee comes from the course, not the browser');
   assert.equal(req.redirect_url, base + '/api/payments/ccavenue/response');
+  assert.equal(req.payment_option, undefined, 'no button chosen: CCAvenue shows every option');
+  // the button clicked in the portal opens CCAvenue straight on it
+  for (const [m, opt] of [['upi', 'OPTUPI'], ['card', 'OPTCRDC'], ['netbanking', 'OPTNBK'], ['bitcoin', undefined]]) {
+    const om = await call('/api/payments/ccavenue/order', { body: { courseNumber: 8, paymentMethod: m }, token: other.access_token });
+    assert.equal(Object.fromEntries(new URLSearchParams(decrypt(om.body.encryptedRequest, WK))).payment_option, opt, m);
+  }
+  // the portal's payment popup: CCAvenue iframe checkout
+  const of = await call('/api/payments/ccavenue/order', { body: { courseNumber: 8, paymentMethod: 'upi', frame: true }, token: other.access_token });
+  assert.equal(Object.fromEntries(new URLSearchParams(decrypt(of.body.encryptedRequest, WK))).integration_type, 'iframe_normal');
+  assert.equal(of.body.popup, true); assert.equal(o.body.popup, false);
+  assert.equal(req.integration_type, undefined, 'full page unless asked');
 
   // discount codes: the same rule as the portal (list price less the discount, at least ₹499)
   assert.equal((await call('/api/payments/ccavenue/order', { body: { courseNumber: 9, couponCode: 'NOPE' }, token: other.access_token })).status, 400);
@@ -279,6 +290,10 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
   const bad = encrypt(new URLSearchParams({ order_id: o2.body.orderId, order_status: 'Success', amount: '1.00', currency: 'INR' }).toString(), WK);
   const r2 = await call('/api/payments/ccavenue/response', { form: { encResp: bad } });
   assert.equal(r2.status, 303); assert.match(r2.headers.get('location'), /^https:\/\/site\.test\/payment-failed/);
+  // inside the popup the result opens in the whole window
+  const rf = await fetch(base + '/api/payments/ccavenue/response', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Dest': 'iframe' }, body: new URLSearchParams({ encResp: 'garbage' }).toString() });
+  assert.equal(rf.status, 200); assert.equal(rf.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(await rf.text(), /window\.top\.location\.replace\(u\)/);
   assert.equal((await OnlinePayment.findOne({ orderNumber: o2.body.orderId }).lean()).status, 'failed');
 
   const paid = encrypt(new URLSearchParams({ order_id: o.body.orderId, order_status: 'Success', amount: req.amount, currency: 'INR', tracking_id: '1100000001', bank_ref_no: 'B1', payment_mode: 'UPI' }).toString(), WK);
@@ -309,7 +324,7 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
 
   const saved = await OnlinePayment.findOne({ orderNumber: o.body.orderId }).lean();
   assert.ok(saved.createdAt, 'the order has its date');
-  assert.equal(await OnlinePayment.countDocuments({}), 3, 'course 8, coupon order, tampered order');
+  assert.equal(await OnlinePayment.countDocuments({}), 8, 'course 8, 4 button orders, popup order, coupon order, tampered order');
   // now enrolled: the EV videos come with links
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: other.access_token });
   assert.ok(mediaLinks(rows.body.find((x) => x.courseNumber === 8)).length > 0);

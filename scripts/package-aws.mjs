@@ -12,7 +12,7 @@ import zlib from 'node:zlib';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENVS = {
-  production: { origin: 'https://ingageedutech.com', app: 'ingage', port: 8787, db: 'ingageEdutech', www: 1, webroot: '/var/www/ingage', folder: 'ingage-edutech', ccav: null },
+  production: { origin: 'https://ingageedutech.com', app: 'ingage', port: 8787, db: 'ingageEdutech', www: 1, webroot: '/var/www/ingage', folder: 'ingage-edutech', ccav: 'live' },
   qa: { origin: 'https://qa.ingageedutech.com', app: 'ingage-qa', port: 8788, db: 'ingageEdutechQa', www: 0, webroot: '/var/www/ingage-qa', folder: 'ingage-edutech-qa', ccav: 'test' },
 };
 const argEnv = (process.argv.find((a) => a.startsWith('--env=')) || '').slice(6) || process.env.DEPLOY_ENV || 'production';
@@ -48,8 +48,7 @@ if (!envSrc.endsWith('.env') && !envSrc.endsWith('.env.' + ENV_NAME)) console.wa
 let env = readFileSync(envSrc, 'utf8').replace(/\r\n/g, '\n');
 const set = (k, v) => { const re = new RegExp(`^#?\\s*${k}=.*$`, 'm'); env = re.test(env) ? env.replace(re, `${k}=${v}`) : env.trimEnd() + `\n${k}=${v}\n`; };
 set('NODE_ENV', 'production'); set('PORT', String(E.port)); set('MONGODB_DB', E.db);
-if (E.ccav) set('CCAVENUE_ENV', E.ccav); // QA never takes real payments
-if (ENV_NAME == 'production' && !/^CCAVENUE_ENV=live/m.test(env)) console.warn('⚠ Production: CCAVENUE_ENV is not "live", so payments run in CCAvenue test mode.');
+set('CCAVENUE_ENV', E.ccav); // the live site takes real payments; QA never does
 set('PUBLIC_API_URL', ORIGIN); set('SITE_URL', ORIGIN);
 set('ALLOWED_ORIGINS', E.www ? `https://${host},https://www.${host}` : `https://${host}`);
 writeFileSync(join(pkg, 'backend', '.env.production'), '# InGage backend settings for the server (contains passwords: never share or commit). install.sh copies this to backend/.env on first install; edit backend/.env on the server, then: pm2 restart ' + E.app + '\n' + env);

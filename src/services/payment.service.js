@@ -62,6 +62,10 @@ async function feeByTitle(title) {
   return c && +c.fee > 0 && !c.comingSoon && !c.isHidden ? Math.round(+c.fee) : null;
 }
 
+// the button the learner clicked, so CCAvenue's page opens straight on it (unknown or none: CCAvenue's full page)
+export const PAY_OPTIONS = { upi: 'OPTUPI', card: 'OPTCRDC', credit: 'OPTCRDC', debit: 'OPTDBCRD', netbanking: 'OPTNBK' };
+const payOption = (m) => PAY_OPTIONS[String(m || '').trim().toLowerCase()];
+
 export function createPaymentService({ config }) {
   const cc = config.ccavenue;
   const ready = () => !!(cc.merchantId && cc.accessCode && cc.workingKey);
@@ -78,8 +82,9 @@ export function createPaymentService({ config }) {
       billing_address: clip(billing.address, 150), billing_city: clip(billing.city, 30), billing_state: clip(billing.state, 30), billing_zip: clip(billing.pinCode, 15), billing_country: 'India',
       ...params,
     };
+    for (const k of Object.keys(p)) if (p[k] == null) delete p[k]; // optional fields left out
     const plain = Object.entries(p).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
-    return { orderId: o.orderNumber, amount: o.amount, gatewayUrl: gatewayUrl(cc), encryptedRequest: encrypt(plain, cc.workingKey, cc.encryption), accessCode: cc.accessCode };
+    return { orderId: o.orderNumber, amount: o.amount, popup: p.integration_type === 'iframe_normal', gatewayUrl: gatewayUrl(cc), encryptedRequest: encrypt(plain, cc.workingKey, cc.encryption), accessCode: cc.accessCode };
   }
 
   // Registration & payment form: { registration: { name, email, phone, college, course (title) } }
@@ -90,7 +95,7 @@ export function createPaymentService({ config }) {
     if (!fee) throw new ApiError(400, 'This course cannot be paid online. Please use the QR code.');
     const o = { orderNumber: newId(), purpose: 'registration', userId: toObjectId(ctx.uid), email: reg.email, courseNumber: null, courseTitle: reg.course, amount: fee, registration: reg, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
-    return request(o, { ...reg, address: r.address }, { merchant_param1: 'registration', merchant_param3: reg.college.slice(0, 100) });
+    return request(o, { ...reg, address: r.address }, { merchant_param1: 'registration', merchant_param3: reg.college.slice(0, 100), payment_option: payOption(r.paymentMethod) });
   }
 
   // website program registration (₹PROGRAM_FEE): the order is made with the form; the learner opens payUrl,
@@ -141,9 +146,11 @@ export function createPaymentService({ config }) {
     const fee = Math.max(Math.min(config.minFee, list), Math.floor((list * (100 - (config.coupons[code] || 0))) / 100));
     const already = await hasEnrollment(toObjectId(ctx.uid), id);
     if (already) throw new ApiError(409, 'You are already enrolled in this course.', 'already_enrolled');
-    const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, billing: billing && typeof billing === 'object' ? JSON.parse(JSON.stringify(billing).slice(0, 4000)) : {}, status: 'initiated', createdAt: new Date() };
+    const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing: billing && typeof billing === 'object' ? JSON.parse(JSON.stringify(billing).slice(0, 4000)) : {}, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
-    return request(o, { ...billing, email: ctx.email }, { merchant_param1: String(id), merchant_param2: ctx.uid });
+    return request(o, { ...billing, email: ctx.email }, { merchant_param1: String(id), merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
+      // the portal shows CCAvenue in a popup on the same page (CCAvenue iframe checkout)
+      integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });
   }
 
   // returns the site address to send the learner to

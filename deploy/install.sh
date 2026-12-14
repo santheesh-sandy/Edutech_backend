@@ -54,6 +54,12 @@ if [ ! -f "$APP/backend/.env" ]; then
 else
   echo "Keeping your existing backend/.env"
 fi
+# the live site takes real payments: CCAvenue live mode (QA stays in test mode)
+if [ "$ENV_NAME" = "production" ] && ! grep -q "^CCAVENUE_ENV=live" "$APP/backend/.env"; then
+  cp "$APP/backend/.env" "$APP/backend/.env.bak-ccav"
+  if grep -qE "^#?[[:space:]]*CCAVENUE_ENV=" "$APP/backend/.env"; then sed -i -E "s/^#?[[:space:]]*CCAVENUE_ENV=.*/CCAVENUE_ENV=live/" "$APP/backend/.env"; else printf "\nCCAVENUE_ENV=live\n" >> "$APP/backend/.env"; fi
+  echo "CCAvenue set to live payments (CCAVENUE_ENV=live; backup: backend/.env.bak-ccav)"
+fi
 chmod 600 "$APP/backend/.env"
 
 step "3/8 Backend packages"
@@ -109,6 +115,18 @@ if [ ! -f "$CONF" ] || [ "${FORCE_NGINX:-}" = "1" ]; then
   echo "Wrote $CONF"
 else
   echo "Keeping $CONF (FORCE_NGINX=1 rewrites it; then run certbot again)"
+  # newer template parts an older config lacks: Admin course video uploads through the server (large files)
+  if ! sudo grep -q "api/admin/media" "$CONF"; then
+    sudo cp "$CONF" "$CONF.bak-media"
+    sudo cat "$CONF" | node -e '
+      const fs = require("fs"), [conf, tpl, port] = process.argv.slice(1);
+      const t = fs.readFileSync(tpl, "utf8"), a = t.indexOf("  # Admin course video upload"), b = t.indexOf("  location ~ ^/(api|auth/v1|rest/v1|storage/v1)(/|$) {");
+      const block = t.slice(a, b).replaceAll("__PORT__", port);
+      const c = fs.readFileSync(0, "utf8").split("  location ~ ^/(api|auth/v1|rest/v1|storage/v1)(/|$) {").join(block + "  location ~ ^/(api|auth/v1|rest/v1|storage/v1)(/|$) {");
+      process.stdout.write(c);
+    ' "$CONF" "$APP/nginx/ingage.conf.template" "$PORT" | sudo tee "$CONF.new" >/dev/null && sudo mv "$CONF.new" "$CONF"
+    if sudo nginx -t 2>/dev/null; then echo "Added large Admin uploads to $CONF"; else sudo cp "$CONF.bak-media" "$CONF"; echo "Could not add the Admin upload block to $CONF (kept as it was)"; fi
+  fi
 fi
 sudo ln -sf "$CONF" "/etc/nginx/sites-enabled/$APP_NAME"
 sudo rm -f /etc/nginx/sites-enabled/default
