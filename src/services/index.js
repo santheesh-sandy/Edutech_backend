@@ -14,15 +14,18 @@ import { createCourseSyncService } from './course-sync.service.js';
 import { createWebsiteAdminService } from './website-admin.service.js';
 import { createAdminReportService } from './admin-report.service.js';
 import { createCourseMediaService } from './course-media.service.js';
+import { createSkillPlansService } from './skill-plans.service.js';
 
 export function createServices({ config, mailer = createMailer(config) }) {
   const auth = createAuthService({ config, mailer });
   const s3 = createS3Service(config);
   const courses = createCourseService({ config, s3 });
-  const payments = createPaymentService({ config });
-  const data = createDataService({ courses });
+  // skill assessment, report and yearly packages (a package paid by CCAvenue or approved in QR payments starts here)
+  const skillPlans = createSkillPlansService({ auth });
+  const payments = createPaymentService({ config, skillPlans });
+  const data = createDataService({ courses, skillPlans });
   return {
-    mailer, auth, s3, courses, payments,
+    mailer, auth, s3, courses, payments, skillPlans,
     forms: createFormService({ config, mailer, payments }),
     data,
     courseSync: createCourseSyncService({ s3, data }),

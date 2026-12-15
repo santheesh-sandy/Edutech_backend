@@ -7,6 +7,7 @@ const qrPaymentSchema = new mongoose.Schema({
   email: String,
   courseNumber: Number,
   courseTitle: String,
+  packageCode: String,                             // a yearly package (courseNumber is then 9000000 + its order)
   amount: Number,
   upiReference: { type: String, unique: true },   // the 12-digit UTR
   billing: Mixed,

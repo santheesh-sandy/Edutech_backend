@@ -4,7 +4,7 @@ import { opts, model, Mixed, ObjectId } from './model-base.js';
 
 const onlinePaymentSchema = new mongoose.Schema({
   orderNumber: { type: String, unique: true },     // the order id sent to CCAvenue
-  purpose: { type: String, enum: ['course', 'registration', 'program'], default: 'course' },
+  purpose: { type: String, enum: ['course', 'registration', 'program', 'package'], default: 'course' },
   userId: ObjectId,
   email: String,
   courseNumber: Number,
@@ -12,6 +12,7 @@ const onlinePaymentSchema = new mongoose.Schema({
   amount: Number,
   listPrice: Number,
   couponCode: String,
+  packageCode: String,            // purpose "package": bronze … diamond
   paymentMethod: String,          // button clicked in the portal: upi / card / netbanking (CCAvenue opens on it)
   status: { type: String, enum: ['initiated', 'paid', 'failed', 'cancelled'] },
   trackingId: String,             // from CCAvenue

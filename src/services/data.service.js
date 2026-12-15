@@ -85,6 +85,7 @@ async function loadDocs(table, docs, columns) {
   return out;
 }
 
+let afterQrDecision = null; // skill-plans.service qrDecided (set by createDataService)
 // write a change; course content is stored as top-level fields, so new content also removes the fields it no longer has
 async function applySet(Model, table, ids, apiSet) {
   if (!ids.length || !Object.keys(apiSet).length) return;
@@ -100,7 +101,12 @@ async function applySet(Model, table, ids, apiSet) {
       set.lmsData = rest;
     }
   }
-  if (table !== 'site_courses' || apiSet.content === undefined) { if (Object.keys(set).length) await Model.updateMany({ _id: { $in: ids } }, { $set: set }); return; }
+  if (table !== 'site_courses' || apiSet.content === undefined) {
+    if (Object.keys(set).length) await Model.updateMany({ _id: { $in: ids } }, { $set: set });
+    // Admin → QR payments approved or rejected a package payment: its subscription starts (or is closed) on the server
+    if (table === 'payment_requests' && (set.status === 'approved' || set.status === 'rejected') && afterQrDecision) await afterQrDecision(await Model.find({ _id: { $in: ids }, packageCode: { $exists: true, $ne: null } }).lean());
+    return;
+  }
   for (const d of await Model.find({ _id: { $in: ids } }).lean()) {
     const { doc, parts } = splitCourse(set, d._id, d.courseNumber);
     const unset = Object.fromEntries(Object.keys(d).filter((k) => !COURSE_RECORD_FIELDS.includes(k) && !COURSE_PAGE_FIELDS.includes(k) && !(k in doc)).map((k) => [k, '']));
@@ -119,7 +125,8 @@ const keepContent = (v) => {
 };
 const all = (parts) => { const p = parts.filter((x) => x && Object.keys(x).length); return p.length ? { $and: p } : {}; };
 
-export function createDataService({ courses }) {
+export function createDataService({ courses, skillPlans }) {
+  afterQrDecision = skillPlans ? skillPlans.qrDecided : null;
   async function run(table, ctx, b = {}) {
     if (table !== 'site_courses' || (b.action || 'select') === 'select') return runQuery(table, ctx, b);
     try { return await runQuery(table, ctx, b); } finally { forgetCourses(); } // a saved course shows at once

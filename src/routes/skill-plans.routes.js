@@ -1,0 +1,16 @@
+// Skill assessment → skill report → yearly packages (learning portal → Dashboard). Signed-in learners only, except the
+// package list. Package payment by CCAvenue: POST /api/payments/ccavenue/order with { packageCode } (payment.routes).
+import { requireUser, requireStaff } from '../middleware/auth.middleware.js';
+import { skillPlansController } from '../controllers/skill-plans.controller.js';
+
+export function skillPlansRoutes(r, { services, json }) {
+  const S = skillPlansController(services);
+  r.get('/api/skills/questions', requireUser, S.questions);   // the questions (no answers)
+  r.post('/api/skills', json, requireUser, S.submit);         // answers → scores and report (skillAssessments)
+  r.get('/api/skills/latest', requireUser, S.latest);         // the last report, for the dashboard
+  r.get('/api/packages', S.packages);                         // Bronze … Diamond (subscriptionPackages)
+  r.get('/api/packages/mine', requireUser, S.mine);           // the learner's packages (learnerSubscriptions)
+  r.post('/api/packages/qr', json, requireUser, S.payByQr);   // Scan QR: UTR → Admin → QR payments
+  r.post('/api/packages/unlock', json, requireUser, S.unlock); // open a course with the active package
+  r.get('/api/admin/skills-packages', requireStaff, S.staffList); // Admin: assessments and packages bought
+}

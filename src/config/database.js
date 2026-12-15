@@ -28,6 +28,8 @@ export async function connect(uri, dbName) {
   // an index changed by hand in Atlas (e.g. set to "hidden") must not stop the server: warn and carry on
   await Promise.all(ALL_MODELS.map((m) => m.createIndexes().catch((e) => {
     if (e && (e.code === 85 || e.code === 86)) console.warn(`Index check skipped for "${m.collection.collectionName}": an index there was changed in Atlas (${String(e.message).slice(0, 90)}…). Make it visible again in Atlas → Collections → Indexes.`);
+    // a unique index over data that already repeats (e.g. two assessments of one learner): the server still starts
+    else if (e && e.code === 11000) console.warn(`Index check skipped for "${m.collection.collectionName}": a unique index cannot be built because some documents repeat (${String(e.message).slice(0, 120)}…). Remove the repeated documents, then restart.`);
     else throw e;
   })));
   const conn = mongoose.connection;

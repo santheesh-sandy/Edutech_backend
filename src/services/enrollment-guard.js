@@ -40,7 +40,8 @@ function detailsOf(e) {
 
 // course numbers this user may be enrolled in, with the amount the server knows they paid
 async function provenCourses(uid, email, wanted) {
-  const userId = toObjectId(uid), nums = wanted.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  // (a yearly package's Scan QR payment uses courseNumber 9000000+: it is not a course, and opens courses only through /api/packages/unlock)
+  const userId = toObjectId(uid), nums = wanted.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 9000000);
   const proof = new Map();
   if (!userId || !nums.length) return proof;
   for (const p of await QrPayment.find({ userId, courseNumber: { $in: nums }, status: 'approved' }, { courseNumber: 1, amount: 1 }).lean()) proof.set(p.courseNumber, { amountPaid: p.amount, paymentMethod: 'UPI (QR)' });

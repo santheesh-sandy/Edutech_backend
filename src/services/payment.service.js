@@ -66,7 +66,7 @@ async function feeByTitle(title) {
 export const PAY_OPTIONS = { upi: 'OPTUPI', card: 'OPTCRDC', credit: 'OPTCRDC', debit: 'OPTDBCRD', netbanking: 'OPTNBK' };
 const payOption = (m) => PAY_OPTIONS[String(m || '').trim().toLowerCase()];
 
-export function createPaymentService({ config }) {
+export function createPaymentService({ config, skillPlans }) {
   const cc = config.ccavenue;
   const ready = () => !!(cc.merchantId && cc.accessCode && cc.workingKey);
   // Only server-configured origins can receive an encrypted payment response.
@@ -133,6 +133,7 @@ export function createPaymentService({ config }) {
   async function makeOrder(ctx, body = {}) {
     if (!ready()) throw new ApiError(503, 'Online payment is not set up yet. Please use Scan QR & pay.', 'payments_off');
     if (body.registration && typeof body.registration === 'object') return createRegistrationOrder(ctx, body.registration);
+    if (body.packageCode) return createPackageOrder(ctx, body);
     const { courseNumber, billing = {} } = body;
     if (!ctx.uid) throw new ApiError(401, 'Please log in to pay', 'no_session');
     const id = Number(courseNumber);
@@ -154,6 +155,19 @@ export function createPaymentService({ config }) {
     return request(o, { ...billing, email: ctx.email }, { merchant_param1: String(id), merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
       // the portal shows CCAvenue in a popup on the same page (CCAvenue iframe checkout)
       integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });
+  }
+
+  // a yearly package (Dashboard → Packages): paid once, the year starts in handleResponse
+  async function createPackageOrder(ctx, body) {
+    if (!ctx.uid) throw new ApiError(401, 'Please log in to pay', 'no_session');
+    if (!skillPlans) throw new ApiError(503, 'Packages are not available.', 'packages_off');
+    const p = (await skillPlans.packages()).find((x) => x.packageCode === String(body.packageCode).toLowerCase());
+    if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
+    const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
+    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package · 1 year',
+      amount: p.price, listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
+    await OnlinePayment.create(o);
+    return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod) });
   }
 
   // returns the site address to send the learner to
@@ -187,6 +201,8 @@ export function createPaymentService({ config }) {
     if (won && o.purpose === 'program') {
       const sub = (o.registration || {}).submission;
       if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
+    } else if (won && ok && o.purpose === 'package') {
+      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber });
     } else if (won && ok && o.purpose === 'registration') {
       // a registration for Admin → Registrations, paid online (Admin verifies, then invites the student)
       const r = o.registration || {}, now = new Date();
