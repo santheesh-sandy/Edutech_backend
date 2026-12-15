@@ -4,6 +4,7 @@
 import { Course } from '../models/index.js';
 import { PAGE_ONLY_TYPES, FIRST_PAGE_ONLY_NUMBER } from '../models/course.model.js';
 import { ApiError } from '../utils/api-error.js';
+import { removeParts } from '../models/course-parts.js';
 import { toObjectId } from '../utils/ids.js';
 
 const ONLY = { courseType: { $in: PAGE_ONLY_TYPES } }; // the courses this API may touch
@@ -65,6 +66,7 @@ export function createWebsiteAdminService() {
     async remove(id) {
       const r = await Course.deleteOne({ _id: idOf(id), ...ONLY });
       if (!r.deletedCount) throw new ApiError(404, 'Not found');
+      await removeParts([idOf(id)]); // its modules, lessons, quiz questions and capstones go with it
     },
   };
 }

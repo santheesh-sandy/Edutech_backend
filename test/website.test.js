@@ -217,3 +217,36 @@ test('marking a course deleted with no content keeps its lessons and page for a 
   const p = (await coursePage('industrial-robot-programming')).body.data;
   assert.deepEqual([p.title, p.modules.length], [before.title, before.moduleCount]);
 });
+
+test('Delete forever erases the course with its modules, lessons, quiz, capstones and files; learners block it', async () => {
+  const cookie = await login('boss6@example.test', true);
+  const { default: mongoose } = await import('mongoose');
+  const { bucket } = await import('../src/config/database.js');
+  const { CourseMediaFile, LearnerEnrollment } = await import('../src/models/index.js');
+  const db = mongoose.connection.db;
+  const gone = (body) => call('/rest/v1/course-catalog', { method: 'DELETE', body, cookie });
+  const c = await Course.findOne({ courseNumber: 11 }).lean();
+  const count = async () => Promise.all(['courseModules', 'courseLessons', 'courseQuizQuestions', 'courseCapstoneProjects'].map((n) => db.collection(n).countDocuments({ courseId: c._id })));
+  assert.ok((await count())[0] > 0 && (await count())[1] > 0, 'the course has modules and lessons');
+  await CourseMediaFile.create({ courseNumber: 11, part: 'cover', s3Key: 'course-image/11.jpg', status: 'uploaded' });
+  await new Promise((ok, bad) => bucket('course-media').openUploadStream('c11/intro.mp4').on('finish', ok).on('error', bad).end(Buffer.from('x')));
+
+  assert.equal((await call('/rest/v1/course-catalog', { method: 'DELETE', body: { ids: [11] }, cookie: await login('learner6@example.test') })).status, 403);
+  await Course.collection.updateOne({ courseNumber: 999999 }, { $set: { courseType: 'portal', listType: 'jobs', jobs: [1] } }, { upsert: true });
+  assert.equal((await gone({ ids: [999999] })).status, 400, 'job listings are never erased');
+  assert.deepEqual((await Course.findOne({ courseNumber: 999999 }).lean()).jobs, [1]);
+  const e = await LearnerEnrollment.create({ userId: new mongoose.Types.ObjectId(), courseNumber: 11 });
+  const blocked = await gone({ ids: [11] });
+  assert.equal(blocked.status, 409); assert.match(blocked.body.message, /1 learner is enrolled/);
+  assert.equal((await count())[1] > 0, true, 'nothing was removed');
+  await LearnerEnrollment.deleteOne({ _id: e._id });
+
+  assert.equal((await gone({ ids: [11] })).status, 200);
+  assert.deepEqual(await count(), [0, 0, 0, 0], 'no module, lesson, quiz question or capstone is left');
+  assert.equal(await CourseMediaFile.countDocuments({ courseNumber: 11 }), 1, 'no AWS keys in tests: the file is still in S3, so its record is kept to find it later');
+  assert.equal((await bucket('course-media').find({ filename: /^c11\// }).toArray()).length, 0, 'its GridFS files are removed');
+  const left = await Course.findOne({ courseNumber: 11 }).lean();
+  assert.deepEqual([left.isDeleted, left.title, left.slug, left.moduleCount], [true, undefined, undefined, undefined], 'only a deleted marker stays');
+  const row = (await call('/rest/v1/course-catalog?courseNumber=11')).body;
+  assert.deepEqual(row, [{ courseNumber: 11, content: { deletedForever: true }, isDeleted: true }], 'browsers learn it is deleted and drop their copies');
+});

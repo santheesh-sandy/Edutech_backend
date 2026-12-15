@@ -33,6 +33,7 @@ export function dataRoutes(r, { services, json }) {
 
   r.get('/rest/v1/course-catalog', D.courseCatalog);
   r.put('/rest/v1/course-catalog', json, D.save('site_courses'));                // Admin → Courses (staff only)
+  r.delete('/rest/v1/course-catalog', json, D.remove('site_courses'));           // Delete forever: course + its content (services/course-purge.js)
 
   r.get('/rest/v1/login-accounts', D.loginAccounts);                             // Admin → Users (staff only)
   r.post('/rest/v1/confirm-password-setup', D.confirmPasswordSetup);             // a student set the invite password

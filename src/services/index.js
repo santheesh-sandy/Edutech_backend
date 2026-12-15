@@ -15,6 +15,7 @@ import { createWebsiteAdminService } from './website-admin.service.js';
 import { createAdminReportService } from './admin-report.service.js';
 import { createCourseMediaService } from './course-media.service.js';
 import { createSkillPlansService } from './skill-plans.service.js';
+import { createCollegeRegistrationService } from './college-registration.service.js';
 
 export function createServices({ config, mailer = createMailer(config) }) {
   const auth = createAuthService({ config, mailer });
@@ -23,10 +24,11 @@ export function createServices({ config, mailer = createMailer(config) }) {
   // skill assessment, report and yearly packages (a package paid by CCAvenue or approved in QR payments starts here)
   const skillPlans = createSkillPlansService({ auth });
   const payments = createPaymentService({ config, skillPlans });
-  const data = createDataService({ courses, skillPlans });
+  const data = createDataService({ courses, skillPlans, s3 });
   return {
     mailer, auth, s3, courses, payments, skillPlans,
     forms: createFormService({ config, mailer, payments }),
+    colleges: createCollegeRegistrationService({ config, mailer }),
     data,
     courseSync: createCourseSyncService({ s3, data }),
     accounts: createAccountService(),

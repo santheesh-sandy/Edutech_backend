@@ -7,13 +7,14 @@ import { TABLES, nextNumber, User } from '../models/index.js';
 import { toDoc, toRow, columnOf, dbValue, dbFilter, pkFilter, validKey } from '../models/tables.js';
 import { POLICIES } from '../policies/table-access.policy.js';
 import { COURSE_RECORD_FIELDS, COURSE_PAGE_FIELDS, PORTAL_COURSE } from '../models/course.model.js';
-import { splitParts, saveParts, removeParts, withParts } from '../models/course-parts.js';
+import { splitParts, saveParts, withParts } from '../models/course-parts.js';
 import { splitProgress, saveProgressParts, removeProgressParts, withProgressParts } from '../models/learner-progress-parts.js';
 import { saveEnrollments, removeEnrollments, withEnrollments, relinkCourse } from '../models/learner-enrollments.js';
 import { ObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { checkPageAddress, newCoursePage } from './course-page.js';
 import { guardEnrollments } from './enrollment-guard.js';
+import { createCoursePurge } from './course-purge.js';
 
 const PAYMENT_COLUMNS = 'id,email,courseNumber,courseTitle,amount,upiReference,billing,status,decisionNote,submittedAt,decidedAt';
 // per table: the fields of a GET answer (unless ?fields= asks for fewer), the fields sent back after a change, the date
@@ -125,8 +126,9 @@ const keepContent = (v) => {
 };
 const all = (parts) => { const p = parts.filter((x) => x && Object.keys(x).length); return p.length ? { $and: p } : {}; };
 
-export function createDataService({ courses, skillPlans }) {
+export function createDataService({ courses, skillPlans, s3 }) {
   afterQrDecision = skillPlans ? skillPlans.qrDecided : null;
+  const coursePurge = createCoursePurge({ s3 });
   async function run(table, ctx, b = {}) {
     if (table !== 'site_courses' || (b.action || 'select') === 'select') return runQuery(table, ctx, b);
     try { return await runQuery(table, ctx, b); } finally { forgetCourses(); } // a saved course shows at once
@@ -250,8 +252,9 @@ export function createDataService({ courses, skillPlans }) {
       if (!(await pol.remove(ctx))) throw new ApiError(403, 'Not allowed to delete', '42501');
       if (!userF.length) throw new ApiError(400, 'DELETE requires a WHERE clause', '21000');
       const gone = readF === null ? [] : await loadDocs(table, await Model.find(all([readF, ...userF])).lean(), b.columns);
-      if (gone.length) await Model.deleteMany({ _id: { $in: gone.map((d) => d._id) } });
-      if (gone.length && table === 'site_courses') await removeParts(gone.map((d) => d._id));
+      // a course is not removed from "courses": its content is erased and a deleted marker stays (course-purge.js)
+      if (gone.length && table === 'site_courses') await coursePurge.purge(await Model.find({ _id: { $in: gone.map((d) => d._id) } }).lean(), ctx.uid);
+      else if (gone.length) await Model.deleteMany({ _id: { $in: gone.map((d) => d._id) } });
       if (gone.length && table === 'learner_state') { await removeProgressParts(gone.map((d) => d.userId)); await removeEnrollments(gone.map((d) => d.userId)); }
       if (b.returning) rows = gone.map((d) => toRow(table, d, b.columns));
     } else throw new ApiError(400, 'Unknown action', 'PGRST100');
