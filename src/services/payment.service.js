@@ -163,11 +163,13 @@ export function createPaymentService({ config, skillPlans }) {
     if (!skillPlans) throw new ApiError(503, 'Packages are not available.', 'packages_off');
     const p = (await skillPlans.packages()).find((x) => x.packageCode === String(body.packageCode).toLowerCase());
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
+    const courses = await skillPlans.pickCourses(toObjectId(ctx.uid), body.courses, p);
     const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
-    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package · 1 year',
+    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package · 1 year',
       amount: p.price, listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
-    return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod) });
+    return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
+      integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });
   }
 
   // returns the site address to send the learner to
@@ -202,7 +204,7 @@ export function createPaymentService({ config, skillPlans }) {
       const sub = (o.registration || {}).submission;
       if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
     } else if (won && ok && o.purpose === 'package') {
-      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber });
+      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber, courses: o.packageCourses || [] });
     } else if (won && ok && o.purpose === 'registration') {
       // a registration for Admin → Registrations, paid online (Admin verifies, then invites the student)
       const r = o.registration || {}, now = new Date();

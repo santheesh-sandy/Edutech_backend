@@ -2,7 +2,7 @@
 // fields the page uses: no _id, dates, sort numbers, keywords or hidden entries.
 // Page texts and policies are not here: they are JSON files in the frontend (src/mocks).
 import { Course, CourseModule, CourseLesson, CourseCapstone, JobOpening, Hackathon, SearchEntry, findCoupon } from '../models/index.js';
-import { PAGE_ONLY_TYPES, PORTAL_COURSE } from '../models/course.model.js';
+import { PAGE_ONLY_TYPES, PORTAL_COURSE, flagsOff } from '../models/course.model.js';
 import { ApiError } from '../utils/api-error.js';
 
 const ACTIVE = { isActive: { $ne: false } };
@@ -14,7 +14,7 @@ const isPortal = (c) => !PAGE_ONLY_TYPES.includes(c.courseType);
 
 // --- courses (collection "courses") → what the pages show ---
 // courses with a public page: they have a page address and are neither hidden nor deleted
-const WITH_PAGE = { slug: { $gt: '' }, isDeleted: { $ne: true }, isHidden: { $nin: [1, true] } };
+const WITH_PAGE = { slug: { $gt: '' }, isDeleted: { $ne: true }, ...flagsOff('isHidden') };
 const NUMBERED = { sortOrder: 1, courseNumber: 1 };
 const CARD_FIELDS = {
   _id: 0, courseNumber: 1, slug: 1, courseType: 1, title: 1, level: 1, pageImage: 1, fee: 1, skills: { $slice: 3 }, durationHours: 1, comingSoon: 1, updatedAt: 1,

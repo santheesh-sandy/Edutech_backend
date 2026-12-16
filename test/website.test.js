@@ -250,3 +250,15 @@ test('Delete forever erases the course with its modules, lessons, quiz, capstone
   const row = (await call('/rest/v1/course-catalog?courseNumber=11')).body;
   assert.deepEqual(row, [{ courseNumber: 11, content: { deletedForever: true }, isDeleted: true }], 'browsers learn it is deleted and drop their copies');
 });
+
+test('a course hidden with 1 (as the seed stores flags) is left out of the menu, lists and its page; 0 is shown', async () => {
+  const { default: mongoose } = await import('mongoose');
+  const db = mongoose.connection.db;
+  const pcb = await db.collection('courses').findOne({ slug: 'pcb-design' });
+  await db.collection('courses').updateOne({ _id: pcb._id }, { $set: { isHidden: 1 } });
+  assert.equal((await call('/api/website/courses/pcb-design')).status, 404);
+  assert.ok(!(await call('/api/courses')).body.data.some((c) => c.courseNumber === pcb.courseNumber), 'menu');
+  await db.collection('courses').updateOne({ _id: pcb._id }, { $set: { isHidden: 0 } });
+  assert.equal((await call('/api/website/courses/pcb-design')).status, 200);
+  assert.ok((await call('/api/courses')).body.data.some((c) => c.courseNumber === pcb.courseNumber));
+});

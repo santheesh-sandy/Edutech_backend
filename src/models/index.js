@@ -23,7 +23,7 @@ import { Hackathon } from './hackathon.model.js';
 import { SearchEntry } from './search-entry.model.js';
 import { Coupon, findCoupon } from './coupon.model.js';
 import { SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer } from './skill-assessment.model.js';
-import { SubscriptionPackage, STANDARD_PACKAGES } from './subscription-package.model.js';
+import { SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION } from './subscription-package.model.js';
 import { LearnerSubscription } from './learner-subscription.model.js';
 import { LearnerQuizResult } from './learner-quiz-result.model.js';
 import { LearnerResume } from './learner-resume.model.js';
@@ -40,7 +40,7 @@ import { TABLES } from './tables.js';
 export {
   User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, QrPayment,
   OnlinePayment, CareerHubRecord, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone, TABLES,
-  JobOpening, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SubscriptionPackage, STANDARD_PACKAGES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
+  JobOpening, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 };
 
 export const ALL_MODELS = [

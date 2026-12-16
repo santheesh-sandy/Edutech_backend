@@ -12,9 +12,12 @@ const learnerSubscriptionSchema = new mongoose.Schema({
   packageCode: String,
   packageName: String,
   price: Number,
+  skillCredit: Number,            // ₹ credit from the package, redeemable toward the next stage upgrade
+  effectiveValue: Number,         // ₹ price − skill credit
   amountPaid: Number,
   courseLimit: Number,            // null = all courses
   coursesUnlocked: [Number],      // courseNumbers opened with this package
+  chosenCourses: [Number],        // chosen before paying (Scan QR); opened when Admin approves the payment
   status: String,                 // pending | active | expired | rejected
   paymentMethod: String,          // UPI (QR) | CCAvenue · <mode>
   paymentReference: String,       // UTR or CCAvenue tracking id

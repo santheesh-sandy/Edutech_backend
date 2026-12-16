@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { Course } from '../models/index.js';
 import { enrollmentDocsOf } from '../models/learner-enrollments.js';
-import { PORTAL_COURSE, COURSE_PAGE_FIELDS } from '../models/course.model.js';
+import { PORTAL_COURSE, COURSE_PAGE_FIELDS, flagsOff } from '../models/course.model.js';
 import { withParts } from '../models/course-parts.js';
 import { toObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
@@ -235,7 +235,7 @@ export function createCourseService({ config, s3 }) {
 
   // the portal's courses for the website's COURSES menu
   async function list() {
-    const rows = await Course.find({ isDeleted: { $ne: true }, isHidden: { $nin: [1, true] }, category: { $ne: 'Test' }, courseNumber: { $lt: 999000 }, ...PORTAL_COURSE },
+    const rows = await Course.find({ isDeleted: { $ne: true }, ...flagsOff('isHidden'), category: { $ne: 'Test' }, courseNumber: { $lt: 999000 }, ...PORTAL_COURSE },
       { _id: 0, courseNumber: 1, title: 1, category: 1, comingSoon: 1 }).sort({ courseNumber: 1 }).lean();
     return rows.map(({ comingSoon, ...c }) => (comingSoon ? { ...c, comingSoon: true } : c));
   }

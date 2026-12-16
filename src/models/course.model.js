@@ -16,6 +16,9 @@ export const COURSE_RECORD_FIELDS = ['_id', 'courseNumber', 'isDeleted', 'isBuil
 export const COURSE_PAGE_FIELDS = ['slug', 'pageImage', 'pageDescription', 'level'];
 export const PAGE_ONLY_TYPES = ['google', 'jobRole'];
 export const PORTAL_COURSE = { courseType: { $nin: PAGE_ONLY_TYPES } }; // filter: courses of the learning portal
+// filter: none of these flags is on. The seed stores flags as 1/0, and Mongoose would turn the 1 in { $nin: [1, true] }
+// into true (so every course stored with 1 slips through); inside $expr Mongoose leaves the values as written.
+export const flagsOff = (...flags) => ({ $expr: { $and: flags.map((f) => ({ $not: { $in: [{ $ifNull: ['$' + f, false] }, [1, true]] } })) } });
 export const FIRST_PAGE_ONLY_NUMBER = 900001;
 
 const courseSchema = new mongoose.Schema({
