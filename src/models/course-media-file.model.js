@@ -13,7 +13,7 @@ const courseMediaFileSchema = new mongoose.Schema({
   moduleNumber: Number,          // null for course materials
   lessonNumber: Number,          // null for a module explanation video or a material
   part: String,                  // lesson | module-video | material
-  kind: String,                  // video | document
+  kind: String,                  // video | document | archive (a .zip course material)
   fileName: String,              // as on the admin's computer
   contentType: String,
   size: Number,                  // bytes

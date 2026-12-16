@@ -14,6 +14,7 @@ const VIDEO = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'vi
 const DOCS = { pdf: 'application/pdf', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const ZIPS = { zip: 'application/zip' };   // a course material may also be a .zip (lab files, code), downloaded by the learner
 const PARTS = ['lesson', 'module-video', 'material', 'cover'];
 const PICS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 // one folder or file name in S3: no slashes or odd characters
@@ -47,12 +48,12 @@ export function createCourseMediaService({ config, s3, courses }) {
     if (part !== 'material' && !(moduleNumber > 0)) throw new ApiError(400, 'Which module is this file for?', 'bad_request');
     const lessonNumber = part === 'lesson' ? parseInt(b.lessonNumber, 10) || null : null;
     const ext = (/\.([a-z0-9]+)$/i.exec(String(b.fileName || '')) || [])[1]?.toLowerCase() || '';
-    const kind = VIDEO[ext] ? 'video' : DOCS[ext] ? 'document' : null;
-    if (!kind || (part === 'module-video' && kind !== 'video')) throw new ApiError(400, part === 'module-video' ? 'Upload a video (.mp4, .webm or .mov).' : 'Upload a video (.mp4, .webm, .mov) or a .pdf / .pptx / .docx / .xlsx file.', 'bad_type');
+    const kind = VIDEO[ext] ? 'video' : DOCS[ext] ? 'document' : part === 'material' && ZIPS[ext] ? 'archive' : null;
+    if (!kind || (part === 'module-video' && kind !== 'video')) throw new ApiError(400, part === 'module-video' ? 'Upload a video (.mp4, .webm or .mov).' : 'Upload a video (.mp4, .webm, .mov) or a .pdf / .pptx / .docx / .xlsx' + (part === 'material' ? ' / .zip' : '') + ' file.', 'bad_type');
     const size = +b.size;
     if (!(size > 0)) throw new ApiError(400, 'The file is empty.', 'bad_request');
     if (size > maxBytes()) throw new ApiError(413, `The file is larger than ${config.aws.maxUploadMB} MB.`, 'too_large');
-    const contentType = VIDEO[ext] || DOCS[ext];
+    const contentType = VIDEO[ext] || DOCS[ext] || ZIPS[ext];
     const { folder, title } = await courseFolder(courseNumber, b.courseTitle);
     const now = new Date();
     const where = part === 'material' ? 'materials' : `Module ${two(moduleNumber)}/${kind === 'video' ? 'videos' : 'documents'}`;

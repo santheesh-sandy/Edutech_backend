@@ -85,11 +85,17 @@ test('Admin video upload goes to S3 under the course folder and module, with a r
   assert.match(ev.body.s3Key, /^Mobile App Development\/Module 03\/videos\/\d{8}-\d{6}-explanation-Flutter-Widgets-1\.mp4$/);
   const mat = await call('/api/admin/media', { body: { courseNumber: 7, part: 'material', fileName: 'Lab manual.pdf', size: 100 }, token: staff });
   assert.match(mat.body.s3Key, /^Mobile App Development\/materials\/\d{8}-\d{6}-Lab-manual\.pdf$/);
+  // a .zip is accepted as a course material only (not as a lesson)
+  const zip = await call('/api/admin/media', { body: { courseNumber: 7, part: 'material', fileName: 'Lab files.zip', size: 100 }, token: staff });
+  assert.equal(zip.status, 201, JSON.stringify(zip.body));
+  assert.match(zip.body.s3Key, /^Mobile App Development\/materials\/\d{8}-\d{6}-Lab-files\.zip$/);
+  const zipLesson = await call('/api/admin/media', { body: { ...req, fileName: 'code.zip' }, token: staff });
+  assert.equal(zipLesson.status, 400);
   const fresh = await call('/api/admin/media', { body: { courseNumber: 99, courseTitle: 'Cloud / DevOps', moduleNumber: 1, part: 'lesson', fileName: 'a.mp4', size: 5 }, token: staff });
   assert.match(fresh.body.s3Key, /^Cloud DevOps\/Module 01\/videos\//);
 
   const list = await call('/api/admin/media?courseNumber=7', { method: 'GET', token: staff });
-  assert.equal(list.status, 200); assert.equal(list.body.data.length, 3);
+  assert.equal(list.status, 200); assert.equal(list.body.data.length, 4); // lesson, module video, material, zip material
 });
 
 test('course 1: the 9 modules come back, lessons the admin added stay, other modules stay at the end', () => {
