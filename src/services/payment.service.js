@@ -15,6 +15,7 @@ import { logPaymentError } from './payment-errors.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
 import { toObjectId, isObjectIdText } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
+import { toPay } from './skill-plans.service.js';
 
 // CCAvenue's encryption, the same as its Node.js integration kit. The kit has two versions and an account uses one of them
 // (CCAVENUE_ENCRYPTION): each has its own address at CCAvenue.
@@ -165,8 +166,8 @@ export function createPaymentService({ config, skillPlans }) {
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
     const courses = await skillPlans.pickCourses(toObjectId(ctx.uid), body.courses, p);
     const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
-    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package · 1 year',
-      amount: p.price, listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
+    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
+      amount: toPay(p), listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
       integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });

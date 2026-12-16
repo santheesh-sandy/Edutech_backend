@@ -14,6 +14,9 @@ import { addEnrollment, hasEnrollment } from '../models/learner-enrollments.js';
 import { nextInvoiceNumber } from './invoice-number.js';
 import { PROFILE, AREAS, QUALIFICATIONS, GENDERS, areaOf, shown, questionsForBrowser } from './assessment-questions.js';
 
+// what a learner pays for a package: the effective value = price − skill credit
+export const toPay = (p) => p.effectiveValue ?? p.price - (p.skillCredit || 0);
+
 export const PACKAGE_COURSE_BASE = 9000000;   // upiQrPayments.courseNumber of a package payment: 9000000 + sortOrder
 const DAY = 86400e3;
 const levelOf = (p) => (p >= 70 ? 'Advanced' : p >= 40 ? 'Intermediate' : 'Beginner');
@@ -138,7 +141,7 @@ export function createSkillPlansService({ auth } = {}) {
 
   /* ---------- packages ---------- */
   let seeded = false;
-  const pkView = (p) => ({ packageCode: p.packageCode, name: p.name, price: p.price, skillCredit: p.skillCredit || 0, effectiveValue: p.effectiveValue ?? p.price - (p.skillCredit || 0),
+  const pkView = (p) => ({ packageCode: p.packageCode, name: p.name, price: p.price, skillCredit: p.skillCredit || 0, effectiveValue: toPay(p),
     courseLimit: p.courseLimit ?? null, durationDays: p.durationDays || 365, color: p.color || null, sortOrder: p.sortOrder });
   async function packages() {
     if (!seeded) {
@@ -191,13 +194,13 @@ export function createSkillPlansService({ auth } = {}) {
     const now = new Date(), billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
     let qr;
     try {
-      qr = await QrPayment.create({ userId: uid, email: ctx.email, courseNumber: PACKAGE_COURSE_BASE + (p.sortOrder || 0), courseTitle: p.name + ' package · 1 year',
-        packageCode: p.packageCode, amount: p.price, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, upiReference: utr, billing, status: 'pending', submittedAt: now });
+      qr = await QrPayment.create({ userId: uid, email: ctx.email, courseNumber: PACKAGE_COURSE_BASE + (p.sortOrder || 0), courseTitle: p.name + ' package',
+        packageCode: p.packageCode, amount: toPay(p), skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, upiReference: utr, billing, status: 'pending', submittedAt: now });
     } catch (e) {
       if (e && e.code === 11000) throw new ApiError(409, 'This UTR has already been submitted.', 'duplicate_utr');
       throw e;
     }
-    const s = { userId: uid, email: ctx.email, packageCode: p.packageCode, packageName: p.name, price: p.price, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, amountPaid: p.price, courseLimit: p.courseLimit,
+    const s = { userId: uid, email: ctx.email, packageCode: p.packageCode, packageName: p.name, price: p.price, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, amountPaid: toPay(p), courseLimit: p.courseLimit,
       coursesUnlocked: [], chosenCourses: chosen, status: 'pending', paymentMethod: 'UPI (QR)', paymentReference: utr, qrPaymentId: qr._id, createdAt: now, updatedAt: now };
     const r = await LearnerSubscription.collection.insertOne(s);
     return { subscription: subView({ ...s, _id: r.insertedId }) };
@@ -232,7 +235,7 @@ export function createSkillPlansService({ auth } = {}) {
   }
   async function startPackage({ userId, email, packageCode, amountPaid, paymentMethod, paymentReference, orderNumber, qrPaymentId }) {
     const p = await anyPackageOf(packageCode), now = new Date();
-    const set = { status: 'active', amountPaid: amountPaid ?? p.price, paymentMethod, paymentReference: paymentReference || null, invoiceNumber: await nextInvoiceNumber(),
+    const set = { status: 'active', amountPaid: amountPaid ?? toPay(p), paymentMethod, paymentReference: paymentReference || null, invoiceNumber: await nextInvoiceNumber(),
       startsOn: now, endsOn: new Date(now.getTime() + (p.durationDays || 365) * DAY), updatedAt: now };
     if (qrPaymentId) {
       // once per payment: approving it again changes nothing
