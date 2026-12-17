@@ -13,8 +13,8 @@ const onlinePaymentSchema = new mongoose.Schema({
   listPrice: Number,
   couponCode: String,
   packageCode: String,            // purpose "package": bronze … platinum
-  creditApplied: Number,          // purpose "package": ₹ completion credit taken off (amount = listPrice − creditApplied)
-  creditFrom: ObjectId,           // purpose "package": → the completed subscription whose credit is used
+  creditApplied: Number,          // purpose "package": ₹ credit of a package bought before, taken off (amount = listPrice − creditApplied)
+  creditFrom: ObjectId,           // purpose "package": → the earlier subscription whose credit is used
   packageCourses: [Number],       // purpose "package": the courses the learner chose; they open when it is paid
   paymentMethod: String,          // button clicked in the portal: upi / card / netbanking (CCAvenue opens on it)
   status: { type: String, enum: ['initiated', 'paid', 'failed', 'cancelled'] },

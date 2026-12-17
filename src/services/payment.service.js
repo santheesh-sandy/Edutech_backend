@@ -166,7 +166,7 @@ export function createPaymentService({ config, skillPlans }) {
     const p = (await skillPlans.packages()).find((x) => x.packageCode === String(body.packageCode).toLowerCase());
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
     const courses = await skillPlans.pickCourses(toObjectId(ctx.uid), body.courses, p);
-    const q = await skillPlans.quoteFor(toObjectId(ctx.uid), p); // full price − the credit of a completed package
+    const q = await skillPlans.quoteFor(toObjectId(ctx.uid), p); // full price − the credit of a package bought before
     const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
     const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, creditApplied: q.creditApplied, creditFrom: q.creditFrom, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
       amount: q.amount, listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };

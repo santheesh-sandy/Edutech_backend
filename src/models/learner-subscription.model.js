@@ -1,8 +1,7 @@
 // LearnerSubscription → collection "learnerSubscriptions": a package a learner bought (one per purchase).
 //   pending    a Scan QR payment waiting for Admin → QR payments
 //   active     paid; startsOn … endsOn (1 year). The learner opens up to courseLimit courses (null = all)
-//   completedAt  every course place used and every one of those courses completed: creditEarned (= skillCredit) is then
-//                available once for the next package (services/package-credit.js)
+//   once paid (active), its creditEarned (= skillCredit) comes off the next other package, once (services/package-credit.js)
 //   expired / rejected
 // The courses opened with it are enrolments (learnerEnrollments) with paymentMethod "Package · <name>".
 import mongoose from 'mongoose';
@@ -14,12 +13,11 @@ const learnerSubscriptionSchema = new mongoose.Schema({
   packageCode: String,
   packageName: String,
   price: Number,                  // ₹ list price of the package
-  creditApplied: Number,          // ₹ taken off this purchase (credit of a completed package)
-  creditFrom: ObjectId,           // → the completed subscription whose credit was used
+  creditApplied: Number,          // ₹ taken off this purchase (credit of a package bought before)
+  creditFrom: ObjectId,           // → the earlier subscription whose credit was used
   amountPaid: Number,             // ₹ price − creditApplied
-  skillCredit: Number,            // ₹ credit this package earns when completed
-  completedAt: Date,              // all course places used and completed
-  creditEarned: Number,           // ₹ = skillCredit, set at completedAt
+  skillCredit: Number,            // ₹ credit this package gives toward the next package
+  creditEarned: Number,           // ₹ = skillCredit, set when the payment is confirmed (the year starts)
   creditRedeemedBy: ObjectId,     // → the subscription that used this credit (null = still available)
   courseLimit: Number,            // null = all courses
   coursesUnlocked: [Number],      // courseNumbers opened with this package

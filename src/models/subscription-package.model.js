@@ -1,7 +1,7 @@
 // SubscriptionPackage → collection "subscriptionPackages": the yearly packages (Bronze, Silver, Gold, Platinum).
 // The list below is the source of truth: when PACKAGE_PRICING_VERSION goes up, the server writes it into MongoDB once
-// (new prices, completion credit, which packages are on sale). Diamond is kept for old subscriptions but no longer sold.
-// The learner pays the full price; skillCredit is earned by COMPLETING the package and comes off the next package
+// (new prices, package credit, which packages are on sale). Diamond is kept for old subscriptions but no longer sold.
+// The learner pays the full price; skillCredit is earned by BUYING the package and comes off the next other package
 // (services/package-credit.js).
 import mongoose from 'mongoose';
 import { opts, model } from './model-base.js';
@@ -10,7 +10,7 @@ const subscriptionPackageSchema = new mongoose.Schema({
   packageCode: { type: String, unique: true },   // bronze | silver | gold | platinum | diamond
   name: String,
   price: Number,                  // ₹ a year, GST included
-  skillCredit: Number,            // ₹ credit earned when this package is completed; taken off the next package bought
+  skillCredit: Number,            // ₹ credit earned by buying this package; taken off the next other package bought
   pricingVersion: Number,         // which PACKAGE_PRICING_VERSION wrote price and credit
   courseLimit: Number,            // courses the learner may open; null = all courses
   durationDays: Number,           // 365
@@ -24,7 +24,7 @@ const subscriptionPackageSchema = new mongoose.Schema({
 export const SubscriptionPackage = model('SubscriptionPackage', subscriptionPackageSchema);
 
 // raise this whenever STANDARD_PACKAGES changes, so live databases pick up the new prices
-export const PACKAGE_PRICING_VERSION = 4; // 4: the credit is earned on completion (no effectiveValue any more)
+export const PACKAGE_PRICING_VERSION = 4; // 4: the credit is earned by buying, used on the next package (no effectiveValue)
 
 const PRICES = [
   { packageCode: 'bronze', name: 'Bronze', price: 2499, skillCredit: 500, courseLimit: 1, durationDays: 365, sortOrder: 1, color: '#b8742c', isActive: true },

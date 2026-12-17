@@ -1,36 +1,27 @@
-// Package completion credit (one place for the rule, used by the Packages page, Scan QR and CCAvenue):
-//   A package is COMPLETED when all its course places are used (every course it opens; at least one) and each of
-//   those courses is completed (learnerEnrollments.status "completed"). completedAt is then set on the subscription.
-//   Its credit (subscriptionPackages.skillCredit: Bronze ₹500, Silver ₹1,000, Gold ₹1,500, Platinum ₹2,000) is
-//   EARNED then, never before, and comes off the next OTHER package the learner buys (not a renewal of the same one),
-//   once: the subscription that used it is kept in creditRedeemedBy. A Scan QR payment holds the credit while it waits; a rejected payment gives it back.
+// Package credit (one place for the rule, used by the Packages page, Scan QR and CCAvenue):
+//   A package's credit (subscriptionPackages.skillCredit: Bronze ₹500, Silver ₹1,000, Gold ₹1,500, Platinum ₹2,000) is
+//   EARNED when the package is bought: once its payment is confirmed (status active, later expired). It is never
+//   taken off its own price; it comes off the next OTHER package the learner buys, once: the subscription that used it
+//   is kept in creditRedeemedBy. A Scan QR payment holds the credit while it waits; a rejected payment gives it back.
 //   When a learner has more than one unused credit, the largest is used first.
-import { LearnerSubscription, LearnerEnrollment } from '../models/index.js';
+import { LearnerSubscription } from '../models/index.js';
 
 const MIN_AMOUNT = 1; // a package never costs less than ₹1
-
-// mark the learner's packages that are now completed
-export async function refreshCompleted(userId) {
-  const open = await LearnerSubscription.find({ userId, status: { $in: ['active', 'expired'] }, completedAt: null, 'coursesUnlocked.0': { $exists: true } }).lean();
-  for (const s of open) {
-    const n = s.coursesUnlocked.length;
-    if (s.courseLimit != null && n < s.courseLimit) continue; // places still unused
-    const done = await LearnerEnrollment.countDocuments({ userId, courseNumber: { $in: s.coursesUnlocked }, status: 'completed' });
-    if (done >= n) await LearnerSubscription.updateOne({ _id: s._id, completedAt: null }, { $set: { completedAt: new Date(), creditEarned: s.skillCredit || 0, updatedAt: new Date() } });
-  }
-}
+const PAID = ['active', 'expired'];
 
 // the credits the learner can use now, largest first: [{ amount, from (subscription id), fromName, fromCode }]
 export async function availableCredits(userId) {
-  const list = await LearnerSubscription.find({ userId, completedAt: { $ne: null }, creditEarned: { $gt: 0 }, creditRedeemedBy: null }).sort({ creditEarned: -1, completedAt: 1 }).lean();
-  return list.map((s) => ({ amount: s.creditEarned, from: s._id, fromName: s.packageName, fromCode: s.packageCode }));
+  const list = await LearnerSubscription.find({ userId, status: { $in: PAID }, skillCredit: { $gt: 0 }, creditRedeemedBy: null }).sort({ skillCredit: -1, createdAt: 1 }).lean();
+  return list.map((s) => ({ amount: s.creditEarned ?? s.skillCredit, from: s._id, fromName: s.packageName, fromCode: s.packageCode }));
 }
 const NONE = { amount: 0, from: null, fromName: null, fromCode: null };
-// the credit that comes off package p: the largest one earned by completing ANOTHER package
+// the credit that comes off package p: the largest one earned by buying ANOTHER package
 export const creditFor = (p, credits) => credits.find((c) => c.fromCode !== p.packageCode) || NONE;
+// a subscription's own credit is ready for the next package
+export const creditReady = (s) => PAID.includes(s.status) && (s.creditEarned ?? s.skillCredit) > 0 && !s.creditRedeemedBy;
 
 // what the learner pays for package p with that credit
-export function quote(p, credit = { amount: 0 }) {
+export function quote(p, credit = NONE) {
   const amount = Math.max(MIN_AMOUNT, (p.price || 0) - (credit.amount || 0));
   const applied = (p.price || 0) - amount;
   return { price: p.price, creditApplied: applied, creditFrom: applied ? credit.from : null, creditFromName: applied ? credit.fromName : null, amount };
