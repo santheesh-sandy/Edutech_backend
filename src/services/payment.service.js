@@ -15,7 +15,6 @@ import { logPaymentError } from './payment-errors.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
 import { toObjectId, isObjectIdText } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
-import { toPay } from './skill-plans.service.js';
 import { createBankList } from './ccavenue-banks.js';
 
 // CCAvenue's encryption, the same as its Node.js integration kit. The kit has two versions and an account uses one of them
@@ -167,9 +166,10 @@ export function createPaymentService({ config, skillPlans }) {
     const p = (await skillPlans.packages()).find((x) => x.packageCode === String(body.packageCode).toLowerCase());
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
     const courses = await skillPlans.pickCourses(toObjectId(ctx.uid), body.courses, p);
+    const q = await skillPlans.quoteFor(toObjectId(ctx.uid), p); // full price − the credit of a completed package
     const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
-    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, skillCredit: p.skillCredit, effectiveValue: p.effectiveValue, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
-      amount: toPay(p), listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
+    const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, creditApplied: q.creditApplied, creditFrom: q.creditFrom, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
+      amount: q.amount, listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
       integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });
@@ -207,7 +207,8 @@ export function createPaymentService({ config, skillPlans }) {
       const sub = (o.registration || {}).submission;
       if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
     } else if (won && ok && o.purpose === 'package') {
-      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber, courses: o.packageCourses || [] });
+      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber, courses: o.packageCourses || [],
+        creditApplied: o.creditApplied || 0, creditFrom: o.creditFrom || null });
     } else if (won && ok && o.purpose === 'registration') {
       // a registration for Admin → Registrations, paid online (Admin verifies, then invites the student)
       const r = o.registration || {}, now = new Date();

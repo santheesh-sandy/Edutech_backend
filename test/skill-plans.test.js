@@ -111,7 +111,7 @@ test('skill assessment: questions without answers, scored on the server, report 
 test('packages: Scan QR, Admin approves, a year starts; courses open up to the package limit', async () => {
   const list = (await get('/api/packages')).body.packages;
   assert.deepEqual(list.map((p) => [p.packageCode, p.price, p.skillCredit, p.effectiveValue, p.courseLimit]),
-    [['bronze', 2499, 500, 1999, 1], ['silver', 4999, 1000, 3999, 3], ['gold', 6999, 1500, 5499, 5], ['platinum', 8999, 2000, 6999, 10]]);
+    [['bronze', 2499, 500, undefined, 1], ['silver', 4999, 1000, undefined, 3], ['gold', 6999, 1500, undefined, 5], ['platinum', 8999, 2000, undefined, 10]], 'no credit upfront');
   assert.equal(await db.collection('subscriptionPackages').countDocuments(), 5, 'Diamond is kept, not sold');
   assert.equal((await db.collection('subscriptionPackages').findOne({ packageCode: 'diamond' })).isActive, false);
 
@@ -126,7 +126,7 @@ test('packages: Scan QR, Admin approves, a year starts; courses open up to the p
 
   // the payment waits in Admin → QR payments like a course payment
   const qr = await db.collection('upiQrPayments').findOne({ upiReference: '111122223333' });
-  assert.deepEqual([qr.courseNumber, qr.courseTitle, qr.amount, qr.packageCode, qr.status], [9000001, 'Bronze package', 1999, 'bronze', 'pending'], 'the learner pays the effective value (price − skill credit)');
+  assert.deepEqual([qr.courseNumber, qr.courseTitle, qr.amount, qr.packageCode, qr.status], [9000001, 'Bronze package', 2499, 'bronze', 'pending'], 'the first package is paid in full (no credit earned yet)');
   assert.equal((await call('/rest/v1/payment-requests/' + qr._id, { method: 'PATCH', body: { status: 'approved' }, token: learner })).status >= 400, true, 'a learner cannot approve');
   const ok = await call('/rest/v1/payment-requests/' + qr._id, { method: 'PATCH', body: { status: 'approved' }, token: staff });
   assert.equal(ok.status, 200);
@@ -187,9 +187,9 @@ test('packages: a database with the old prices (no pricing version) gets the new
   await col.updateOne({ packageCode: 'diamond' }, { $set: { isActive: true } });
   const list = await createSkillPlansService({}).packages();
   assert.deepEqual(list.map((p) => [p.packageCode, p.price, p.skillCredit]), [['bronze', 2499, 500], ['silver', 4999, 1000], ['gold', 6999, 1500], ['platinum', 8999, 2000]]);
-  assert.equal(await col.countDocuments({ pricingVersion: 3 }), 5);
+  assert.equal(await col.countDocuments({ pricingVersion: 4 }), 5);
   assert.deepEqual((await col.find({ isActive: true }).sort({ sortOrder: 1 }).toArray()).map((p) => [p.price, p.skillCredit, p.effectiveValue]),
-    [[2499, 500, 1999], [4999, 1000, 3999], [6999, 1500, 5499], [8999, 2000, 6999]], 'stored in MongoDB');
+    [[2499, 500, undefined], [4999, 1000, undefined], [6999, 1500, undefined], [8999, 2000, undefined]], 'stored in MongoDB, the old effective value removed');
 });
 
 test('packages: choose courses before paying; they open when the payment is approved (QR) or paid online', async () => {
@@ -207,8 +207,8 @@ test('packages: choose courses before paying; they open when the payment is appr
   assert.equal(p.status, 201);
   assert.deepEqual(p.body.subscription.chosenCourses, [15, 12], 'each course once');
   const q = await db.collection('upiQrPayments').findOne({ upiReference: '700000000005' });
-  assert.deepEqual([q.amount, q.skillCredit, q.effectiveValue], [3999, 1000, 3999], 'the QR payment is for the effective value');
-  assert.deepEqual([p.body.subscription.price, p.body.subscription.skillCredit, p.body.subscription.effectiveValue], [4999, 1000, 3999]);
+  assert.deepEqual([q.amount, q.listPrice, q.creditApplied], [4999, 4999, 0], 'full price: no package completed yet');
+  assert.deepEqual([p.body.subscription.price, p.body.subscription.amountPaid, p.body.subscription.creditApplied, p.body.subscription.skillCredit], [4999, 4999, 0, 1000]);
   assert.equal((await call('/rest/v1/payment-requests/' + q._id, { method: 'PATCH', body: { status: 'approved' }, token: staff })).status, 200);
   const m = (await get('/api/packages/mine', neo)).body.active;
   assert.deepEqual([m.packageCode, m.coursesUnlocked], ['silver', [15, 12]]);
@@ -231,14 +231,67 @@ test('packages: CCAvenue order keeps the chosen courses; the paid answer starts 
   const pay = createPaymentService({ config: { ccavenue: gate, publicUrl: 'http://localhost:8787', siteUrl: 'https://site.test', coupons: {}, minFee: 1 }, skillPlans: svc.skillPlans });
   await assert.rejects(pay.createOrder(ctx, { packageCode: 'bronze', courses: [6, 1] }), (e) => e.status === 400);
   const o = await pay.createOrder(ctx, { packageCode: 'bronze', courses: [6] });
-  assert.equal(o.amount, 1999, 'CCAvenue charges the effective value');
+  assert.equal(o.amount, 2499, 'CCAvenue charges the full price (no credit earned)');
   const order = await db.collection('ccavenuePayments').findOne({ orderNumber: o.orderId });
-  assert.deepEqual([order.packageCourses, order.amount, order.skillCredit, order.effectiveValue], [[6], 1999, 500, 1999]);
-  const answer = encrypt(new URLSearchParams({ order_id: o.orderId, order_status: 'Success', amount: '1999.00', currency: 'INR', tracking_id: 'TR1', payment_mode: 'UPI' }).toString(), WK, 'aes-256');
+  assert.deepEqual([order.packageCourses, order.amount, order.creditApplied], [[6], 2499, 0]);
+  const answer = encrypt(new URLSearchParams({ order_id: o.orderId, order_status: 'Success', amount: '2499.00', currency: 'INR', tracking_id: 'TR1', payment_mode: 'UPI' }).toString(), WK, 'aes-256');
   assert.match(await pay.handleResponse({ encResp: answer }), /payment-success/);
   const s = await db.collection('learnerSubscriptions').findOne({ email: 'cc@x.test' });
-  assert.deepEqual([s.status, s.packageCode, s.coursesUnlocked, s.price, s.skillCredit, s.effectiveValue], ['active', 'bronze', [6], 2499, 500, 1999]);
+  assert.deepEqual([s.status, s.packageCode, s.coursesUnlocked, s.price, s.amountPaid, s.skillCredit, s.creditApplied], ['active', 'bronze', [6], 2499, 2499, 500, 0]);
   assert.ok(await db.collection('learnerEnrollments').findOne({ userId: s.userId, courseNumber: 6 }));
+
+  // Bronze completed (its one course done) → ₹500 off Silver, paid online: the credit is used once
+  const pk = (await svc.skillPlans.mine(ctx)).packages.find((p) => p.packageCode === 'silver');
+  assert.deepEqual(pk.pay, { amount: 4999, creditApplied: 0, creditFrom: null }, 'not completed yet: no credit');
+  await db.collection('learnerEnrollments').updateOne({ userId: s.userId, courseNumber: 6 }, { $set: { status: 'completed', completedAt: new Date() } });
+  const m = await svc.skillPlans.mine(ctx);
+  assert.deepEqual(m.credit, { amount: 500, fromPackage: 'Bronze' });
+  assert.deepEqual(m.packages.find((p) => p.packageCode === 'silver').pay, { amount: 4499, creditApplied: 500, creditFrom: 'Bronze' });
+  assert.deepEqual(m.packages.find((p) => p.packageCode === 'bronze').pay, { amount: 2499, creditApplied: 0, creditFrom: null }, 'not on a renewal of the same package');
+  const o2 = await pay.createOrder(ctx, { packageCode: 'silver', courses: [1] });
+  assert.equal(o2.amount, 4499, 'Silver − ₹500 Bronze credit');
+  const ans2 = encrypt(new URLSearchParams({ order_id: o2.orderId, order_status: 'Success', amount: '4499.00', currency: 'INR', tracking_id: 'TR2', payment_mode: 'UPI' }).toString(), WK, 'aes-256');
+  await pay.handleResponse({ encResp: ans2 });
+  const s2 = await db.collection('learnerSubscriptions').findOne({ email: 'cc@x.test', packageCode: 'silver' });
+  assert.deepEqual([s2.price, s2.amountPaid, s2.creditApplied, String(s2.creditFrom)], [4999, 4499, 500, String(s._id)]);
+  assert.equal(String((await db.collection('learnerSubscriptions').findOne({ _id: s._id })).creditRedeemedBy), String(s2._id), 'Bronze credit used by Silver');
+  assert.equal((await svc.skillPlans.mine(ctx)).credit.amount, 0, 'used once');
+});
+
+test('package credit: earned only when the package is completed; Scan QR holds it, a rejected payment gives it back', async () => {
+  await call('/auth/v1/signup', { body: { email: 'cr@x.test', password: 'Passw0rd1', details: { fullName: 'Cr' } } });
+  const tok = (await call('/auth/v1/login', { body: { email: 'cr@x.test', password: 'Passw0rd1' } })).token;
+  const uid = (await db.collection('users').findOne({ email: 'cr@x.test' }))._id;
+  const silver = await svc.skillPlans.activate({ userId: uid, email: 'cr@x.test', packageCode: 'silver', amountPaid: 4999, paymentMethod: 'UPI (QR)', paymentReference: 'S1', courses: [15, 12] });
+  const done = (n) => db.collection('learnerEnrollments').updateOne({ userId: uid, courseNumber: n }, { $set: { status: 'completed', completedAt: new Date() } });
+  const gold = async () => (await get('/api/packages/mine', tok)).body.packages.find((p) => p.packageCode === 'gold').pay.amount;
+  await done(15); await done(12);
+  assert.equal(await gold(), 6999, 'Silver has 3 places and only 2 are used: not completed');
+  await call('/api/packages/unlock', { body: { courseNumber: 1 }, token: tok });
+  await done(15); await done(12); // (a course's status is worked out again from its modules when the learner's courses change)
+  assert.equal(await gold(), 6999, 'the third course is not completed yet');
+  await done(1);
+  assert.equal(await gold(), 5999, 'Silver completed: Gold − ₹1,000');
+  const sv = await db.collection('learnerSubscriptions').findOne({ _id: silver._id });
+  assert.ok(sv.completedAt); assert.equal(sv.creditEarned, 1000);
+  const m = (await get('/api/packages/mine', tok)).body;
+  assert.equal(m.subscriptions[0].creditAvailable, true);
+
+  const p = await call('/api/packages/qr', { body: { packageCode: 'gold', upiReference: '800000000001', courses: [6] }, token: tok });
+  assert.equal(p.status, 201);
+  assert.deepEqual([p.body.subscription.amountPaid, p.body.subscription.creditApplied], [5999, 1000]);
+  const q = await db.collection('upiQrPayments').findOne({ upiReference: '800000000001' });
+  assert.deepEqual([q.amount, q.listPrice, q.creditApplied], [5999, 6999, 1000]);
+  assert.equal((await get('/api/packages/mine', tok)).body.credit.amount, 0, 'held while the payment waits');
+  await call('/rest/v1/payment-requests/' + q._id, { method: 'PATCH', body: { status: 'rejected' }, token: staff });
+  assert.equal((await get('/api/packages/mine', tok)).body.credit.amount, 1000, 'rejected: the credit is back');
+  const p2 = await call('/api/packages/qr', { body: { packageCode: 'platinum', upiReference: '800000000002' }, token: tok });
+  assert.deepEqual([p2.body.subscription.amountPaid, p2.body.subscription.creditApplied], [7999, 1000], 'Platinum − ₹1,000');
+  const q2 = await db.collection('upiQrPayments').findOne({ upiReference: '800000000002' });
+  await call('/rest/v1/payment-requests/' + q2._id, { method: 'PATCH', body: { status: 'approved' }, token: staff });
+  const pl = await db.collection('learnerSubscriptions').findOne({ qrPaymentId: q2._id });
+  assert.deepEqual([pl.status, pl.amountPaid, pl.creditApplied], ['active', 7999, 1000]);
+  assert.equal(String((await db.collection('learnerSubscriptions').findOne({ _id: silver._id })).creditRedeemedBy), String(pl._id));
 });
 
 test('skill report: a course that is coming soon or hidden (stored as 1, as the seed does) is not recommended', async () => {

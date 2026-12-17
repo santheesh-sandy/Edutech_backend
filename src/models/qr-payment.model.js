@@ -7,8 +7,8 @@ const qrPaymentSchema = new mongoose.Schema({
   email: String,
   courseNumber: Number,
   courseTitle: String,
-  skillCredit: Number,                             // a package: ₹ credit of the package
-  effectiveValue: Number,                          // a package: ₹ amount − skill credit
+  listPrice: Number,                               // a package: ₹ list price
+  creditApplied: Number,                           // a package: ₹ completion credit taken off (amount = listPrice − creditApplied)
   packageCode: String,                             // a yearly package (courseNumber is then 9000000 + its order)
   amount: Number,
   upiReference: { type: String, unique: true },   // the 12-digit UTR
