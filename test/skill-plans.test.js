@@ -270,7 +270,7 @@ test('package credit: earned when a package is paid, not before; Scan QR holds i
   assert.equal((await pays()).silver, 4999, 'Bronze not confirmed yet: no credit');
   const qb = await db.collection('upiQrPayments').findOne({ upiReference: '800000000000' });
   await call('/rest/v1/payment-requests/' + qb._id, { method: 'PATCH', body: { status: 'approved' }, token: staff });
-  assert.deepEqual(await pays(), { bronze: 2499, silver: 4499, gold: 6499, platinum: 8499 }, 'Bronze paid: ₹500 off every other package, not Bronze itself');
+  assert.deepEqual(await pays(), { bronze: 2499, silver: 4499, gold: 6499, platinum: 8499 }, 'Bronze paid: ₹500 off the higher packages, not Bronze itself');
   const m = (await get('/api/packages/mine', tok)).body;
   assert.equal(m.active.creditAvailable, true);
   assert.deepEqual(m.credit, { amount: 500, fromPackage: 'Bronze' });
@@ -290,7 +290,15 @@ test('package credit: earned when a package is paid, not before; Scan QR holds i
   assert.deepEqual([p2.status, sv.status, sv.price, sv.amountPaid, sv.creditApplied, sv.creditEarned], [201, 'active', 4999, 4499, 500, 1000]);
   const br = await db.collection('learnerSubscriptions').findOne({ qrPaymentId: qb._id });
   assert.equal(String(br.creditRedeemedBy), String(sv._id), 'the Bronze credit went to Silver');
-  assert.deepEqual(await pays(), { bronze: 1499, silver: 4999, gold: 5999, platinum: 7999 }, 'Silver paid: ₹1,000 off the others');
+  assert.deepEqual(await pays(), { bronze: 2499, silver: 4999, gold: 5999, platinum: 7999 }, 'Silver paid: ₹1,000 off Gold and Platinum only, never Silver → Bronze');
+
+  // Platinum (the top): its ₹2,000 comes off Platinum bought again, not off a lower package
+  const p3 = await call('/api/packages/qr', { body: { packageCode: 'platinum', upiReference: '800000000003' }, token: tok });
+  assert.deepEqual([p3.body.subscription.amountPaid, p3.body.subscription.creditApplied], [7999, 1000]);
+  const q3 = await db.collection('upiQrPayments').findOne({ upiReference: '800000000003' });
+  await call('/rest/v1/payment-requests/' + q3._id, { method: 'PATCH', body: { status: 'approved' }, token: staff });
+  assert.deepEqual(await pays(), { bronze: 2499, silver: 4999, gold: 6999, platinum: 6999 }, 'Platinum paid: ₹2,000 off Platinum again only');
+  assert.deepEqual((await get('/api/packages/mine', tok)).body.credit, { amount: 2000, fromPackage: 'Platinum' });
 });
 
 test('skill report: a course that is coming soon or hidden (stored as 1, as the seed does) is not recommended', async () => {

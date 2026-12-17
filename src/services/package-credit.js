@@ -1,8 +1,9 @@
 // Package credit (one place for the rule, used by the Packages page, Scan QR and CCAvenue):
 //   A package's credit (subscriptionPackages.skillCredit: Bronze ₹500, Silver ₹1,000, Gold ₹1,500, Platinum ₹2,000) is
-//   EARNED when the package is bought: once its payment is confirmed (status active, later expired). It is never
-//   taken off its own price; it comes off the next OTHER package the learner buys, once: the subscription that used it
-//   is kept in creditRedeemedBy. A Scan QR payment holds the credit while it waits; a rejected payment gives it back.
+//   EARNED when the package is bought: once its payment is confirmed (status active, later expired). It comes off an
+//   UPGRADE only, in the order the packages are shown (Bronze → Silver → Gold → Platinum), never a lower package or a
+//   renewal; Platinum, the top one, has nothing above it, so its credit comes off Platinum bought again. Used once: the
+//   subscription that used it is kept in creditRedeemedBy. A Scan QR payment holds the credit while it waits; a rejected payment gives it back.
 //   When a learner has more than one unused credit, the largest is used first.
 import { LearnerSubscription } from '../models/index.js';
 
@@ -15,8 +16,14 @@ export async function availableCredits(userId) {
   return list.map((s) => ({ amount: s.creditEarned ?? s.skillCredit, from: s._id, fromName: s.packageName, fromCode: s.packageCode }));
 }
 const NONE = { amount: 0, from: null, fromName: null, fromCode: null };
-// the credit that comes off package p: the largest one earned by buying ANOTHER package
-export const creditFor = (p, credits) => credits.find((c) => c.fromCode !== p.packageCode) || NONE;
+// the credit that comes off package p (of the packages on sale, in their order): the largest one earned by buying a
+// lower package, or, for the top package, the top package itself
+export function creditFor(p, credits, packs) {
+  const rank = new Map(packs.map((x) => [x.packageCode, x.sortOrder || 0]));
+  const top = Math.max(...packs.map((x) => x.sortOrder || 0));
+  const mine = rank.get(p.packageCode);
+  return credits.find((c) => rank.has(c.fromCode) && (rank.get(c.fromCode) < mine || (c.fromCode === p.packageCode && mine === top))) || NONE;
+}
 // a subscription's own credit is ready for the next package
 export const creditReady = (s) => PAID.includes(s.status) && (s.creditEarned ?? s.skillCredit) > 0 && !s.creditRedeemedBy;
 

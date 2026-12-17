@@ -320,7 +320,7 @@ export function createSkillPlansService({ auth } = {}) {
     reasons.unshift('Your goal is “' + goal + '”: ' + p.name + (has.length ? ' includes ' + has.join(' and ') + '.' : ' fits it best.'));
     if (level === 'Beginner' && rank >= 3) reasons.push('Your scores show gaps to close first: start with the recommended courses, then the assessment and career steps follow in the same year.');
     if (learningStyle === 'Hands-on labs and projects' && featureOf(p.packageCode, 'Projects')) reasons.push('You learn best hands-on: it includes ' + featureOf(p.packageCode, 'Projects') + ' and ' + featureOf(p.packageCode, 'Practical labs') + '.');
-    if (p.skillCredit) reasons.push('Buying it gives you ₹' + Number(p.skillCredit).toLocaleString('en-IN') + ' off your next package.');
+    if (p.skillCredit) reasons.push('Buying it gives you ₹' + Number(p.skillCredit).toLocaleString('en-IN') + ' off your next upgrade.');
     return { code: p.packageCode, reasons };
   }
   async function packageCard(code) { return code ? (await packages()).find((p) => p.packageCode === code) || null : null; }
@@ -368,14 +368,15 @@ export function createSkillPlansService({ auth } = {}) {
     const [list, credits] = await Promise.all([LearnerSubscription.find({ userId: uid }).sort({ createdAt: -1 }).limit(20).lean(), availableCredits(uid)]);
     const active = list.find((s) => s.status === 'active');
     // each package with what THIS learner pays now (price − the credit of a package they bought)
-    const withPay = (await packages()).map((p) => ({ ...p, pay: payView(quote(p, creditFor(p, credits))) }));
-    const best = credits[0];
+    const packs = await packages();
+    const withPay = packs.map((p) => ({ ...p, pay: payView(quote(p, creditFor(p, credits, packs))) }));
+    const best = credits.find((c) => packs.some((p) => creditFor(p, [c], packs).from)); // a credit some package can use
     return { packages: withPay, credit: { amount: best ? best.amount : 0, fromPackage: best ? best.fromName : null }, subscriptions: list.map(subView), active: active ? subView(active) : null, pending: list.some((s) => s.status === 'pending') };
   }
   const payView = (q) => ({ amount: q.amount, creditApplied: q.creditApplied, creditFrom: q.creditFromName });
   // what the learner pays for package p now (Scan QR and CCAvenue use this)
   async function quoteFor(userId, p) {
-    return quote(p, creditFor(p, await availableCredits(userId)));
+    return quote(p, creditFor(p, await availableCredits(userId), await packages()));
   }
 
   // Scan QR: the payment waits in Admin → QR payments (as a course payment does); approving it starts the year
