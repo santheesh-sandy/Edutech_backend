@@ -5,12 +5,13 @@ import { iso } from '../utils/helpers.js';
 
 export function createAccountService() {
   return {
-    // a student saved a password from the invite email: Admin sees "Password created" on their registration
+    // a student saved a password: the date is kept on their records (Admin → Students / Users show "Has login").
+    // A registration's status stays Verified (the old "Invited" / "Password created" steps are gone: those become Verified).
     confirmPasswordSetup: async (ctx) => {
       if (!ctx.uid || !ctx.email) return 0;
       const at = new Date().toISOString();
-      const a = await CareerHubRecord.updateMany({ recordType: 'registration', email: ctx.email, isDeleted: false, status: { $in: ['verified', 'invited'] } },
-        { $set: { status: 'password', 'details.passwordAt': at, updatedAt: new Date() } });
+      const a = await CareerHubRecord.updateMany({ recordType: 'registration', email: ctx.email, isDeleted: false, status: { $in: ['verified', 'invited', 'password'] } },
+        { $set: { status: 'verified', 'details.passwordAt': at, updatedAt: new Date() } });
       await CareerHubRecord.updateMany({ recordType: { $in: ['student', 'user'] }, email: ctx.email, isDeleted: false },
         { $set: { 'details.loginMethod': 'password', 'details.passwordAt': at, updatedAt: new Date() } });
       return a.modifiedCount;

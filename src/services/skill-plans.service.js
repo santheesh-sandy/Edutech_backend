@@ -8,11 +8,12 @@
 // like a paid course, paymentMethod "Package · Gold", until the package's course limit is reached.
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId } from '../utils/ids.js';
-import { SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, LearnerSubscription, QrPayment, Course, LearnerProgress } from '../models/index.js';
+import { SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, QrPayment, Course, LearnerProgress } from '../models/index.js';
 import { PORTAL_COURSE, flagsOff } from '../models/course.model.js';
 import { addEnrollment, hasEnrollment } from '../models/learner-enrollments.js';
 import { nextInvoiceNumber } from './invoice-number.js';
-import { PROFILE, AREAS, QUALIFICATIONS, GENDERS, areaOf, shown, questionsForBrowser } from './assessment-questions.js';
+import { PROFILE, WORK_STYLE, TIPS, AREAS, QUALIFICATIONS, GENDERS, MAX_AREAS, DIFFICULTIES, WEIGHT, LEGACY_COUNT, areaOf, roleOf, parseCode, shown, publicQuestion,
+  questionsForBrowser, perAreaFor, startLevel, pickQuestion } from './assessment-questions.js';
 
 // what a learner pays for a package: the effective value = price − skill credit
 export const toPay = (p) => p.effectiveValue ?? p.price - (p.skillCredit || 0);
@@ -42,6 +43,7 @@ export function createSkillPlansService({ auth } = {}) {
   /* ---------- skill assessment ---------- */
   async function submit(ctx, body = {}) {
     if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
+    if (body.attemptId) return finish(ctx, body);
     if (auth && auth.limit && !(await auth.limit('skills:' + ctx.uid, 20, 3600))) throw new ApiError(429, 'Too many attempts. Please try again later.', 'rate_limited');
     // one time only: the report is kept, the assessment is not taken again
     if (await SkillAssessment.exists({ userId: toObjectId(ctx.uid) })) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
@@ -61,16 +63,16 @@ export function createSkillPlansService({ auth } = {}) {
       const a = areaOf(area), rating = Math.min(5, Math.max(1, Math.round(+rated[area] || 1)));
       selfRatings[area] = rating;
       let correct = 0;
-      a.questions.forEach((_, i) => {
+      a.questions.slice(0, LEGACY_COUNT).forEach((_, i) => {
         const q = shown(area, i), chosen = Number.isInteger(+given[q.code]) && given[q.code] !== '' && given[q.code] !== null ? +given[q.code] : null;
         const ok = chosen === q.right;
         if (ok) correct++;
         answers.push({ questionCode: q.code, area, chosen, correct: ok });
       });
-      const known = Math.round((correct / a.questions.length) * 100);
+      const known = Math.round((correct / LEGACY_COUNT) * 100);
       // the score: 80% what was answered right, 20% how the learner rates themself
       const percent = Math.round(known * 0.8 + ((rating - 1) / 4) * 100 * 0.2);
-      scores.push({ area, title: a.title, icon: a.icon, correct, total: a.questions.length, knowledgePercent: known, selfRating: rating, percent, level: levelOf(percent) });
+      scores.push({ area, title: a.title, icon: a.icon, correct, total: LEGACY_COUNT, knowledgePercent: known, selfRating: rating, percent, level: levelOf(percent) });
     }
     const overallPercent = Math.round(scores.reduce((s, x) => s + x.percent, 0) / scores.length);
     const recommendedCourses = await recommend(scores);
@@ -92,15 +94,15 @@ export function createSkillPlansService({ auth } = {}) {
     return report({ ...doc, _id: assessmentId }, scoreRows, recommendedCourses);
   }
   // courses of the chosen areas that are on sale, weakest area first; a beginner starts with the area's first courses
+  // (only courses on sale count: an area whose first courses are coming soon still gets the next ones)
   async function recommend(scores) {
+    const found = await onSale([...new Set(scores.flatMap((s) => areaOf(s.area).courses))]);
+    const byN = new Map(found.map((c) => [c.courseNumber, c])), seen = new Set();
     const want = [...scores].sort((a, b) => a.percent - b.percent).flatMap((s) => {
-      const list = areaOf(s.area).courses, n = s.level === 'Beginner' ? 2 : s.level === 'Intermediate' ? 3 : list.length;
+      const list = areaOf(s.area).courses.filter((n) => byN.has(n)), n = s.level === 'Beginner' ? 2 : s.level === 'Intermediate' ? 3 : list.length;
       return (s.level === 'Advanced' ? list.slice().reverse() : list).slice(0, n).map((courseNumber) => ({ courseNumber, area: s.area }));
     });
-    const nums = [...new Set(want.map((x) => x.courseNumber))];
-    const found = await onSale(nums);
-    const byN = new Map(found.map((c) => [c.courseNumber, c])), seen = new Set();
-    return want.filter((x) => byN.has(x.courseNumber) && !seen.has(x.courseNumber) && seen.add(x.courseNumber))
+    return want.filter((x) => !seen.has(x.courseNumber) && seen.add(x.courseNumber))
       .slice(0, 8).map((x) => ({ courseNumber: x.courseNumber, title: byN.get(x.courseNumber).title, area: x.area, fee: byN.get(x.courseNumber).fee || null }));
   }
   async function packageFor(n) {
@@ -110,24 +112,40 @@ export function createSkillPlansService({ auth } = {}) {
   }
   // the report the dashboard shows, put together from the flat documents
   const PERSONAL = ['fullName', 'phone', 'gender', 'city', 'state', 'qualification', 'institution', 'passingYear'];
-  const report = (d, scoreRows = [], courses = []) => d && ({ id: String(d._id), createdAt: d.createdAt,
-    personal: Object.fromEntries(PERSONAL.map((k) => [k, d[k] ?? null])), profile: { stage: d.stage, goal: d.goal, hours: d.hours }, areas: d.areas,
-    scores: [...scoreRows].sort((a, b) => a.position - b.position).map((x) => ({ area: x.area, title: x.areaTitle, icon: (areaOf(x.area) || {}).icon || '', correct: x.correct, total: x.total,
-      knowledgePercent: x.knowledgePercent, selfRating: x.selfRating, percent: x.percent, level: x.level })),
-    overallPercent: d.overallPercent, overallLevel: d.overallLevel, recommendedCourses: courses, recommendedPackage: d.recommendedPackage });
+  const report = (d, scoreRows = [], courses = [], pkg = null) => {
+    if (!d) return null;
+    const scores = [...scoreRows].sort((a, b) => a.position - b.position).map((x) => ({ area: x.area, title: x.areaTitle, icon: (areaOf(x.area) || {}).icon || '', correct: x.correct, total: x.total,
+      knowledgePercent: x.knowledgePercent, selfRating: x.selfRating, percent: x.percent, level: x.level,
+      ...(x.targetPercent != null ? { targetPercent: x.targetPercent, gapPercent: x.gapPercent, difficultyReached: x.difficultyReached || null, missedTopics: x.missedTopics || [] } : {}) }));
+    const out = { id: String(d._id), createdAt: d.createdAt,
+      personal: Object.fromEntries(PERSONAL.map((k) => [k, d[k] ?? null])), profile: { stage: d.stage, goal: d.goal, hours: d.hours }, areas: d.areas,
+      scores, overallPercent: d.overallPercent, overallLevel: d.overallLevel, recommendedCourses: courses, recommendedPackage: d.recommendedPackage };
+    if (d.method !== 'adaptive') return out;
+    const role = roleOf(d.careerRole);
+    return { ...out, method: 'adaptive', careerRole: role ? { role: role.role, title: role.title, icon: role.icon } : null,
+      interests: (d.interests || []).map((a) => { const x = areaOf(a); return { area: a, title: x ? x.title : a, icon: x ? x.icon : '' }; }),
+      workStyle: { learningStyle: d.learningStyle || null, teamStyle: d.teamStyle || null, motivation: d.motivation || null },
+      tips: [TIPS[d.learningStyle], TIPS[d.teamStyle]].filter(Boolean), roleReadiness: d.roleReadiness ?? null,
+      gaps: scores.filter((x) => x.gapPercent > 0).sort((a, b) => b.gapPercent - a.gapPercent), strengths: scores.filter((x) => x.gapPercent === 0),
+      focusTopics: d.focusTopics || [], packageReasons: d.packageReasons || [], suggestedPackage: pkg };
+  };
   // recommended course numbers → title and fee as they are now (a hidden or deleted course is left out)
   async function coursesFor(d) {
     const nums = d.recommendedCourseNumbers || [];
     if (!nums.length) return [];
     const found = await onSale(nums);
     const byN = new Map(found.map((c) => [c.courseNumber, c]));
-    const areaFor = (n) => (d.areas || []).find((a) => (areaOf(a) || { courses: [] }).courses.includes(n)) || null;
-    return nums.filter((n) => byN.has(n)).map((n) => ({ courseNumber: n, title: byN.get(n).title, area: areaFor(n), fee: byN.get(n).fee || null }));
+    const areaFor = (n) => [...(d.areas || []), ...(d.interests || [])].find((a) => (areaOf(a) || { courses: [] }).courses.includes(n)) || null;
+    const rows = d.method === 'adaptive' ? await SkillAssessmentScore.find({ assessmentId: d._id }).lean() : [];
+    return nums.filter((n) => byN.has(n)).map((n) => {
+      const c = { courseNumber: n, title: byN.get(n).title, area: areaFor(n), fee: byN.get(n).fee || null };
+      return d.method === 'adaptive' ? { ...c, reason: reasonFor(c.area, rows, d.interests || []) } : c;
+    });
   }
   async function full(d) {
     if (!d) return null;
-    const [rows, courses] = await Promise.all([SkillAssessmentScore.find({ assessmentId: d._id }).lean(), coursesFor(d)]);
-    return report(d, rows, courses);
+    const [rows, courses, pkg] = await Promise.all([SkillAssessmentScore.find({ assessmentId: d._id }).lean(), coursesFor(d), d.method === 'adaptive' ? packageCard(d.recommendedPackage) : null]);
+    return report(d, rows, courses, pkg);
   }
   async function latest(ctx) {
     if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
@@ -139,10 +157,180 @@ export function createSkillPlansService({ auth } = {}) {
     return questionsForBrowser();
   }
 
+  /* ---------- the adaptive assessment: start → one question at a time → finish ---------- */
+  // the score a career role needs in an area, by the learner's goal (the role's main area needs a little more)
+  const TARGET = { 'Get my first job': 70, 'An internship': 60, 'Grow in my current job': 75, 'An industry certificate': 65, 'Learn for a project or business': 55 };
+  const targetFor = (goal, position, isRole) => (TARGET[goal] || 65) + (isRole && position === 0 ? 5 : 0);
+  const pick = (list, v, n) => { const x = clip(v, n); return list.includes(x) ? x : null; };
+  function aboutOf(body) {
+    const profile = {};
+    for (const p of PROFILE) {
+      profile[p.code] = pick(p.options, (body.profile || {})[p.code], 80);
+      if (!profile[p.code]) throw new ApiError(400, 'Please answer: ' + p.text, 'bad_request');
+    }
+    const role = roleOf(clip(body.careerRole, 40));
+    if (!role) throw new ApiError(400, 'Please choose the career role you are aiming for.', 'bad_request');
+    const interests = [...new Set((Array.isArray(body.interests) ? body.interests : []).map(String))].filter(areaOf);
+    if (!interests.length || interests.length > MAX_AREAS) throw new ApiError(400, 'Choose 1 to ' + MAX_AREAS + ' interests.', 'bad_request');
+    const style = {};
+    for (const q of WORK_STYLE) {
+      style[q.code] = pick(q.options, (body.workStyle || {})[q.code], 80);
+      if (!style[q.code]) throw new ApiError(400, 'Please answer: ' + q.text, 'bad_request');
+    }
+    return { profile, role, interests, style };
+  }
+  // where an attempt stands: which area is being asked and at which difficulty the next question should be
+  function nextQuestion(att, rnd) {
+    const k = att.right.length, areaIdx = Math.floor(k / att.perArea);
+    if (areaIdx >= att.areas.length) return null;
+    const area = att.areas[areaIdx], level = levelAfter(att, area);
+    return pickQuestion(area, att.served, level, rnd);
+  }
+  // the difficulty after the area's last answer: a right answer → one harder, a wrong one → one easier
+  function levelAfter(att, area) {
+    let last = -1;
+    att.right.forEach((_, i) => { if (parseCode(att.served[i]).area === area) last = i; });
+    if (last < 0) return startLevel(att.selfRatings[att.areas.indexOf(area)] || 1);
+    const lv = DIFFICULTIES.indexOf(shown(area, parseCode(att.served[last]).i).difficulty);
+    return Math.max(0, Math.min(2, lv + (att.right[last] ? 1 : -1)));
+  }
+  // what the browser gets: the waiting question (no right answer) and how far along the learner is
+  function attemptView(att) {
+    const total = att.perArea * att.areas.length, q = att.current ? parseCode(att.current) : null, s = q && shown(q.area, q.i), a = s && areaOf(s.area);
+    return { attemptId: String(att._id), areas: att.areas, total, answered: att.right.length, done: !att.current,
+      question: s ? { ...publicQuestion(s), number: att.right.length + 1, areaTitle: a.title, areaIcon: a.icon, areaNumber: att.areas.indexOf(s.area) + 1, perArea: att.perArea } : null };
+  }
+  async function start(ctx, body = {}) {
+    if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
+    if (auth && auth.limit && !(await auth.limit('skills:' + ctx.uid, 20, 3600))) throw new ApiError(429, 'Too many attempts. Please try again later.', 'rate_limited');
+    const userId = toObjectId(ctx.uid);
+    if (await SkillAssessment.exists({ userId })) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
+    const personal = personalOf(body.personal || {}), { profile, role, interests, style } = aboutOf(body);
+    // the role's areas (most important first); not sure yet → the learner's interests
+    const areas = (role.areas.length ? role.areas : interests).slice(0, MAX_AREAS);
+    const rated = body.selfRatings && typeof body.selfRatings === 'object' ? body.selfRatings : {};
+    const selfRatings = areas.map((a) => Math.min(5, Math.max(1, Math.round(+rated[a] || 1))));
+    const now = new Date();
+    const att = { userId, email: ctx.email || null, status: 'open', ...personal, ...profile, careerRole: role.role, interests, ...style,
+      areas, selfRatings, perArea: perAreaFor(areas.length), served: [], chosen: [], right: [], current: null, createdAt: now, updatedAt: now };
+    const first = nextQuestion(att);
+    att.served = [first.code]; att.current = first.code;
+    // one open attempt per learner: starting again replaces an unfinished one
+    await SkillAssessmentAttempt.deleteMany({ userId, status: 'open' });
+    const r = await SkillAssessmentAttempt.collection.insertOne(att);
+    return attemptView({ ...att, _id: r.insertedId });
+  }
+  async function openAttempt(ctx, id) {
+    const _id = toObjectId(String(id || ''));
+    const att = _id && (await SkillAssessmentAttempt.findOne({ _id, userId: toObjectId(ctx.uid), status: 'open' }).lean());
+    if (!att) throw new ApiError(404, 'Your assessment session has ended. Please start the technical questions again.', 'no_attempt');
+    return att;
+  }
+  async function answer(ctx, body = {}) {
+    if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
+    if (auth && auth.limit && !(await auth.limit('skills-answer:' + ctx.uid, 300, 3600))) throw new ApiError(429, 'Too many attempts. Please try again later.', 'rate_limited');
+    const att = await openAttempt(ctx, body.attemptId);
+    // a double click or an old screen: nothing changes, the learner gets the question that is waiting
+    if (!att.current || String(body.questionCode || '') !== att.current) return attemptView(att);
+    const chosen = body.chosen === '' || body.chosen == null ? NaN : Number(body.chosen);
+    const q = parseCode(att.current), s = shown(q.area, q.i);
+    if (!Number.isInteger(chosen) || chosen < 0 || chosen >= s.options.length) throw new ApiError(400, 'Choose an answer to continue.', 'bad_request');
+    const next = { ...att, chosen: [...att.chosen, chosen], right: [...att.right, chosen === s.right] };
+    const nq = nextQuestion(next);
+    next.served = nq ? [...att.served, nq.code] : att.served; next.current = nq ? nq.code : null;
+    // only if the question is still the one waiting (two clicks at once record one answer)
+    const saved = await SkillAssessmentAttempt.findOneAndUpdate({ _id: att._id, status: 'open', current: att.current },
+      { $set: { chosen: next.chosen, right: next.right, served: next.served, current: next.current, updatedAt: new Date() } }, { returnDocument: 'after', lean: true });
+    return attemptView(saved || (await openAttempt(ctx, att._id)));
+  }
+  // all questions answered → scores, skill gaps, courses and package; saved like the first assessment (flat documents)
+  async function finish(ctx, body) {
+    const userId = toObjectId(ctx.uid);
+    if (await SkillAssessment.exists({ userId })) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
+    const att = await openAttempt(ctx, body.attemptId);
+    if (att.current) throw new ApiError(400, 'Please answer all the questions first.', 'not_finished');
+    const role = roleOf(att.careerRole), isRole = !!(role && role.areas.length);
+    const answers = att.served.map((code, i) => { const q = parseCode(code), s = shown(q.area, q.i); return { questionCode: code, area: q.area, chosen: att.chosen[i], correct: att.right[i], difficulty: s.difficulty, topic: s.topic, position: i + 1 }; });
+    const scores = att.areas.map((area, pos) => {
+      const a = areaOf(area), mine = answers.filter((x) => x.area === area), rating = att.selfRatings[pos] || 1;
+      const points = mine.reduce((t, x) => t + (x.correct ? WEIGHT[x.difficulty] : 0), 0);
+      const known = mine.length ? Math.round((points / (mine.length * WEIGHT.hard)) * 100) : 0;
+      const percent = Math.round(known * 0.8 + ((rating - 1) / 4) * 100 * 0.2), target = targetFor(att.goal, pos, isRole);
+      return { area, title: a.title, icon: a.icon, correct: mine.filter((x) => x.correct).length, total: mine.length, knowledgePercent: known, selfRating: rating, percent, level: levelOf(percent),
+        targetPercent: target, gapPercent: Math.max(0, target - percent), difficultyReached: DIFFICULTIES[levelAfter(att, area)],
+        missedTopics: [...new Set(mine.filter((x) => !x.correct).map((x) => x.topic))] };
+    });
+    const overallPercent = Math.round(scores.reduce((t, x) => t + x.percent, 0) / scores.length);
+    const roleReadiness = Math.round((scores.reduce((t, x) => t + Math.min(1, x.percent / x.targetPercent), 0) / scores.length) * 100);
+    const gaps = scores.filter((x) => x.gapPercent > 0).sort((a, b) => b.gapPercent - a.gapPercent);
+    const courses = await recommendFor(scores, att.interests || []);
+    const level = levelOf(overallPercent), pkg = await suggestPackage(att.goal, level, courses.length, att.learningStyle);
+    const now = new Date(), email = ctx.email || null;
+    const PERSONAL_KEYS = ['fullName', 'phone', 'gender', 'city', 'state', 'qualification', 'institution', 'passingYear'];
+    const doc = { userId, email, ...Object.fromEntries(PERSONAL_KEYS.map((k) => [k, att[k] ?? null])), stage: att.stage, goal: att.goal, hours: att.hours, areas: att.areas,
+      method: 'adaptive', careerRole: att.careerRole, careerRoleTitle: role ? role.title : null, interests: att.interests || [], learningStyle: att.learningStyle, teamStyle: att.teamStyle, motivation: att.motivation,
+      overallPercent, overallLevel: level, roleReadiness, gapAreas: gaps.map((x) => x.area), strengthAreas: scores.filter((x) => !x.gapPercent).map((x) => x.area),
+      focusTopics: [...new Set(gaps.concat(scores.filter((x) => !x.gapPercent)).flatMap((x) => x.missedTopics))].slice(0, 8),
+      recommendedCourseNumbers: courses.map((c) => c.courseNumber), recommendedPackage: pkg.code, packageReasons: pkg.reasons, attemptId: att._id, createdAt: now };
+    let r;
+    try { r = await SkillAssessment.collection.insertOne(doc); } catch (e) {
+      if (e && e.code === 11000) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
+      throw e;
+    }
+    const assessmentId = r.insertedId;
+    const scoreRows = scores.map((x, i) => ({ assessmentId, userId, email, area: x.area, areaTitle: x.title, position: i + 1, correct: x.correct, total: x.total, knowledgePercent: x.knowledgePercent,
+      selfRating: x.selfRating, percent: x.percent, level: x.level, targetPercent: x.targetPercent, gapPercent: x.gapPercent, difficultyReached: x.difficultyReached, missedTopics: x.missedTopics, createdAt: now }));
+    await SkillAssessmentScore.collection.insertMany(scoreRows);
+    await SkillAssessmentAnswer.collection.insertMany(answers.map((a) => ({ assessmentId, userId, ...a, createdAt: now })));
+    await SkillAssessmentAttempt.updateOne({ _id: att._id }, { $set: { status: 'done', updatedAt: now } });
+    return report({ ...doc, _id: assessmentId }, scoreRows, courses, await packageCard(pkg.code));
+  }
+  // courses for the skill gaps (weakest area first, as recommend does), then one for each interest not assessed
+  async function recommendFor(scores, interests) {
+    const main = await recommend(scores);
+    const extra = interests.filter((a) => !scores.some((s) => s.area === a));
+    if (!extra.length) return main.map((c) => ({ ...c, reason: reasonFor(c.area, scores, interests) }));
+    const found = await onSale(extra.flatMap((a) => areaOf(a).courses));
+    const byN = new Map(found.map((c) => [c.courseNumber, c])), have = new Set(main.map((c) => c.courseNumber));
+    const more = extra.map((a) => { const n = areaOf(a).courses.find((x) => byN.has(x) && !have.has(x)); if (n) have.add(n); return n && { courseNumber: n, title: byN.get(n).title, area: a, fee: byN.get(n).fee || null }; }).filter(Boolean);
+    return [...main.slice(0, 8 - Math.min(more.length, 2)), ...more.slice(0, 2)].map((c) => ({ ...c, reason: reasonFor(c.area, scores, interests) }));
+  }
+  function reasonFor(area, scores, interests) {
+    const s = scores.find((x) => x.area === area), a = areaOf(area), t = a ? a.title : area;
+    if (s && s.gapPercent > 0) return 'Closes your ' + t + ' gap (' + s.percent + '% of ' + s.targetPercent + '% needed)';
+    if (s && s.gapPercent === 0) return 'Takes your ' + t + ' skills further';
+    if (s) return 'Builds your ' + t + ' skills';
+    return interests.includes(area) ? 'Matches your interest in ' + t : '';
+  }
+  // the package that fits: the learner's goal decides the stage; strong scores or several courses move it up a stage
+  const GOAL_RANK = { 'Learn for a project or business': 1, 'Grow in my current job': 2, 'An industry certificate': 3, 'An internship': 3, 'Get my first job': 4 };
+  const GOAL_FEATURES = { 'Learn for a project or business': ['Courses', 'Practical labs'], 'Grow in my current job': ['Use cases', 'Projects'], 'An industry certificate': ['Assessment', 'Certification'],
+    'An internship': ['Internship screening', 'Employer connect'], 'Get my first job': ['Placement preparation', 'Employer connect'] };
+  const featureOf = (code, name) => { const f = ((PACKAGE_FEATURES[code] || {}).features || []).find((x) => x[0] === name); return f ? f[1] : null; };
+  async function suggestPackage(goal, level, nCourses, learningStyle) {
+    const list = await packages();
+    if (!list.length) return { code: null, reasons: [] };
+    let rank = GOAL_RANK[goal] || 2;
+    const reasons = [];
+    if (rank === 1 && (level === 'Advanced' || nCourses >= 2)) {
+      rank = 2;
+      reasons.push(level === 'Advanced' ? 'Your strong scores mean you are ready for practical use cases and a project, not only the basics.' : 'It covers more than one of your recommended courses.');
+    }
+    const p = list.find((x) => x.sortOrder === rank) || list.filter((x) => x.sortOrder <= rank).pop() || list[0];
+    const has = (GOAL_FEATURES[goal] || []).map((k) => featureOf(p.packageCode, k)).filter(Boolean);
+    reasons.unshift('Your goal is “' + goal + '”: ' + p.name + (has.length ? ' includes ' + has.join(' and ') + '.' : ' fits it best.'));
+    if (level === 'Beginner' && rank >= 3) reasons.push('Your scores show gaps to close first: start with the recommended courses, then the assessment and career steps follow in the same year.');
+    if (learningStyle === 'Hands-on labs and projects' && featureOf(p.packageCode, 'Projects')) reasons.push('You learn best hands-on: it includes ' + featureOf(p.packageCode, 'Projects') + ' and ' + featureOf(p.packageCode, 'Practical labs') + '.');
+    if (p.skillCredit) reasons.push('You get ' + '₹' + Number(p.skillCredit).toLocaleString('en-IN') + ' skill credit toward the next stage.');
+    return { code: p.packageCode, reasons };
+  }
+  async function packageCard(code) { return code ? (await packages()).find((p) => p.packageCode === code) || null : null; }
+
   /* ---------- packages ---------- */
   let seeded = false;
   const pkView = (p) => ({ packageCode: p.packageCode, name: p.name, price: p.price, skillCredit: p.skillCredit || 0, effectiveValue: toPay(p),
-    courseLimit: p.courseLimit ?? null, durationDays: p.durationDays || 365, color: p.color || null, sortOrder: p.sortOrder });
+    courseLimit: p.courseLimit ?? null, durationDays: p.durationDays || 365, color: p.color || null, sortOrder: p.sortOrder,
+    stage: (PACKAGE_FEATURES[p.packageCode] || {}).stage || null, note: (PACKAGE_FEATURES[p.packageCode] || {}).note || null, features: (PACKAGE_FEATURES[p.packageCode] || {}).features || [] });
   async function packages() {
     if (!seeded) {
       for (const p of STANDARD_PACKAGES) {
@@ -305,7 +493,7 @@ export function createSkillPlansService({ auth } = {}) {
     return { assessments: assessments.map((d) => ({ email: d.email, ...report(d, by.get(String(d._id)) || [], (d.recommendedCourseNumbers || []).map((n) => ({ courseNumber: n }))) })), subscriptions: subscriptions.map((s) => ({ email: s.email, ...subView(s) })) };
   }
 
-  return { questions, submit, latest, packages, mine, pickCourses, payByQr, activate, qrDecided, unlock, staffList };
+  return { questions, start, answer, submit, latest, packages, mine, pickCourses, payByQr, activate, qrDecided, unlock, staffList };
 }
 
 export { AREAS };

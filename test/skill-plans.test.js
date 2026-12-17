@@ -7,7 +7,7 @@ import { readConfig } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
 import { ALL_MODELS } from '../src/models/index.js';
-import { shown, AREAS } from '../src/services/assessment-questions.js';
+import { shown, AREAS, parseCode } from '../src/services/assessment-questions.js';
 import { encrypt, createPaymentService } from '../src/services/payment.service.js';
 
 const ORIGIN = 'http://localhost:5173';
@@ -249,4 +249,121 @@ test('skill report: a course that is coming soon or hidden (stored as 1, as the 
   assert.ok(r.recommendedCourses.every((c) => c.courseNumber !== 15 && c.courseNumber !== 12), JSON.stringify(r.recommendedCourses));
   await db.collection('courses').updateOne({ courseNumber: 15 }, { $unset: { comingSoon: '' } });
   await db.collection('courses').updateOne({ courseNumber: 12 }, { $unset: { isHidden: '' } });
+});
+
+// the adaptive assessment: career role, interests, work style → technical questions one at a time (harder after a right
+// answer, easier after a wrong one) → skill-gap report, courses and package
+const ABOUT = { profile: PROFILE, careerRole: 'network-engineer', interests: ['cyber', 'data'],
+  workStyle: { learningStyle: 'Hands-on labs and projects', teamStyle: 'In a small team', motivation: 'Solving hard problems' } };
+const rightOf = (code) => { const q = parseCode(code); return shown(q.area, q.i).right; };
+async function newLearner(email) {
+  await call('/auth/v1/signup', { body: { email, password: 'Passw0rd1', details: { fullName: 'A' } } });
+  return (await call('/auth/v1/login', { body: { email, password: 'Passw0rd1' } })).token;
+}
+
+test('adaptive assessment: role areas, harder after right answers, easier after wrong ones, skill-gap report', async () => {
+  const t = await newLearner('ada@x.test');
+  const q = await get('/api/skills/questions', t);
+  assert.ok(q.body.roles.some((r) => r.role === 'network-engineer') && q.body.workStyle.length === 3);
+  assert.doesNotMatch(JSON.stringify(q.body), /"right"/);
+  const start = (b) => call('/api/skills/start', { token: t, body: { personal: PERSONAL, ...ABOUT, selfRatings: { networking: 3, cyber: 1 }, ...b } });
+  assert.equal((await start({ careerRole: 'astronaut' })).status, 400, 'a role from the list');
+  assert.equal((await start({ interests: [] })).status, 400, 'at least one interest');
+  assert.equal((await start({ workStyle: { ...ABOUT.workStyle, teamStyle: 'Never' } })).status, 400, 'work style from the list');
+  assert.equal((await call('/api/skills/start', { body: { personal: PERSONAL, ...ABOUT } })).status, 401);
+
+  let r = await start({});
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.body.areas, ['networking', 'cyber'], 'the role decides the areas');
+  assert.equal(r.body.total, 12);
+  assert.doesNotMatch(JSON.stringify(r.body), /"right"/, 'no answers in the browser');
+  assert.equal(r.body.question.area, 'networking');
+  assert.equal(r.body.question.difficulty, 'medium', 'self-rating 3 starts at medium');
+  assert.equal(r.body.question.options.length, 4);
+  const id = r.body.attemptId;
+  const ans = (code, chosen) => call('/api/skills/answer', { token: t, body: { attemptId: id, questionCode: code, chosen } });
+  assert.equal((await call('/api/skills', { token: t, body: { attemptId: id } })).status, 400, 'not finished yet');
+  assert.equal((await ans(r.body.question.code, 9)).status, 400, 'an option that exists');
+  assert.equal((await call('/api/skills/answer', { token: other, body: { attemptId: id, questionCode: r.body.question.code, chosen: 0 } })).status, 404, 'only the learner\'s own attempt');
+
+  const seen = [];
+  let cur = r.body;
+  while (!cur.done) {
+    const qq = cur.question; seen.push([qq.area, qq.difficulty]);
+    const right = rightOf(qq.code), chosen = qq.area === 'networking' ? right : (right + 1) % 4;
+    const nx = await ans(qq.code, chosen);
+    assert.equal(nx.status, 200);
+    // a double click: the same answer again changes nothing
+    const again = await ans(qq.code, chosen);
+    assert.equal(again.body.answered, nx.body.answered);
+    cur = nx.body;
+  }
+  assert.equal(new Set(seen.map((x) => x.join())).size > 1, true);
+  assert.deepEqual(seen.filter((x) => x[0] === 'networking').map((x) => x[1]), ['medium', 'hard', 'hard', 'hard', 'hard', 'medium'], 'right → harder (the bank has 4 hard ones, then the nearest)');
+  assert.deepEqual(seen.filter((x) => x[0] === 'cyber').map((x) => x[1]), ['easy', 'easy', 'easy', 'easy', 'medium', 'medium'], 'wrong → stays easy (4 easy ones, then the nearest)');
+
+  const fin = await call('/api/skills', { token: t, body: { attemptId: id } });
+  assert.equal(fin.status, 201);
+  const R = fin.body;
+  assert.equal(R.method, 'adaptive');
+  assert.equal(R.careerRole.role, 'network-engineer');
+  const net = R.scores.find((x) => x.area === 'networking'), cy = R.scores.find((x) => x.area === 'cyber');
+  assert.deepEqual([net.correct, net.total, net.knowledgePercent, net.targetPercent, net.gapPercent, net.difficultyReached], [6, 6, 89, 75, 0, 'hard'], '(2+3+3+3+3+2)/18');
+  assert.deepEqual([cy.correct, cy.knowledgePercent, cy.percent, cy.gapPercent, cy.level], [0, 0, 0, 70, 'Beginner']);
+  assert.ok(cy.missedTopics.length > 0);
+  assert.deepEqual(R.gaps.map((x) => x.area), ['cyber']);
+  assert.deepEqual(R.strengths.map((x) => x.area), ['networking']);
+  assert.equal(R.roleReadiness, 50);
+  assert.equal(R.recommendedPackage, 'platinum', 'first job → placement');
+  assert.match(R.packageReasons[0], /Placement/);
+  assert.equal(R.suggestedPackage.features.length, 10);
+  assert.equal(R.recommendedCourses[0].courseNumber, 6, 'the biggest gap first');
+  assert.match(R.recommendedCourses[0].reason, /Closes your Cyber security gap/);
+  assert.ok(R.tips.length === 2);
+
+  const saved = await db.collection('skillAssessments').findOne({ email: 'ada@x.test' });
+  const flat = (d) => Object.entries(d).every(([, v]) => v === null || typeof v !== 'object' || v instanceof Date || v._bsontype === 'ObjectId' || (Array.isArray(v) && v.every((x) => typeof x !== 'object')));
+  assert.ok(flat(saved));
+  assert.equal((await db.collection('skillAssessmentAnswers').countDocuments({ assessmentId: saved._id })), 12);
+  assert.ok((await db.collection('skillAssessmentScores').find({ assessmentId: saved._id }).toArray()).every(flat));
+  assert.equal((await db.collection('skillAssessmentAttempts').findOne({ _id: saved.attemptId })).status, 'done');
+  const back = (await get('/api/skills/latest', t)).body.report;
+  assert.deepEqual(back.scores, R.scores);
+  assert.deepEqual(back.recommendedCourses, R.recommendedCourses);
+  assert.equal(back.suggestedPackage.packageCode, 'platinum');
+  assert.equal((await start({})).status, 409, 'one time only');
+  assert.equal((await call('/api/skills', { token: t, body: { attemptId: id } })).status, 409);
+  const adm = (await get('/api/admin/skills-packages', staff)).body.assessments.find((a) => a.email === 'ada@x.test');
+  assert.equal(adm.careerRole.role, 'network-engineer');
+});
+
+test('adaptive assessment: "not sure yet" uses the interests; one area gets 8 questions; starting again replaces an open attempt', async () => {
+  const t = await newLearner('explorer@x.test');
+  const body = { personal: PERSONAL, ...ABOUT, careerRole: 'explore', interests: ['marketing'], profile: { ...PROFILE, goal: 'Learn for a project or business' }, selfRatings: { marketing: 5 } };
+  const a = await call('/api/skills/start', { token: t, body });
+  assert.deepEqual([a.body.areas, a.body.total, a.body.question.difficulty], [['marketing'], 8, 'hard']);
+  const b = await call('/api/skills/start', { token: t, body });
+  assert.equal(await db.collection('skillAssessmentAttempts').countDocuments({ email: 'explorer@x.test', status: 'open' }), 1);
+  assert.equal((await call('/api/skills/answer', { token: t, body: { attemptId: a.body.attemptId, questionCode: a.body.question.code, chosen: 0 } })).status, 404, 'the old attempt is gone');
+  let cur = b.body;
+  while (!cur.done) cur = (await call('/api/skills/answer', { token: t, body: { attemptId: cur.attemptId, questionCode: cur.question.code, chosen: rightOf(cur.question.code) } })).body;
+  const R = (await call('/api/skills', { token: t, body: { attemptId: b.body.attemptId } })).body;
+  assert.equal(R.careerRole.role, 'explore');
+  assert.equal(R.overallLevel, 'Advanced');
+  assert.equal(R.recommendedPackage, 'silver', 'a project goal, but strong scores → one stage up');
+});
+
+test('skill report: an area whose first courses are coming soon still gets the next courses on sale', async () => {
+  await db.collection('courses').insertMany([
+    { courseNumber: 10, title: 'IoT Basics', courseType: 'portal', fee: 2999, comingSoon: 1 },
+    { courseNumber: 16, title: 'Embedded C', courseType: 'portal', fee: 3999 },
+    { courseNumber: 23, title: 'Smart Devices', courseType: 'portal', fee: 3999 },
+  ]);
+  const t = await newLearner('iot@x.test');
+  const body = { personal: PERSONAL, ...ABOUT, careerRole: 'explore', interests: ['iot'], selfRatings: { iot: 1 } };
+  let cur = (await call('/api/skills/start', { token: t, body })).body;
+  while (!cur.done) cur = (await call('/api/skills/answer', { token: t, body: { attemptId: cur.attemptId, questionCode: cur.question.code, chosen: (rightOf(cur.question.code) + 1) % 4 } })).body;
+  const R = (await call('/api/skills', { token: t, body: { attemptId: cur.attemptId } })).body;
+  assert.equal(R.scores[0].level, 'Beginner');
+  assert.deepEqual(R.recommendedCourses.map((c) => c.courseNumber), [16, 23], 'a beginner gets two courses on sale, not none');
 });

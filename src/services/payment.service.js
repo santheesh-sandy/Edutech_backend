@@ -16,6 +16,7 @@ import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
 import { toObjectId, isObjectIdText } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { toPay } from './skill-plans.service.js';
+import { createBankList } from './ccavenue-banks.js';
 
 // CCAvenue's encryption, the same as its Node.js integration kit. The kit has two versions and an account uses one of them
 // (CCAVENUE_ENCRYPTION): each has its own address at CCAvenue.
@@ -69,6 +70,7 @@ const payOption = (m) => PAY_OPTIONS[String(m || '').trim().toLowerCase()];
 
 export function createPaymentService({ config, skillPlans }) {
   const cc = config.ccavenue;
+  const banks = createBankList({ config }); // net banking: banks taking payments now and banks that are down
   const ready = () => !!(cc.merchantId && cc.accessCode && cc.workingKey);
   // Only server-configured origins can receive an encrypted payment response.
   const paymentBase = () => cc.publicUrl || config.publicUrl;
@@ -250,5 +252,5 @@ export function createPaymentService({ config, skillPlans }) {
     return { saved: true };
   }
 
-  return { ready, createOrder, createProgramOrder, payPage, handleResponse, orderStatus, reportError };
+  return { ready, banks, createOrder, createProgramOrder, payPage, handleResponse, orderStatus, reportError };
 }

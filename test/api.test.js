@@ -284,12 +284,14 @@ test('hub_records: public forms, own student record, staff all', async () => {
   assert.equal(all.body.data.length, 3);
   const reg = all.body.data.find((r) => r.recordType === 'registration');
   assert.equal(reg.email, 'bob@example.test', 'email worked out from details.email');
-  // Admin verifies → invited; the student sets a password → hub_password_set
+  // a registration left "invited" by the old invite step; the student sets a password → hub_password_set: it is Verified,
+  // with the date saved (no "Invited" / "Password created" statuses any more)
   await put('career-records', [{ recordId: reg.recordId, recordType: 'registration', status: 'invited', isDeleted: false, details: { name: 'Bob', email: 'bob@example.test' } }], admin.access_token);
   const n = await call('/rest/v1/confirm-password-setup', { token: bob.access_token });
   assert.equal(n.body.data, 1);
   const after = await get('career-records?recordId=' + reg.recordId, admin.access_token);
-  assert.equal(after.body.data[0].status, 'password');
+  assert.equal(after.body.data[0].status, 'verified');
+  assert.match(after.body.data[0].details.passwordAt, /^\d{4}-/);
   assert.equal((await del('career-records', { ids: [reg.recordId] }, alice.access_token)).status, 403);
 });
 

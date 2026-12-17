@@ -34,3 +34,17 @@ const PRICES = [
   { packageCode: 'diamond', name: 'Diamond', price: 5999, skillCredit: 0, courseLimit: null, durationDays: 365, sortOrder: 5, color: '#2f8fd8', isActive: false },
 ];
 export const STANDARD_PACKAGES = PRICES.map((p) => ({ ...p, effectiveValue: p.price - p.skillCredit }));
+
+// what each package includes (the package comparison on the website): a stage name and one line per feature (null = not
+// included). Shown on the package cards and with the package the skill report suggests; not stored in MongoDB.
+const F = (courses, useCases, projects, hackathons, labs, assessment, certification, internship, placement, employer) =>
+  [['Courses', courses], ['Use cases', useCases], ['Projects', projects], ['Hackathons', hackathons], ['Practical labs', labs], ['Assessment', assessment],
+    ['Certification', certification], ['Internship screening', internship], ['Placement preparation', placement], ['Employer connect', employer]];
+export const PACKAGE_FEATURES = {
+  bronze: { stage: 'Learn', features: F('1 Foundation Course', 'Introduction', 'Basic Assignment', 'Participation Access', 'Basic Demonstrations', 'Self-assessment', 'Course Completion', null, null, null) },
+  silver: { stage: 'Practise', features: F('1 Core + 1 Supporting Module', '2 Practical Use Cases', '1 Mini Project', 'Internal Challenges', 'Guided Practical Exercises', 'Module-level Checks', 'Course Completion', null, 'Basic Career Orientation', null) },
+  gold: { stage: 'Validate & Intern', note: 'Formal competency validation, certification and internship readiness begin at Gold.',
+    features: F('Advanced / Specialised Course', 'Industry Problem Statements', '1 Capstone / Live Project', 'Industry Challenges', 'Structured Practical Exposure', 'Formal Competency Assessment', 'Assessment-based Certification', 'Included', 'Internship Interview Readiness', 'Internship Connect') },
+  platinum: { stage: 'Specialise & Get Employed', note: 'Assured placement for eligible candidates, subject to defined conditions.',
+    features: F('Additional Specialisation', 'Advanced Industry Applications', '2 Advanced Projects', 'Advanced Challenges', 'Extended / Specialised Labs', 'Advanced Assessment', 'Advanced Certification', 'Advanced Screening', 'Full Placement Preparation', 'Placement Drives / Employer Connect') },
+};
