@@ -152,11 +152,19 @@ export function createWebsiteService({ auth, config, courseService }) {
       .map(({ e }) => ({ id: e.entryCode, title: e.title, category: e.category, categoryKey: e.categoryKey, badge: e.badge, path: e.path, description: e.description }));
   }
 
-  async function coupon(code, ip) {
+  // course (optional): the course the code is typed for; a code limited to other courses is refused for it.
+  // forPackage: typed for a yearly package (the Fee Payment form): only codes for every course work there.
+  // A % code of PAYMENT_COUPONS (.env) gives { couponCode, percentOff } (the payment applies it too).
+  async function coupon(code, ip, course, forPackage) {
     if (!(await auth.limit('coupon:' + (ip || ''), 20, 300))) throw new ApiError(429, 'Too many tries. Please wait a few minutes.', 'rate_limited');
-    const c = await findCoupon(text(code, 40));
+    const k = text(code, 40).toUpperCase(), pct = ((config && config.coupons) || {})[k];
+    const minFee = (config && config.minFee) || 1; // the lowest a payment goes, as the payment works it out
+    if (pct) return { couponCode: k, percentOff: pct, minFee };
+    const n = Number(course), c = await findCoupon(k, Number.isInteger(n) && n > 0 ? n : undefined);
     if (!c) throw new ApiError(404, 'Invalid coupon code. Please try again.', 'invalid_coupon');
-    return c;
+    if (c.notForCourse) throw new ApiError(400, forPackage ? 'This coupon code is not valid for packages.' : 'This coupon code is not valid for this course.', 'coupon_not_for_course');
+    const { courseNumbers, ...out } = c;
+    return courseNumbers && courseNumbers.length ? { ...out, courseNumbers, minFee } : { ...out, minFee };
   }
 
   return { courses, course, jobs, hackathons, search, coupon };

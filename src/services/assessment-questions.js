@@ -15,6 +15,8 @@ export const PROFILE = [
   { code: 'stage', text: 'Which best describes you?', options: ['School / diploma student', 'College student', 'Fresh graduate', 'Working professional', 'Changing my career'] },
   { code: 'goal', text: 'What do you want most from InGage?', options: ['Get my first job', 'An internship', 'Grow in my current job', 'An industry certificate', 'Learn for a project or business'] },
   { code: 'hours', text: 'How much time can you give each week?', options: ['2–4 hours', '5–8 hours', '9–15 hours', 'More than 15 hours'] },
+  // saved as mirpInterest on the assessment: Admin → Skill scores and Admin → MIRP list who is interested
+  { code: 'mirpInterest', text: 'Are you interested in doing the Manufacturing Industry Readiness Program (MIRP)?', options: ['Interested', 'Not interested'] },
 ];
 
 // how the learner works (not scored): used for study tips in the report and the package suggestion

@@ -9,7 +9,8 @@
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import { Course, OnlinePayment, LearnerProgress, CareerHubRecord, WebsiteForm, RateLimit, findCoupon } from '../models/index.js';
+import { Course, OnlinePayment, LearnerProgress, CareerHubRecord, WebsiteForm, RateLimit } from '../models/index.js';
+import { withCoupon } from './coupon-price.js';
 import { nextInvoiceNumber } from './invoice-number.js';
 import { logPaymentError } from './payment-errors.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
@@ -56,11 +57,12 @@ const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const okMail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 320;
 
 // fee of a program or course chosen by name in the registration form: null = not sold online
-async function feeByTitle(title) {
+async function feeByTitle(title, full) {
   // a Google program is chosen by the name on its card, the same one its website page and the portal show
   const c = await Course.findOne({ courseType: 'google', isDeleted: { $ne: true }, $or: [{ programTitle: title }, { title, programTitle: { $in: [null, ''] } }] }).lean()
     || await Course.findOne({ title, isDeleted: { $ne: true }, ...PORTAL_COURSE }).lean();
-  return c && +c.fee > 0 && !c.comingSoon && !c.isHidden ? Math.round(+c.fee) : null;
+  const fee = c && +c.fee > 0 && !c.comingSoon && !c.isHidden ? Math.round(+c.fee) : null;
+  return full ? { fee, courseNumber: c && c.courseType !== 'google' ? c.courseNumber : undefined } : fee;
 }
 
 // the button the learner clicked, so CCAvenue's page opens straight on it (unknown or none: CCAvenue's full page)
@@ -93,9 +95,12 @@ export function createPaymentService({ config, skillPlans }) {
   async function createRegistrationOrder(ctx, r) {
     const reg = { name: clip(r.name, 120), email: clip(r.email, 320).toLowerCase(), phone: clip(r.phone, 20), college: clip(r.college, 200), course: clip(r.course, 200) };
     if (!reg.name || !okMail(reg.email) || !/^[+\d][\d\s-]{7,}$/.test(reg.phone) || !reg.college || !reg.course) throw new ApiError(400, 'Please fill in the name, email, phone, college and course.');
-    const fee = await feeByTitle(reg.course);
+    const { fee, courseNumber } = await feeByTitle(reg.course, true);
     if (!fee) throw new ApiError(400, 'This course cannot be paid online. Please use the QR code.');
-    const o = { orderNumber: newId(), purpose: 'registration', userId: toObjectId(ctx.uid), email: reg.email, courseNumber: null, courseTitle: reg.course, amount: fee, registration: reg, status: 'initiated', createdAt: new Date() };
+    // a coupon typed on the Fee Payment form
+    const cp = await withCoupon(r.coupon, fee, { courseNumber: courseNumber || -1, percentCodes: config.coupons, minFee: config.minFee });
+    if (cp.couponCode) Object.assign(reg, { coupon: cp.couponCode, discount: cp.discount, listPrice: fee });
+    const o = { orderNumber: newId(), purpose: 'registration', userId: toObjectId(ctx.uid), email: reg.email, courseNumber: null, courseTitle: reg.course, amount: cp.amount, listPrice: fee, couponCode: cp.couponCode, registration: reg, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...reg, address: r.address }, { merchant_param1: 'registration', merchant_param3: reg.college.slice(0, 100), payment_option: payOption(r.paymentMethod) });
   }
@@ -145,11 +150,8 @@ export function createPaymentService({ config, skillPlans }) {
     if (!list || list <= 0 || d.comingSoon || d.isHidden) throw new ApiError(400, 'This course cannot be bought online yet.');
     // a discount code, as in the portal's checkout: a % code of PAYMENT_COUPONS, or an Admin coupon (₹ off);
     // fee = list price less the discount, never below the minimum fee
-    const code = String(body.couponCode || '').trim().toUpperCase();
-    const fixed = code && !config.coupons[code] ? await findCoupon(code) : null;
-    if (code && !config.coupons[code] && !fixed) throw new ApiError(400, 'Invalid coupon code.');
-    const less = fixed ? list - Math.round(Number(fixed.discountAmount) || 0) : Math.floor((list * (100 - (config.coupons[code] || 0))) / 100);
-    const fee = Math.max(Math.min(config.minFee, list), less);
+    const cp = await withCoupon(body.couponCode, list, { courseNumber: id, percentCodes: config.coupons, minFee: config.minFee });
+    const fee = cp.amount, code = cp.couponCode;
     const already = await hasEnrollment(toObjectId(ctx.uid), id);
     if (already) throw new ApiError(409, 'You are already enrolled in this course.', 'already_enrolled');
     const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing: billing && typeof billing === 'object' ? JSON.parse(JSON.stringify(billing).slice(0, 4000)) : {}, status: 'initiated', createdAt: new Date() };
@@ -167,9 +169,11 @@ export function createPaymentService({ config, skillPlans }) {
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
     const courses = await skillPlans.pickCourses(toObjectId(ctx.uid), body.courses, p);
     const q = await skillPlans.quoteFor(toObjectId(ctx.uid), p); // full price − the credit of a package bought before
+    // then a coupon typed on the Fee Payment form (only codes for every course work on a package)
+    const cp = await withCoupon(body.couponCode, q.amount, { percentCodes: config.coupons, minFee: config.minFee });
     const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
     const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, creditApplied: q.creditApplied, creditFrom: q.creditFrom, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
-      amount: q.amount, listPrice: p.price, couponCode: null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
+      amount: cp.amount, listPrice: p.price, couponCode: cp.couponCode, couponDiscount: cp.discount || undefined, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
       integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });
@@ -207,7 +211,7 @@ export function createPaymentService({ config, skillPlans }) {
       const sub = (o.registration || {}).submission;
       if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
     } else if (won && ok && o.purpose === 'package') {
-      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber, courses: o.packageCourses || [],
+      await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, couponCode: o.couponCode || undefined, couponDiscount: o.couponDiscount || undefined, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber, courses: o.packageCourses || [],
         creditApplied: o.creditApplied || 0, creditFrom: o.creditFrom || null });
     } else if (won && ok && o.purpose === 'registration') {
       // a registration for Admin → Registrations, paid online (Admin verifies, then invites the student)

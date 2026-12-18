@@ -14,6 +14,7 @@ import { SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAsse
 import { PORTAL_COURSE, flagsOff } from '../models/course.model.js';
 import { addEnrollment, hasEnrollment } from '../models/learner-enrollments.js';
 import { nextInvoiceNumber } from './invoice-number.js';
+import { withCoupon } from './coupon-price.js';
 import { PROFILE, WORK_STYLE, TIPS, AREAS, QUALIFICATIONS, GENDERS, MAX_AREAS, DIFFICULTIES, WEIGHT, LEGACY_COUNT, areaOf, roleOf, parseCode, shown, publicQuestion,
   questionsForBrowser, perAreaFor, startLevel, pickQuestion } from './assessment-questions.js';
 
@@ -36,9 +37,12 @@ export function personalOf(p = {}) {
 }
 
 // portal courses a learner can buy or open now
-const onSale = (nums) => Course.find({ courseNumber: { $in: nums }, isDeleted: { $ne: true }, fee: { $gt: 0 }, ...flagsOff('isHidden', 'comingSoon'), ...PORTAL_COURSE }, { courseNumber: 1, title: 1, fee: 1 }).lean();
+const onSale = (nums) => Course.find({ courseNumber: { $in: nums }, isDeleted: { $ne: true }, fee: { $gt: 0 }, ...flagsOff('isHidden', 'comingSoon'), ...PORTAL_COURSE }, { courseNumber: 1, title: 1, fee: 1, packageCodes: 1 }).lean();
+// a course limited to some packages (packageCodes, e.g. MIRP: silver, gold, platinum) cannot be opened with the others
+const inPackage = (c, code) => !c || !Array.isArray(c.packageCodes) || !c.packageCodes.length || c.packageCodes.includes(code);
+const onlyIn = (c) => c.packageCodes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(', ').replace(/, ([^,]*)$/, ' or $1');
 
-export function createSkillPlansService({ auth } = {}) {
+export function createSkillPlansService({ auth, config = {} } = {}) {
   /* ---------- skill assessment ---------- */
   async function submit(ctx, body = {}) {
     if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
@@ -78,7 +82,7 @@ export function createSkillPlansService({ auth } = {}) {
     const recommendedPackage = await packageFor(recommendedCourses.length);
     // flat documents (no objects inside): the assessment, then one row per area score and one per answer
     const now = new Date(), userId = toObjectId(ctx.uid), email = ctx.email || null;
-    const doc = { userId, email, ...personal, stage: profile.stage || null, goal: profile.goal || null, hours: profile.hours || null, areas,
+    const doc = { userId, email, ...personal, stage: profile.stage || null, goal: profile.goal || null, hours: profile.hours || null, mirpInterest: profile.mirpInterest || null, areas,
       overallPercent, overallLevel: levelOf(overallPercent), recommendedCourseNumbers: recommendedCourses.map((c) => c.courseNumber), recommendedPackage, createdAt: now };
     let r;
     try { r = await SkillAssessment.collection.insertOne(doc); } catch (e) {
@@ -117,7 +121,7 @@ export function createSkillPlansService({ auth } = {}) {
       knowledgePercent: x.knowledgePercent, selfRating: x.selfRating, percent: x.percent, level: x.level,
       ...(x.targetPercent != null ? { targetPercent: x.targetPercent, gapPercent: x.gapPercent, difficultyReached: x.difficultyReached || null, missedTopics: x.missedTopics || [] } : {}) }));
     const out = { id: String(d._id), createdAt: d.createdAt,
-      personal: Object.fromEntries(PERSONAL.map((k) => [k, d[k] ?? null])), profile: { stage: d.stage, goal: d.goal, hours: d.hours }, areas: d.areas,
+      personal: Object.fromEntries(PERSONAL.map((k) => [k, d[k] ?? null])), profile: { stage: d.stage, goal: d.goal, hours: d.hours, mirpInterest: d.mirpInterest || null }, areas: d.areas,
       scores, overallPercent: d.overallPercent, overallLevel: d.overallLevel, recommendedCourses: courses, recommendedPackage: d.recommendedPackage };
     if (d.method !== 'adaptive') return out;
     const role = roleOf(d.careerRole);
@@ -266,7 +270,7 @@ export function createSkillPlansService({ auth } = {}) {
     const level = levelOf(overallPercent), pkg = await suggestPackage(att.goal, level, courses.length, att.learningStyle);
     const now = new Date(), email = ctx.email || null;
     const PERSONAL_KEYS = ['fullName', 'phone', 'gender', 'city', 'state', 'qualification', 'institution', 'passingYear'];
-    const doc = { userId, email, ...Object.fromEntries(PERSONAL_KEYS.map((k) => [k, att[k] ?? null])), stage: att.stage, goal: att.goal, hours: att.hours, areas: att.areas,
+    const doc = { userId, email, ...Object.fromEntries(PERSONAL_KEYS.map((k) => [k, att[k] ?? null])), stage: att.stage, goal: att.goal, hours: att.hours, mirpInterest: att.mirpInterest || null, areas: att.areas,
       method: 'adaptive', careerRole: att.careerRole, careerRoleTitle: role ? role.title : null, interests: att.interests || [], learningStyle: att.learningStyle, teamStyle: att.teamStyle, motivation: att.motivation,
       overallPercent, overallLevel: level, roleReadiness, gapAreas: gaps.map((x) => x.area), strengthAreas: scores.filter((x) => !x.gapPercent).map((x) => x.area),
       focusTopics: [...new Set(gaps.concat(scores.filter((x) => !x.gapPercent)).flatMap((x) => x.missedTopics))].slice(0, 8),
@@ -356,7 +360,7 @@ export function createSkillPlansService({ auth } = {}) {
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
     return pkView(p);
   }
-  const subView = (s) => ({ id: String(s._id), packageCode: s.packageCode, packageName: s.packageName, price: s.price, creditApplied: s.creditApplied || 0, amountPaid: s.amountPaid ?? null,
+  const subView = (s) => ({ id: String(s._id), packageCode: s.packageCode, packageName: s.packageName, price: s.price, creditApplied: s.creditApplied || 0, amountPaid: s.amountPaid ?? null, couponCode: s.couponCode || null, couponDiscount: s.couponDiscount || 0,
     skillCredit: s.skillCredit || 0, creditAvailable: creditReady(s),
     courseLimit: s.courseLimit ?? null, coursesUnlocked: s.coursesUnlocked || [], status: s.status, paymentMethod: s.paymentMethod || null,
     chosenCourses: s.chosenCourses || [], paymentReference: s.paymentReference || null, invoiceNumber: s.invoiceNumber || null, startsOn: s.startsOn || null, endsOn: s.endsOn || null, createdAt: s.createdAt });
@@ -393,16 +397,19 @@ export function createSkillPlansService({ auth } = {}) {
     const subId = new ObjectId();
     let q = await quoteFor(uid, p);
     if (q.creditFrom && !(await holdCredit(q.creditFrom, subId))) q = quote(p);
+    // a coupon typed on the Fee Payment form (only codes for every course work on a package)
+    let cp;
+    try { cp = await withCoupon(body.couponCode, q.amount, { percentCodes: config.coupons || {}, minFee: config.minFee || 1 }); } catch (e) { await releaseCredit(subId); throw e; }
     let qr;
     try {
       qr = await QrPayment.create({ userId: uid, email: ctx.email, courseNumber: PACKAGE_COURSE_BASE + (p.sortOrder || 0), courseTitle: p.name + ' package',
-        packageCode: p.packageCode, amount: q.amount, listPrice: q.price, creditApplied: q.creditApplied, upiReference: utr, billing, status: 'pending', submittedAt: now });
+        packageCode: p.packageCode, amount: cp.amount, listPrice: q.price, creditApplied: q.creditApplied, couponCode: cp.couponCode || undefined, couponDiscount: cp.discount || undefined, upiReference: utr, billing, status: 'pending', submittedAt: now });
     } catch (e) {
       await releaseCredit(subId);
       if (e && e.code === 11000) throw new ApiError(409, 'This UTR has already been submitted.', 'duplicate_utr');
       throw e;
     }
-    const s = { _id: subId, userId: uid, email: ctx.email, packageCode: p.packageCode, packageName: p.name, price: p.price, creditApplied: q.creditApplied, creditFrom: q.creditFrom, amountPaid: q.amount, skillCredit: p.skillCredit, courseLimit: p.courseLimit,
+    const s = { _id: subId, userId: uid, email: ctx.email, packageCode: p.packageCode, packageName: p.name, price: p.price, creditApplied: q.creditApplied, creditFrom: q.creditFrom, amountPaid: cp.amount, couponCode: cp.couponCode || undefined, couponDiscount: cp.discount || undefined, skillCredit: p.skillCredit, courseLimit: p.courseLimit,
       coursesUnlocked: [], chosenCourses: chosen, status: 'pending', paymentMethod: 'UPI (QR)', paymentReference: utr, qrPaymentId: qr._id, createdAt: now, updatedAt: now };
     await LearnerSubscription.collection.insertOne(s);
     return { subscription: subView(s) };
@@ -419,6 +426,8 @@ export function createSkillPlansService({ auth } = {}) {
     const ok = new Map((await onSale(nums)).map((c) => [c.courseNumber, c]));
     const bad = nums.find((n) => !ok.has(n));
     if (bad) throw new ApiError(400, 'One of the courses you chose cannot be opened with a package. Please choose again.', 'bad_course');
+    const notHere = nums.map((n) => ok.get(n)).find((c) => !inPackage(c, p.packageCode));
+    if (notHere) throw new ApiError(400, `${notHere.title} can be opened only with the ${onlyIn(notHere)} package. Choose another course or a bigger package.`, 'course_not_in_package');
     for (const n of nums) if (await hasEnrollment(userId, n)) throw new ApiError(409, `You already have ${ok.get(n).title}. Choose another course.`, 'already_enrolled');
     return nums;
   }
@@ -435,7 +444,7 @@ export function createSkillPlansService({ auth } = {}) {
     }
     return sub;
   }
-  async function startPackage({ userId, email, packageCode, amountPaid, paymentMethod, paymentReference, orderNumber, qrPaymentId, creditApplied, creditFrom }) {
+  async function startPackage({ userId, email, packageCode, amountPaid, paymentMethod, paymentReference, orderNumber, qrPaymentId, creditApplied, creditFrom, couponCode, couponDiscount }) {
     const p = await anyPackageOf(packageCode), now = new Date();
     const set = { status: 'active', amountPaid: amountPaid ?? p.price, creditEarned: p.skillCredit || 0, paymentMethod, paymentReference: paymentReference || null, invoiceNumber: await nextInvoiceNumber(),
       startsOn: now, endsOn: new Date(now.getTime() + (p.durationDays || 365) * DAY), updatedAt: now };
@@ -449,6 +458,7 @@ export function createSkillPlansService({ auth } = {}) {
     // CCAvenue: the credit worked out with the order is used now
     const doc = { _id: new ObjectId(), userId: toObjectId(String(userId)), email, packageCode: p.packageCode, packageName: p.name, price: p.price, creditApplied: creditApplied || 0, creditFrom: creditFrom || null,
       skillCredit: p.skillCredit, courseLimit: p.courseLimit, coursesUnlocked: [], orderNumber: orderNumber || null, qrPaymentId: qrPaymentId || null, createdAt: now, ...set };
+    if (couponCode) Object.assign(doc, { couponCode, couponDiscount: couponDiscount || 0 });
     if (creditFrom) await holdCredit(creditFrom, doc._id);
     await LearnerSubscription.collection.insertOne(doc);
     return doc;
@@ -481,6 +491,7 @@ export function createSkillPlansService({ auth } = {}) {
     const uid = s.userId;
     const c = n > 0 ? await Course.findOne({ courseNumber: n, isDeleted: { $ne: true }, ...PORTAL_COURSE }).lean() : null;
     if (!openable(c)) throw new ApiError(400, 'This course cannot be opened with a package yet.', 'bad_course');
+    if (!inPackage(c, s.packageCode)) throw new ApiError(400, `${c.title} can be opened only with the ${onlyIn(c)} package.`, 'course_not_in_package');
     if (await hasEnrollment(uid, n)) throw new ApiError(409, 'You already have this course.', 'already_enrolled');
     // take a place in the package (the limit is checked in the same step, so two clicks cannot pass it)
     const room = s.courseLimit == null ? {} : { $expr: { $lt: [{ $size: { $ifNull: ['$coursesUnlocked', []] } }, s.courseLimit] } };

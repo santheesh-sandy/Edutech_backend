@@ -13,7 +13,7 @@ export function websiteController({ website, websiteAdmin }) {
     jobs: answer((req) => website.jobs(req.query)),
     hackathons: answer(async () => ({ data: await website.hackathons() })),
     search: answer(async (req) => ({ data: await website.search(req.query.q) })),
-    coupon: h(async (req, res) => res.json({ data: await website.coupon(req.params.code, req.ip) })),
+    coupon: h(async (req, res) => res.json({ data: await website.coupon(req.params.code, req.ip, req.query.course, req.query.for === 'package') })),
 
     adminList: h(async (req, res) => res.json(await websiteAdmin.list(req.query))),
     adminCreate: h(async (req, res) => res.status(201).json({ data: await websiteAdmin.create(req.body, req.ctx.uid) })),

@@ -22547,5 +22547,992 @@
     "quiz": []
    }
   ]
+ },
+ {
+  "courseNumber": 27,
+  "curriculum": [
+   {
+    "moduleCode": "m1",
+    "title": "Applied Mathematics for the shop floor",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m1r1",
+      "type": "read",
+      "title": "Fractions, decimals, percentages and ratios",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Shop-floor numbers are rarely whole. A drawing may say 12½ mm, a report may ask for a 3.5% scrap rate and a mixing chart may give a 4 : 1 ratio.\n\nPractise converting between fractions, decimals and percentages, and scaling a ratio up or down for a bigger batch."
+     },
+     {
+      "lessonCode": "m1r2",
+      "type": "read",
+      "title": "Units, metric measurements and conversions",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Manufacturing uses SI units: millimetres, metres, kilograms, newtons, litres and seconds. Some customers and older machines use inches (1 inch = 25.4 mm).\n\nAlways write the unit next to the number and convert before you calculate."
+     },
+     {
+      "lessonCode": "m1r3",
+      "type": "read",
+      "title": "Tolerances and dimensional calculations",
+      "duration": "",
+      "fileUrl": "",
+      "text": "A dimension such as 25.00 ± 0.05 mm means any part between 24.95 and 25.05 mm is good. The tolerance band is 0.10 mm.\n\nCheck every measured value against the lower and upper limits, not only against the nominal size."
+     },
+     {
+      "lessonCode": "m1r4",
+      "type": "read",
+      "title": "Production-rate calculations",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Cycle time is the time to make one part. Output per hour = 3600 ÷ cycle time in seconds. Efficiency = actual output ÷ planned output × 100.\n\nThese numbers tell a supervisor whether the shift will meet its target."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "A shaft is drawn as 25.00 ± 0.05 mm. Which measured size is acceptable?",
+      "options": [
+       "24.93 mm",
+       "25.04 mm",
+       "25.06 mm",
+       "25.10 mm"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "How many millimetres are there in 2 inches?",
+      "options": [
+       "50.8 mm",
+       "25.4 mm",
+       "20 mm",
+       "54 mm"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "A machine has a cycle time of 30 seconds. How many parts can it make in one hour?",
+      "options": [
+       "60",
+       "100",
+       "120",
+       "300"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "A batch of 400 parts has 10 rejects. What is the rejection rate?",
+      "options": [
+       "0.25%",
+       "4%",
+       "10%",
+       "2.5%"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "A coolant is mixed 1 : 20 with water. How much concentrate is needed for 21 litres of mix?",
+      "options": [
+       "2 litres",
+       "1 litre",
+       "0.5 litre",
+       "20 litres"
+      ],
+      "correctOption": 1
+     }
+    ]
+   },
+   {
+    "moduleCode": "m2",
+    "title": "Applied Physics for machines and processes",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m2r1",
+      "type": "read",
+      "title": "Force, pressure, work, power and energy",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Force is measured in newtons (N); pressure is force on an area (1 bar ≈ 100 kPa); work = force × distance; power is how fast work is done, in watts.\n\nHydraulic and pneumatic machines use pressure to make large forces."
+     },
+     {
+      "lessonCode": "m2r2",
+      "type": "read",
+      "title": "Torque and rotational speed",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Torque is a turning force: force × the distance from the centre (N·m). Rotational speed is in revolutions per minute (rpm).\n\nTightening a bolt to the right torque keeps a joint safe: too little and it loosens, too much and the thread or part breaks."
+     },
+     {
+      "lessonCode": "m2r3",
+      "type": "read",
+      "title": "Friction, heat and temperature",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Friction resists sliding and turns energy into heat. Lubrication reduces friction and wear; coolant carries heat away from the cutting zone.\n\nHeat makes metal expand, so parts are measured at room temperature."
+     },
+     {
+      "lessonCode": "m2r4",
+      "type": "read",
+      "title": "Fluid flow and electrical fundamentals",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Fluids flow from high to low pressure; a blocked filter cuts flow. Voltage (V) pushes current (A) through a resistance (Ω): V = I × R.\n\nNever work on a live panel: isolate, lock out and test before touching."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "Torque is…",
+      "options": [
+       "A turning force: force × distance from the centre",
+       "The speed of a motor",
+       "The weight of a part",
+       "Air pressure in a pipe"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Which unit is used for pressure?",
+      "options": [
+       "Newton-metre",
+       "Watt",
+       "Bar or pascal",
+       "Ampere"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "Why is coolant used when machining?",
+      "options": [
+       "To paint the part",
+       "To carry heat away and reduce wear",
+       "To make the part heavier",
+       "To increase friction"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "Using V = I × R, what current flows through 10 Ω at 230 V?",
+      "options": [
+       "2.3 A",
+       "230 A",
+       "2300 A",
+       "23 A"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "Parts are measured at room temperature because…",
+      "options": [
+       "Metal expands when hot, so a hot part reads larger",
+       "Gauges do not work when cold",
+       "It is a company rule only",
+       "Hot parts are lighter"
+      ],
+      "correctOption": 0
+     }
+    ]
+   },
+   {
+    "moduleCode": "m3",
+    "title": "Applied Chemistry: materials, lubricants and cleanliness",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m3r1",
+      "type": "read",
+      "title": "Metals, alloys and material properties",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Steel is iron with carbon; stainless steel adds chromium against rust; aluminium is light; brass and bronze are copper alloys.\n\nHardness, strength and ductility decide which material a part is made from and how it is machined."
+     },
+     {
+      "lessonCode": "m3r2",
+      "type": "read",
+      "title": "Hardness and corrosion",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Hardness is resistance to scratching or denting, checked on scales such as Rockwell (HRC). Corrosion is a chemical attack, like rust on steel.\n\nCoatings, oils and dry storage protect parts from corrosion."
+     },
+     {
+      "lessonCode": "m3r3",
+      "type": "read",
+      "title": "Lubricants, coolants and cleaning agents",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Oils and greases lubricate; water-based coolants cool and flush chips; solvents and washers remove oil and dirt before assembly.\n\nRead the safety data sheet (SDS) before using any chemical."
+     },
+     {
+      "lessonCode": "m3r4",
+      "type": "read",
+      "title": "Contamination control",
+      "duration": "",
+      "fileUrl": "",
+      "text": "In precision systems such as fuel injection, a particle smaller than a human hair can block a nozzle. Clean rooms, caps on open ports, gloves and lint-free cloths keep parts clean."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "Stainless steel resists rust mainly because it contains…",
+      "options": [
+       "Lead",
+       "Chromium",
+       "Sulphur",
+       "Plastic"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "What does a Rockwell (HRC) test measure?",
+      "options": [
+       "Length",
+       "Weight",
+       "Hardness",
+       "Colour"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "Before using a new chemical you should read…",
+      "options": [
+       "The shift roster",
+       "The machine manual only",
+       "The canteen menu",
+       "Its safety data sheet (SDS)"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "Why are open ports on a fuel component capped?",
+      "options": [
+       "To keep out dirt and particles",
+       "To make it look finished",
+       "To add weight",
+       "To cool it"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Brass is an alloy of copper and…",
+      "options": [
+       "Iron",
+       "Zinc",
+       "Carbon",
+       "Chromium"
+      ],
+      "correctOption": 1
+     }
+    ]
+   },
+   {
+    "moduleCode": "m4",
+    "title": "Logical and analytical thinking for problem-solving",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m4r1",
+      "type": "read",
+      "title": "Numerical reasoning and process flow",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Read a process flow chart step by step: input, operation, inspection, output. Spot where parts wait, move or get checked.\n\nSimple arithmetic on the flow (parts per hour at each step) shows the bottleneck: the slowest step sets the line speed."
+     },
+     {
+      "lessonCode": "m4r2",
+      "type": "read",
+      "title": "Observation and cause-and-effect analysis",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Good problem-solving starts with facts: what, where, when and how many. A fishbone (Ishikawa) diagram sorts possible causes into Man, Machine, Method, Material, Measurement and Environment."
+     },
+     {
+      "lessonCode": "m4r3",
+      "type": "read",
+      "title": "5 Why and basic troubleshooting",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Ask \"why?\" until you reach the root cause, then fix that, not only the symptom. Troubleshoot one change at a time and record what you tried."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "In a production line, the output is limited by…",
+      "options": [
+       "The fastest step",
+       "The slowest step (the bottleneck)",
+       "The first step",
+       "The packing step only"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "A fishbone diagram is used to…",
+      "options": [
+       "Draw a part",
+       "Plan the canteen",
+       "Sort the possible causes of a problem",
+       "Calculate wages"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "The \"5 Why\" method helps to find…",
+      "options": [
+       "The root cause",
+       "A new supplier",
+       "The shift timing",
+       "The cheapest tool"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "When troubleshooting a machine you should change…",
+      "options": [
+       "Everything at once",
+       "Nothing, just wait",
+       "Only the operator",
+       "One thing at a time and record it"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "Step A makes 120 parts/hour, step B 90, step C 150. What is the line output per hour?",
+      "options": [
+       "150",
+       "120",
+       "90",
+       "360"
+      ],
+      "correctOption": 2
+     }
+    ]
+   },
+   {
+    "moduleCode": "m5",
+    "title": "English and workplace communication",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m5r1",
+      "type": "read",
+      "title": "Technical vocabulary",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Learn the words used on the shop floor: dimension, tolerance, defect, rework, scrap, fixture, jig, gauge, batch, lot, shift, downtime."
+     },
+     {
+      "lessonCode": "m5r2",
+      "type": "read",
+      "title": "Reading SOPs and work instructions",
+      "duration": "",
+      "fileUrl": "",
+      "text": "A standard operating procedure (SOP) tells you exactly how to do a job, step by step, with the checks and the safety points. Follow it in order and never skip a check."
+     },
+     {
+      "lessonCode": "m5r3",
+      "type": "read",
+      "title": "Reporting defects and talking to supervisors",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Report clearly: what you saw, where, when, how many parts and what you did (for example, \"Station 3, 10:15, 4 parts with burrs, parts kept aside, supervisor informed\")."
+     },
+     {
+      "lessonCode": "m5r4",
+      "type": "read",
+      "title": "Shift handover and self-introduction",
+      "duration": "",
+      "fileUrl": "",
+      "text": "A good handover lists machine status, open problems and pending work. A good self-introduction gives your name, qualification, skills and the role you want, in under a minute."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "An SOP is…",
+      "options": [
+       "A standard operating procedure: step-by-step instructions for a job",
+       "A type of machine",
+       "A salary slip",
+       "A safety shoe"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Which defect report is the clearest?",
+      "options": [
+       "\"Something is wrong\"",
+       "\"Bad parts again\"",
+       "\"Station 3, 10:15, 4 parts with burrs, kept aside, supervisor informed\"",
+       "\"Machine not good\""
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "\"Scrap\" means…",
+      "options": [
+       "A part that can be reworked",
+       "A part that cannot be used and is thrown away",
+       "A spare part",
+       "A finished good part"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "A shift handover should include…",
+      "options": [
+       "Only the time you left",
+       "Your lunch break",
+       "Nothing, the next shift will find out",
+       "Machine status, open problems and pending work"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "If an instruction in the SOP is unclear you should…",
+      "options": [
+       "Ask the supervisor before doing the job",
+       "Guess and continue",
+       "Skip that step",
+       "Stop working for the day"
+      ],
+      "correctOption": 0
+     }
+    ]
+   },
+   {
+    "moduleCode": "m6",
+    "title": "Quality, safety and shop-floor practices",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m6r1",
+      "type": "read",
+      "title": "PPE awareness",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Personal protective equipment (PPE): safety shoes, safety glasses, ear protection, gloves where allowed, and the right uniform. Never wear loose clothes or gloves near rotating machines unless the SOP says so."
+     },
+     {
+      "lessonCode": "m6r2",
+      "type": "read",
+      "title": "5S",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Sort, Set in order, Shine, Standardise, Sustain: a clean, organised workplace makes problems visible and keeps people safe."
+     },
+     {
+      "lessonCode": "m6r3",
+      "type": "read",
+      "title": "Quality fundamentals, inspection and defects",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Quality means meeting the specification every time. First-piece inspection, in-process checks and final inspection catch defects early. Mark and separate a suspect part; never mix it with good parts."
+     },
+     {
+      "lessonCode": "m6r4",
+      "type": "read",
+      "title": "Traceability",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Traceability links a part to its batch, machine, operator, date and inspection results, so a problem can be traced back and contained quickly."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "What does the first S in 5S stand for?",
+      "options": [
+       "Shine",
+       "Sort",
+       "Standardise",
+       "Sustain"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "You find a suspect part. What should you do first?",
+      "options": [
+       "Put it back with the good parts",
+       "Throw it away quietly",
+       "Mark it, separate it and inform the supervisor",
+       "Repair it yourself"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "Traceability means you can find a part's…",
+      "options": [
+       "Batch, machine, operator, date and inspection records",
+       "Price only",
+       "Colour only",
+       "Weight only"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Near a rotating machine you should avoid…",
+      "options": [
+       "Safety glasses",
+       "Safety shoes",
+       "Following the SOP",
+       "Loose clothes and unsafe gloves"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "First-piece inspection is done…",
+      "options": [
+       "At the end of the year",
+       "On the first part after a setup, before running the batch",
+       "Only by customers",
+       "Never"
+      ],
+      "correctOption": 1
+     }
+    ]
+   },
+   {
+    "moduleCode": "m7",
+    "title": "Workplace and interview readiness",
+    "isPractical": 0,
+    "lessons": [
+     {
+      "lessonCode": "m7r1",
+      "type": "read",
+      "title": "Discipline, punctuality and teamwork",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Plants run on shifts: arriving on time, following rules and supporting the team matter as much as technical skill."
+     },
+     {
+      "lessonCode": "m7r2",
+      "type": "read",
+      "title": "Your readiness profile",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Prepare your eligibility documents, academic details and a one-page resume that lists your MIRP training, skills and practical exposure."
+     },
+     {
+      "lessonCode": "m7r3",
+      "type": "read",
+      "title": "Interview practice",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Practise common questions: tell me about yourself, why manufacturing, how you handle a defect, what 5S means, how you read a drawing. Answer with real examples from the program."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "Why is punctuality important in a plant?",
+      "options": [
+       "It is not important",
+       "Shifts and lines depend on everyone being in place on time",
+       "Only managers need it",
+       "To leave early"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "In an interview, \"Tell me about yourself\" should cover…",
+      "options": [
+       "Your family history",
+       "Your favourite films",
+       "Your name, qualification, skills and the role you want",
+       "Nothing, keep quiet"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "Which document best shows your training to an employer?",
+      "options": [
+       "A one-page resume with your MIRP skills and practical exposure",
+       "A blank page",
+       "A bus ticket",
+       "A photo only"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Good teamwork on a shift means…",
+      "options": [
+       "Working alone always",
+       "Hiding problems",
+       "Leaving work for others",
+       "Helping colleagues and sharing problems early"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "When answering a technical question you cannot fully answer, you should…",
+      "options": [
+       "Make something up",
+       "Say what you know honestly and how you would find out the rest",
+       "Stay silent",
+       "Change the topic"
+      ],
+      "correctOption": 1
+     }
+    ]
+   },
+   {
+    "moduleCode": "m8",
+    "title": "Measurement, inspection and engineering drawings",
+    "isPractical": 1,
+    "lessons": [
+     {
+      "lessonCode": "m8r1",
+      "type": "read",
+      "title": "Vernier calipers",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Read the main scale up to the zero of the vernier, then add the vernier line that matches a main-scale line × the least count (usually 0.02 mm). Check zero before measuring."
+     },
+     {
+      "lessonCode": "m8r2",
+      "type": "read",
+      "title": "Micrometers",
+      "duration": "",
+      "fileUrl": "",
+      "text": "A micrometer measures to 0.01 mm: sleeve reading + thimble reading. Use the ratchet for even pressure and clean the faces first."
+     },
+     {
+      "lessonCode": "m8r3",
+      "type": "read",
+      "title": "Engineering drawing interpretation and dimensional tolerances",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Read the title block, views, dimensions, tolerances and notes. Every critical dimension has a limit; compare your measurement with both limits and record it."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "A vernier caliper with a least count of 0.02 mm reads 12 mm on the main scale and the 7th vernier line matches. The reading is…",
+      "options": [
+       "12.7 mm",
+       "12.07 mm",
+       "12.14 mm",
+       "19 mm"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "Before measuring with a micrometer you should…",
+      "options": [
+       "Clean the faces and check zero",
+       "Heat the part",
+       "Oil the part heavily",
+       "Drop it to settle it"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Why use the ratchet on a micrometer?",
+      "options": [
+       "To go faster",
+       "To apply the same measuring pressure every time",
+       "To lock the part",
+       "To clean it"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "The title block of a drawing shows…",
+      "options": [
+       "The canteen timings",
+       "Only the colour",
+       "The operator's name",
+       "The part name, number, material, scale and revision"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "A micrometer usually measures to…",
+      "options": [
+       "1 mm",
+       "0.1 mm",
+       "0.01 mm",
+       "10 mm"
+      ],
+      "correctOption": 2
+     }
+    ]
+   },
+   {
+    "moduleCode": "m9",
+    "title": "Manufacturing processes, assembly and torque discipline",
+    "isPractical": 1,
+    "lessons": [
+     {
+      "lessonCode": "m9r1",
+      "type": "read",
+      "title": "Manufacturing process awareness",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Turning, milling, drilling, grinding, heat treatment, washing and assembly: see how raw material becomes a finished part, and where each check happens."
+     },
+     {
+      "lessonCode": "m9r2",
+      "type": "read",
+      "title": "Machining demonstrations",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Watch setups, tool changes and first-off checks. Note the speeds, feeds, coolant and the safety guards."
+     },
+     {
+      "lessonCode": "m9r3",
+      "type": "read",
+      "title": "Assembly procedures, tools and fasteners",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Use the specified tool, fastener grade and sequence. Tighten bolts in the order shown (often a criss-cross pattern) to the specified torque with a calibrated torque wrench, then mark them."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "Bolts on a flange are usually tightened…",
+      "options": [
+       "In a circle, fully one by one",
+       "In a criss-cross sequence, in stages, to the specified torque",
+       "As tight as possible by hand",
+       "In any order"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "A torque wrench must be…",
+      "options": [
+       "Calibrated",
+       "Painted",
+       "Heavy",
+       "New every day"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Which process removes metal with a rotating multi-point cutter?",
+      "options": [
+       "Casting",
+       "Painting",
+       "Milling",
+       "Welding"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "After torquing a critical bolt, many plants ask you to…",
+      "options": [
+       "Loosen it again",
+       "Hide it",
+       "Oil the wrench",
+       "Mark it to show it has been torqued"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "Using the wrong fastener grade can cause…",
+      "options": [
+       "A joint failure",
+       "A better joint",
+       "No effect at all",
+       "A faster line"
+      ],
+      "correctOption": 0
+     }
+    ]
+   },
+   {
+    "moduleCode": "m10",
+    "title": "Fuel injection system orientation, quality control and evaluation",
+    "isPractical": 1,
+    "lessons": [
+     {
+      "lessonCode": "m10r1",
+      "type": "read",
+      "title": "Diesel fuel injection system orientation",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Follow the fuel from the tank: filter, high-pressure pump, common rail, injectors. Identify each component and why its cleanliness and precision matter."
+     },
+     {
+      "lessonCode": "m10r2",
+      "type": "read",
+      "title": "Quality control and defect identification",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Inspect real components: burrs, scratches, dents, wrong markings, missing parts. Record each defect against the checklist."
+     },
+     {
+      "lessonCode": "m10r3",
+      "type": "read",
+      "title": "Shop-floor safety",
+      "duration": "",
+      "fileUrl": "",
+      "text": "Follow the plant rules: walkways, PPE zones, lock-out/tag-out, high-pressure safety and emergency exits."
+     },
+     {
+      "lessonCode": "m10r4",
+      "type": "read",
+      "title": "Competency evaluation and interview preparation",
+      "duration": "",
+      "fileUrl": "",
+      "text": "The final evaluation covers all eight assessment areas. Your readiness record (scorecard) is shared with the hiring partners, followed by mock and partner interviews."
+     }
+    ],
+    "quiz": [
+     {
+      "question": "In a common-rail diesel system, the high-pressure pump sends fuel to…",
+      "options": [
+       "The exhaust",
+       "The common rail and then the injectors",
+       "The radiator",
+       "The gearbox"
+      ],
+      "correctOption": 1
+     },
+     {
+      "question": "Why is cleanliness critical in fuel injection parts?",
+      "options": [
+       "Tiny particles can block or damage precise nozzles",
+       "It is not important",
+       "Dirt improves flow",
+       "For appearance only"
+      ],
+      "correctOption": 0
+     },
+     {
+      "question": "Lock-out/tag-out (LOTO) is used to…",
+      "options": [
+       "Speed up a machine",
+       "Lock the canteen",
+       "Make sure a machine cannot be started during maintenance",
+       "Record attendance"
+      ],
+      "correctOption": 2
+     },
+     {
+      "question": "You find a burr on a component during inspection. It is…",
+      "options": [
+       "A good part",
+       "A tool",
+       "A safety rule",
+       "A defect to record and separate"
+      ],
+      "correctOption": 3
+     },
+     {
+      "question": "Your MIRP readiness record is used to…",
+      "options": [
+       "Show your readiness to hiring partners",
+       "Book a holiday",
+       "Order tools",
+       "Nothing"
+      ],
+      "correctOption": 0
+     }
+    ]
+   }
+  ],
+  "packageCodes": [
+   "silver",
+   "gold",
+   "platinum"
+  ],
+  "noCapstones": 1,
+  "category": "Manufacturing",
+  "icon": "🏭",
+  "title": "Manufacturing Industry Readiness Program (MIRP)",
+  "durationHours": 80,
+  "fee": 4999,
+  "deliveryMode": "Hybrid · 10 days",
+  "summary": "Get job-ready for manufacturing in 10 days: applied maths, physics and chemistry, shop-floor communication, quality and safety, then hands-on measurement, assembly and inspection, with a skill scorecard and placement support.",
+  "learningOutcomes": [
+   "Apply maths to tolerances, conversions and production rates.",
+   "Use physics and chemistry ideas behind machines, materials and lubricants.",
+   "Solve shop-floor problems with fishbone and 5 Why.",
+   "Read SOPs, report defects and hand over a shift clearly.",
+   "Work safely with PPE, 5S, inspection and traceability.",
+   "Measure with vernier calipers and micrometers and read drawings."
+  ],
+  "projectOutcomes": [
+   "Measure and inspect parts against drawing tolerances.",
+   "Follow assembly procedures and torque discipline.",
+   "Identify defects and contain suspect parts.",
+   "Earn a MIRP skill scorecard across 8 competency areas.",
+   "Prepare a readiness profile and resume for manufacturing roles.",
+   "Be ready for production, quality and assembly trainee roles."
+  ],
+  "skills": [
+   "Manufacturing",
+   "Quality",
+   "Measurement"
+  ],
+  "tech": [
+   "Vernier calipers",
+   "Micrometers",
+   "Engineering drawings",
+   "Torque wrench",
+   "5S",
+   "Fishbone and 5 Why",
+   "SOPs",
+   "PPE"
+  ],
+  "why": "Manufacturing plants need entry-level people who can measure, follow SOPs, spot defects and work safely from day one. MIRP builds exactly those skills in 10 days and proves them with a weighted skill scorecard that employers can read.",
+  "apps": [
+   "Measuring and inspecting machined parts against drawings",
+   "Assembling components with the right tools, fasteners and torque",
+   "Finding defects and containing suspect parts",
+   "Keeping the shop floor safe and organised with PPE and 5S",
+   "Reporting problems and handing over a shift clearly"
+  ],
+  "biz": "Automotive, auto-component and precision-engineering plants lose time and money when new joiners need months of training. A MIRP candidate already knows tolerances, measurement, assembly discipline, quality checks and safety, so the plant gets a productive trainee faster and with fewer defects.",
+  "jobRoles": [
+   "Production Trainee",
+   "Quality Inspector (Trainee)",
+   "Assembly Technician",
+   "Machine Operator (CNC trainee)",
+   "Maintenance Technician (Trainee)"
+  ],
+  "industries": [
+   "Automotive & auto components",
+   "Fuel injection & engine systems",
+   "Precision engineering",
+   "Electrical & electronics manufacturing",
+   "Heavy engineering"
+  ],
+  "prerequisites": [
+   "ITI, diploma or engineering (any branch)",
+   "No prior industry experience needed"
+  ],
+  "salaryRanges": [
+   {
+    "jobRole": "Production Trainee",
+    "minLakhs": 1.8,
+    "maxLakhs": 3
+   },
+   {
+    "jobRole": "Quality Inspector (Trainee)",
+    "minLakhs": 2,
+    "maxLakhs": 3.5
+   },
+   {
+    "jobRole": "Assembly Technician",
+    "minLakhs": 1.8,
+    "maxLakhs": 3.2
+   },
+   {
+    "jobRole": "Machine Operator (CNC trainee)",
+    "minLakhs": 2,
+    "maxLakhs": 3.6
+   },
+   {
+    "jobRole": "Maintenance Technician (Trainee)",
+    "minLakhs": 2.2,
+    "maxLakhs": 4
+   }
+  ],
+  "jobIndexes": [
+   98,
+   99,
+   100,
+   101
+  ]
  }
 ]

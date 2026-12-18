@@ -24,6 +24,7 @@ const skillAssessmentSchema = new mongoose.Schema({
   stage: String,                  // School / diploma student, College student …
   goal: String,
   hours: String,                  // hours a week for learning
+  mirpInterest: String,           // Interested | Not interested (Manufacturing Industry Readiness Program); empty on older assessments
   areas: [String],                // skill areas assessed (networking, cyber …), at most 3
   // career role, interests and work style (adaptive assessment; empty on the first, one-shot assessments)
   method: String,                 // 'adaptive' | missing (one-shot)
@@ -86,7 +87,7 @@ const skillAssessmentAttemptSchema = new mongoose.Schema({
   status: String,                 // open | done
   // personal details and about the learner, checked at the start and copied into skillAssessments at the end
   fullName: String, phone: String, gender: String, city: String, state: String, qualification: String, institution: String, passingYear: Number,
-  stage: String, goal: String, hours: String,
+  stage: String, goal: String, hours: String, mirpInterest: String,
   careerRole: String, interests: [String], learningStyle: String, teamStyle: String, motivation: String,
   areas: [String],                // the areas assessed, in order
   selfRatings: [Number],          // one per area (1–5)

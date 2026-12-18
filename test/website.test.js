@@ -84,7 +84,7 @@ test('old course addresses still open the right course', async () => {
 
 test('menu, jobs, hackathons', async () => {
   const m = (await call('/api/courses')).body.data;
-  assert.equal(m.length, 25, 'no Google or job role page among the portal courses');
+  assert.equal(m.length, 26, 'no Google or job role page among the portal courses');
   assert.ok(m.every((c) => c.courseNumber && c.title && c.category) && m.some((c) => c.comingSoon));
   assert.doesNotMatch(JSON.stringify(m), /Payment Test/);
   assert.equal((await call('/api/website/jobs?listingType=career')).body.data.length, 6);
@@ -113,6 +113,17 @@ test('coupon codes are checked on the server', async () => {
   assert.equal((await call('/api/website/coupons/' + encodeURIComponent('.*'))).status, 404);
 });
 
+test('a coupon can be limited to some courses (e.g. a MIRP-only code): other courses, or no course, are refused', async () => {
+  await Coupon.collection.insertOne({ couponCode: 'MIRP500', discountAmount: 500, isActive: true, courseNumbers: [27] });
+  const ok = await call('/api/website/coupons/mirp500?course=27');
+  assert.equal(ok.status, 200);
+  assert.deepEqual([ok.body.data.discountAmount, ok.body.data.courseNumbers], [500, [27]]);
+  const other = await call('/api/website/coupons/MIRP500?course=1');
+  assert.deepEqual([other.status, other.body.message], [400, 'This coupon code is not valid for this course.']);
+  assert.equal((await call('/api/website/coupons/MIRP500')).status, 400, 'no course given');
+  assert.equal((await call('/api/website/coupons/ingageedutech?course=27')).body.data.discountAmount, 100, 'a code for every course still works');
+});
+
 test('unchanged answers are not sent again', async () => {
   const a = await call('/api/website/hackathons');
   assert.match(a.headers.get('cache-control'), /max-age=60/);
@@ -139,7 +150,7 @@ test('a portal course and its public page are one record: same price, title, len
 test('Google and job role pages never appear, sell or open in the portal', async () => {
   const cookie = await login('boss2@example.test', true);
   const rows = (await call('/rest/v1/course-catalog')).body;
-  assert.equal(rows.length, 26);
+  assert.equal(rows.length, 27);
   assert.doesNotMatch(JSON.stringify(rows), /"(slug|pageImage|pageDescription|courseType)":/);
   assert.equal((await call('/api/courses')).body.filter?.((c) => c.courseNumber >= 900001).length ?? 0, 0);
   assert.doesNotMatch(JSON.stringify((await call('/api/courses')).body), /Network Engineering/);

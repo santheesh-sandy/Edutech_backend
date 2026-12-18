@@ -31,6 +31,9 @@ const courseSchema = new mongoose.Schema({
   durationHours: Number,
   fee: Number,
   deliveryMode: String,
+  unit: String,                 // what a module is called on the course page; empty = "Module"
+  packageCodes: { type: [String], default: undefined },  // the packages that can open it (MIRP: silver, gold, platinum); empty = all
+  noCapstones: Boolean,         // a course without capstone projects (MIRP: practical days instead)
   comingSoon: Boolean,
   isHidden: Boolean,
   skills: { type: [Mixed], default: undefined },

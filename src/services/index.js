@@ -22,7 +22,7 @@ export function createServices({ config, mailer = createMailer(config) }) {
   const s3 = createS3Service(config);
   const courses = createCourseService({ config, s3 });
   // skill assessment, report and yearly packages (a package paid by CCAvenue or approved in QR payments starts here)
-  const skillPlans = createSkillPlansService({ auth });
+  const skillPlans = createSkillPlansService({ auth, config });
   const payments = createPaymentService({ config, skillPlans });
   const data = createDataService({ courses, skillPlans, s3 });
   return {

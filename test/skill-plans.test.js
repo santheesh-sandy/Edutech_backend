@@ -47,7 +47,7 @@ async function call(path, { method = 'POST', body, token } = {}) {
   return { status: r.status, body: await r.json().catch(() => null), token: cookie && decodeURIComponent(cookie.slice(6)) };
 }
 const get = (path, token) => call(path, { method: 'GET', token });
-const PROFILE = { stage: 'College student', goal: 'Get my first job', hours: '5–8 hours' };
+const PROFILE = { stage: 'College student', goal: 'Get my first job', hours: '5–8 hours', mirpInterest: 'Not interested' };
 const PERSONAL = { fullName: 'Kid Learner', phone: '+91 98765 43210', gender: 'Female', city: 'Chennai', state: 'Tamil Nadu', qualification: 'Bachelor’s degree (UG)', institution: 'Anna University', passingYear: 2026 };
 const answersFor = (area, rightCount) => Object.fromEntries(AREAS.find((a) => a.area === area).questions.map((_, i) => {
   const q = shown(area, i);
@@ -59,7 +59,8 @@ test('skill assessment: questions without answers, scored on the server, report 
   const q = await get('/api/skills/questions', learner);
   assert.equal(q.status, 200);
   assert.equal(q.body.areas.length, 9);
-  assert.equal(q.body.profile.length, 3);
+  assert.equal(q.body.profile.length, 4);
+  assert.deepEqual(q.body.profile[3], { code: 'mirpInterest', text: 'Are you interested in doing the Manufacturing Industry Readiness Program (MIRP)?', options: ['Interested', 'Not interested'] });
   assert.doesNotMatch(JSON.stringify(q.body), /"right"/, 'the right answers stay on the server');
   // the right option is not always the first one shown
   assert.ok(AREAS.flatMap((a) => a.questions.map((_, i) => shown(a.area, i).right)).some((r) => r !== 0));
@@ -70,6 +71,8 @@ test('skill assessment: questions without answers, scored on the server, report 
   assert.equal((await bad({ profile: PROFILE, areas: [] })).status, 400, 'at least one area');
   assert.equal((await bad({ profile: PROFILE, areas: ['networking', 'cyber', 'iot', 'data'] })).status, 400, 'at most three');
   assert.equal((await bad({ profile: { ...PROFILE, goal: 'Be rich' }, areas: ['cyber'] })).status, 400, 'answers come from the list');
+  assert.equal((await bad({ profile: { ...PROFILE, mirpInterest: undefined }, areas: ['cyber'] })).status, 400, 'the MIRP question is answered');
+  assert.equal((await bad({ profile: { ...PROFILE, mirpInterest: 'Maybe' }, areas: ['cyber'] })).status, 400, 'MIRP: Interested or Not interested');
 
   assert.equal((await get('/api/skills/latest', learner)).body.report, null);
   const r = await call('/api/skills', { token: learner, body: { personal: PERSONAL, profile: PROFILE, areas: ['networking', 'cyber'],
@@ -88,6 +91,7 @@ test('skill assessment: questions without answers, scored on the server, report 
   const flat = (d) => Object.entries(d).every(([, v]) => v === null || typeof v !== 'object' || v instanceof Date || v._bsontype === 'ObjectId' || (Array.isArray(v) && v.every((x) => typeof x !== 'object')));
   assert.ok(flat(saved), 'skillAssessments has no nested fields');
   assert.equal(saved.goal, 'Get my first job');
+  assert.equal(saved.mirpInterest, 'Not interested');
   assert.deepEqual([saved.phone, saved.city, saved.passingYear], ['9876543210', 'Chennai', 2026]);
   assert.deepEqual(saved.recommendedCourseNumbers, [6, 1, 12, 15]);
   const scoreRows = await db.collection('skillAssessmentScores').find({ assessmentId: saved._id }).toArray();
@@ -101,6 +105,7 @@ test('skill assessment: questions without answers, scored on the server, report 
   assert.deepEqual(back.scores, r.body.scores);
   assert.deepEqual(back.recommendedCourses, r.body.recommendedCourses);
   assert.equal(back.personal.city, 'Chennai');
+  assert.equal(back.profile.mirpInterest, 'Not interested');
   // one time only
   const again = await call('/api/skills', { token: learner, body: { personal: PERSONAL, profile: PROFILE, areas: ['cyber'], selfRatings: { cyber: 3 }, answers: answersFor('cyber', 4) } });
   assert.equal(again.status, 409);
@@ -313,7 +318,7 @@ test('skill report: a course that is coming soon or hidden (stored as 1, as the 
 
 // the adaptive assessment: career role, interests, work style → technical questions one at a time (harder after a right
 // answer, easier after a wrong one) → skill-gap report, courses and package
-const ABOUT = { profile: PROFILE, careerRole: 'network-engineer', interests: ['cyber', 'data'],
+const ABOUT = { profile: { ...PROFILE, mirpInterest: 'Interested' }, careerRole: 'network-engineer', interests: ['cyber', 'data'],
   workStyle: { learningStyle: 'Hands-on labs and projects', teamStyle: 'In a small team', motivation: 'Solving hard problems' } };
 const rightOf = (code) => { const q = parseCode(code); return shown(q.area, q.i).right; };
 async function newLearner(email) {
@@ -395,6 +400,11 @@ test('adaptive assessment: role areas, harder after right answers, easier after 
   assert.equal((await call('/api/skills', { token: t, body: { attemptId: id } })).status, 409);
   const adm = (await get('/api/admin/skills-packages', staff)).body.assessments.find((a) => a.email === 'ada@x.test');
   assert.equal(adm.careerRole.role, 'network-engineer');
+  // the MIRP answer: on the open attempt, on the saved assessment and in Admin → Skill scores
+  assert.equal((await db.collection('skillAssessmentAttempts').findOne({ _id: saved.attemptId })).mirpInterest, 'Interested');
+  assert.equal(saved.mirpInterest, 'Interested');
+  assert.equal(adm.profile.mirpInterest, 'Interested');
+  assert.equal(back.profile.mirpInterest, 'Interested');
 });
 
 test('adaptive assessment: "not sure yet" uses the interests; one area gets 8 questions; starting again replaces an open attempt', async () => {
@@ -426,4 +436,68 @@ test('skill report: an area whose first courses are coming soon still gets the n
   const R = (await call('/api/skills', { token: t, body: { attemptId: cur.attemptId } })).body;
   assert.equal(R.scores[0].level, 'Beginner');
   assert.deepEqual(R.recommendedCourses.map((c) => c.courseNumber), [16, 23], 'a beginner gets two courses on sale, not none');
+});
+
+test('packages: MIRP opens only with Silver, Gold or Platinum (packageCodes), never with Bronze', async () => {
+  await db.collection('courses').insertOne({ courseNumber: 27, title: 'Manufacturing Industry Readiness Program (MIRP)', courseType: 'portal', fee: 4999, packageCodes: ['silver', 'gold', 'platinum'], noCapstones: 1 });
+  await call('/auth/v1/signup', { body: { email: 'mira@x.test', password: 'Passw0rd1', details: { fullName: 'Mira' } } });
+  const mira = (await call('/auth/v1/login', { body: { email: 'mira@x.test', password: 'Passw0rd1' } })).token;
+  const qr = (packageCode, courses, utr) => call('/api/packages/qr', { body: { packageCode, upiReference: utr, courses }, token: mira });
+  const no = await qr('bronze', [27], '727000000001');
+  assert.equal(no.status, 400);
+  assert.equal(no.body.code, 'course_not_in_package');
+  assert.match(no.body.message, /MIRP\) can be opened only with the Silver, Gold or Platinum package/);
+  assert.equal(await db.collection('upiQrPayments').countDocuments({ email: 'mira@x.test' }), 0, 'nothing saved');
+  const ok = await qr('gold', [27, 6], '727000000002');
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  assert.deepEqual(ok.body.subscription.chosenCourses, [27, 6]);
+});
+
+test('Fee Payment coupon: package Scan QR, package and course online take it; the code and discount are saved', async () => {
+  await db.collection('discountCoupons').insertMany([
+    { couponCode: 'PKG300', discountAmount: 300, isActive: true },
+    { couponCode: 'ONLY27', discountAmount: 900, isActive: true, courseNumbers: [27] },
+  ]);
+  const cp = await newLearner('cp@x.test');
+  const qr = (couponCode, utr) => call('/api/packages/qr', { body: { packageCode: 'silver', courses: [15], upiReference: utr, couponCode }, token: cp });
+  assert.equal((await qr('NOPE', '700000000101')).body.code, 'invalid_coupon');
+  const only = await qr('only27', '700000000102');
+  assert.deepEqual([only.status, only.body.message], [400, 'This coupon code is not valid for packages.']);
+  assert.equal(await db.collection('upiQrPayments').countDocuments({ email: 'cp@x.test' }), 0, 'nothing saved with a wrong code');
+  const ok = await qr('pkg300', '700000000103');
+  assert.equal(ok.status, 201);
+  const q = await db.collection('upiQrPayments').findOne({ upiReference: '700000000103' });
+  assert.deepEqual([q.amount, q.listPrice, q.couponCode, q.couponDiscount], [4699, 4999, 'PKG300', 300]);
+  const sub = await db.collection('learnerSubscriptions').findOne({ email: 'cp@x.test' });
+  assert.deepEqual([sub.amountPaid, sub.couponCode, sub.couponDiscount], [4699, 'PKG300', 300]);
+  assert.deepEqual([ok.body.subscription.amountPaid, ok.body.subscription.couponCode], [4699, 'PKG300']);
+
+  // the check the form makes before paying: % codes too, and a course-only code is refused for a package
+  const pct = await get('/api/website/coupons/ingage10');
+  assert.deepEqual([pct.body.data.couponCode, pct.body.data.percentOff], ['INGAGE10', 10]);
+  assert.equal((await get('/api/website/coupons/ONLY27?for=package')).body.message, 'This coupon code is not valid for packages.');
+  assert.equal((await get('/api/website/coupons/PKG300?for=package')).body.data.discountAmount, 300);
+
+  // online (CCAvenue): a package with a % code, and a course registration with ₹ off; the paid answer keeps the code
+  await call('/auth/v1/signup', { body: { email: 'cq@x.test', password: 'Passw0rd1', details: { fullName: 'Cq' } } });
+  const uid = String((await db.collection('users').findOne({ email: 'cq@x.test' }))._id), ctx = { uid, email: 'cq@x.test' };
+  const WK = 'W'.repeat(32), gate = { merchantId: '1', accessCode: 'AC', workingKey: WK, live: false, encryption: 'aes-256' };
+  const pay = createPaymentService({ config: { ccavenue: gate, publicUrl: 'http://localhost:8787', siteUrl: 'https://site.test', coupons: { INGAGE10: 10 }, minFee: 499 }, skillPlans: svc.skillPlans });
+  const o = await pay.createOrder(ctx, { packageCode: 'silver', courses: [12], couponCode: 'ingage10' });
+  assert.equal(o.amount, 4499, '₹4,999 − 10%');
+  const order = await db.collection('ccavenuePayments').findOne({ orderNumber: o.orderId });
+  assert.deepEqual([order.amount, order.listPrice, order.couponCode, order.couponDiscount], [4499, 4999, 'INGAGE10', 500]);
+  const answer = encrypt(new URLSearchParams({ order_id: o.orderId, order_status: 'Success', amount: '4499.00', currency: 'INR', tracking_id: 'TRC', payment_mode: 'UPI' }).toString(), WK, 'aes-256');
+  await pay.handleResponse({ encResp: answer });
+  const s = await db.collection('learnerSubscriptions').findOne({ email: 'cq@x.test' });
+  assert.deepEqual([s.status, s.amountPaid, s.couponCode, s.couponDiscount], ['active', 4499, 'INGAGE10', 500]);
+
+  const reg = { name: 'Cq', email: 'cq@x.test', phone: '+91 98765 43210', college: 'Anna University', course: 'Network Essentials' };
+  await assert.rejects(pay.createOrder(ctx, { registration: { ...reg, coupon: 'ONLY27' } }), (e) => e.status === 400 && /not valid for this course/.test(e.message));
+  await assert.rejects(pay.createOrder(ctx, { registration: { ...reg, coupon: 'NOPE' } }), (e) => e.status === 400);
+  const r = await pay.createOrder(ctx, { registration: { ...reg, coupon: 'pkg300' } });
+  assert.equal(r.amount, 2699, 'Network Essentials ₹2,999 − ₹300');
+  const ro = await db.collection('ccavenuePayments').findOne({ orderNumber: r.orderId });
+  assert.deepEqual([ro.amount, ro.listPrice, ro.couponCode, ro.registration.coupon, ro.registration.discount], [2699, 2999, 'PKG300', 'PKG300', 300]);
+  assert.equal((await pay.createOrder(ctx, { registration: reg })).amount, 2999, 'no code: the course fee');
 });
