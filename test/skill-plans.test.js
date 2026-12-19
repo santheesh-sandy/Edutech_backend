@@ -536,3 +536,19 @@ test('MIRP interested: 4 MIRP questions finish the assessment (no technical roun
   const adm = (await get('/api/admin/skills-packages', staff)).body.assessments.find((a) => a.email === 'mirp@x.test');
   assert.deepEqual([adm.method, adm.profile.mirpInterest, adm.mirp[3].answer], ['mirp', 'Interested', 'Within a month']);
 });
+
+test('MIRP: an assessment saved before the MIRP course was on sale shows it once it is', async () => {
+  await call('/auth/v1/signup', { body: { email: 'mirp2@x.test', password: 'Passw0rd1', details: { fullName: 'M' } } });
+  const tok = (await call('/auth/v1/login', { body: { email: 'mirp2@x.test', password: 'Passw0rd1' } })).token;
+  await db.collection('courses').updateOne({ courseNumber: 27 }, { $set: { isHidden: true } });
+  const MIRP = { mirpExperience: 'Yes, I have worked in one', mirpRole: 'Maintenance', mirpPractical: 'Yes, I can attend', mirpStart: 'Right away' };
+  const r = await call('/api/skills', { token: tok, body: { personal: PERSONAL, profile: { ...PROFILE, mirpInterest: 'Interested' }, mirp: MIRP } });
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.body.recommendedCourses, [], 'not on sale: not shown');
+  assert.deepEqual((await db.collection('skillAssessments').findOne({ email: 'mirp2@x.test' })).recommendedCourseNumbers, [27], 'saved anyway');
+  // an older record with no course saved still gets it
+  await db.collection('skillAssessments').updateOne({ email: 'mirp2@x.test' }, { $set: { recommendedCourseNumbers: [] } });
+  await db.collection('courses').updateOne({ courseNumber: 27 }, { $unset: { isHidden: '' } });
+  const back = (await get('/api/skills/latest', tok)).body.report;
+  assert.deepEqual(back.recommendedCourses.map((c) => c.courseNumber), [27]);
+});

@@ -116,7 +116,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     if (answers.mirpPractical !== 'Yes, I can attend') reasons.push('Our team will share the practical-day details (place, travel and stay) before you start.');
     const now = new Date(), email = ctx.email || null;
     const doc = { userId, email, ...personal, ...answers, areas: [], method: 'mirp', interests: [], overallPercent: null, overallLevel: null,
-      recommendedCourseNumbers: mirp ? [MIRP_COURSE] : [], recommendedPackage: pkg ? pkg.packageCode : null, packageReasons: reasons, createdAt: now };
+      recommendedCourseNumbers: [MIRP_COURSE], recommendedPackage: pkg ? pkg.packageCode : null, packageReasons: reasons, createdAt: now };
     let r;
     try { r = await SkillAssessment.collection.insertOne(doc); } catch (e) {
       if (e && e.code === 11000) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
@@ -166,7 +166,8 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
   };
   // recommended course numbers → title and fee as they are now (a hidden or deleted course is left out)
   async function coursesFor(d) {
-    const nums = d.recommendedCourseNumbers || [];
+    // MIRP: always the MIRP course (also an assessment saved before the course was on sale)
+    const nums = d.method === 'mirp' ? [MIRP_COURSE] : d.recommendedCourseNumbers || [];
     if (!nums.length) return [];
     const found = await onSale(nums);
     const byN = new Map(found.map((c) => [c.courseNumber, c]));
