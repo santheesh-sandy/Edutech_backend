@@ -19,6 +19,17 @@ export const PROFILE = [
   { code: 'mirpInterest', text: 'Are you interested in doing the Manufacturing Industry Readiness Program (MIRP)?', options: ['Interested', 'Not interested'] },
 ];
 
+// MIRP interested → these questions instead of the rest (career role, interests, work style, technical round);
+// the assessment is then complete and suggests the Silver package with the MIRP course (saved on the assessment by code)
+export const MIRP_COURSE = 27;
+export const MIRP_PACKAGE = 'silver';
+export const MIRP_QUESTIONS = [
+  { code: 'mirpExperience', text: 'Have you worked or trained in a manufacturing plant before?', options: ['Yes, I have worked in one', 'Only an internship or plant visit', 'No, this will be my first time'] },
+  { code: 'mirpRole', text: 'Which manufacturing job interests you most?', options: ['Production and assembly', 'Quality and inspection', 'Maintenance', 'Not sure yet'] },
+  { code: 'mirpPractical', text: 'Can you attend the 3 practical days at a partner manufacturing facility?', options: ['Yes, I can attend', 'Yes, but I need travel and stay details', 'Not sure yet'] },
+  { code: 'mirpStart', text: 'When can you start the program?', options: ['Right away', 'Within a month', 'After my exams or notice period'] },
+];
+
 // how the learner works (not scored): used for study tips in the report and the package suggestion
 export const WORK_STYLE = [
   { code: 'learningStyle', text: 'How do you learn best?', options: ['Watching videos and demos', 'Hands-on labs and projects', 'Reading notes and docs', 'Live classes with a mentor'] },
@@ -233,6 +244,7 @@ export const LEGACY_COUNT = 4;
 export function questionsForBrowser() {
   return {
     profile: PROFILE,
+    mirp: MIRP_QUESTIONS,
     workStyle: WORK_STYLE,
     roles: ROLES.map((r) => ({ role: r.role, title: r.title, icon: r.icon, areas: r.areas })),
     areas: AREAS.map((a) => ({ area: a.area, title: a.title, icon: a.icon, bank: a.questions.length,

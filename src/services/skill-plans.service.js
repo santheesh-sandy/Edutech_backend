@@ -15,7 +15,7 @@ import { PORTAL_COURSE, flagsOff } from '../models/course.model.js';
 import { addEnrollment, hasEnrollment } from '../models/learner-enrollments.js';
 import { nextInvoiceNumber } from './invoice-number.js';
 import { withCoupon } from './coupon-price.js';
-import { PROFILE, WORK_STYLE, TIPS, AREAS, QUALIFICATIONS, GENDERS, MAX_AREAS, DIFFICULTIES, WEIGHT, LEGACY_COUNT, areaOf, roleOf, parseCode, shown, publicQuestion,
+import { PROFILE, MIRP_QUESTIONS, MIRP_COURSE, MIRP_PACKAGE, WORK_STYLE, TIPS, AREAS, QUALIFICATIONS, GENDERS, MAX_AREAS, DIFFICULTIES, WEIGHT, LEGACY_COUNT, areaOf, roleOf, parseCode, shown, publicQuestion,
   questionsForBrowser, perAreaFor, startLevel, pickQuestion } from './assessment-questions.js';
 
 export const PACKAGE_COURSE_BASE = 9000000;   // upiQrPayments.courseNumber of a package payment: 9000000 + sortOrder
@@ -47,6 +47,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
   async function submit(ctx, body = {}) {
     if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
     if (body.attemptId) return finish(ctx, body);
+    if (body.mirp) return finishMirp(ctx, body);
     if (auth && auth.limit && !(await auth.limit('skills:' + ctx.uid, 20, 3600))) throw new ApiError(429, 'Too many attempts. Please try again later.', 'rate_limited');
     // one time only: the report is kept, the assessment is not taken again
     if (await SkillAssessment.exists({ userId: toObjectId(ctx.uid) })) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
@@ -96,6 +97,35 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     await SkillAssessmentAnswer.collection.insertMany(answers.map((a) => ({ assessmentId, userId, area: a.area, questionCode: a.questionCode, chosen: a.chosen, correct: a.correct, createdAt: now })));
     return report({ ...doc, _id: assessmentId }, scoreRows, recommendedCourses);
   }
+  // MIRP interested: personal details, the about-you answers and the MIRP questions finish the assessment (no career role,
+  // interests, work style or technical round); it suggests the Silver package with the MIRP course only
+  async function finishMirp(ctx, body) {
+    if (auth && auth.limit && !(await auth.limit('skills:' + ctx.uid, 20, 3600))) throw new ApiError(429, 'Too many attempts. Please try again later.', 'rate_limited');
+    const userId = toObjectId(ctx.uid);
+    if (await SkillAssessment.exists({ userId })) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
+    const personal = personalOf(body.personal || {}), answers = {};
+    for (const p of [...PROFILE, ...MIRP_QUESTIONS]) {
+      const v = clip((p.code.startsWith('mirp') && p.code !== 'mirpInterest' ? body.mirp : body.profile || {})[p.code], 80);
+      if (!p.options.includes(v)) throw new ApiError(400, 'Please answer: ' + p.text, 'bad_request');
+      answers[p.code] = v;
+    }
+    if (answers.mirpInterest !== 'Interested') throw new ApiError(400, 'The MIRP questions are for learners interested in MIRP.', 'bad_request');
+    const mirp = (await onSale([MIRP_COURSE]))[0], pkg = await packageCard(MIRP_PACKAGE);
+    const reasons = ['You are interested in the Manufacturing Industry Readiness Program (MIRP).'];
+    if (pkg) reasons.push(pkg.name + ' is the first package that includes MIRP: 7 modules, 3 practical days at a partner manufacturing facility and placement support with hiring partners.');
+    if (answers.mirpPractical !== 'Yes, I can attend') reasons.push('Our team will share the practical-day details (place, travel and stay) before you start.');
+    const now = new Date(), email = ctx.email || null;
+    const doc = { userId, email, ...personal, ...answers, areas: [], method: 'mirp', interests: [], overallPercent: null, overallLevel: null,
+      recommendedCourseNumbers: mirp ? [MIRP_COURSE] : [], recommendedPackage: pkg ? pkg.packageCode : null, packageReasons: reasons, createdAt: now };
+    let r;
+    try { r = await SkillAssessment.collection.insertOne(doc); } catch (e) {
+      if (e && e.code === 11000) throw new ApiError(409, 'You have already completed the skill assessment.', 'already_done');
+      throw e;
+    }
+    await SkillAssessmentAttempt.deleteMany({ userId, status: 'open' });
+    const courses = mirp ? [{ courseNumber: MIRP_COURSE, title: mirp.title, area: null, fee: mirp.fee || null, reason: 'The program you are interested in' }] : [];
+    return report({ ...doc, _id: r.insertedId }, [], courses, pkg);
+  }
   // courses of the chosen areas that are on sale, weakest area first; a beginner starts with the area's first courses
   // (only courses on sale count: an area whose first courses are coming soon still gets the next ones)
   async function recommend(scores) {
@@ -123,6 +153,8 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     const out = { id: String(d._id), createdAt: d.createdAt,
       personal: Object.fromEntries(PERSONAL.map((k) => [k, d[k] ?? null])), profile: { stage: d.stage, goal: d.goal, hours: d.hours, mirpInterest: d.mirpInterest || null }, areas: d.areas,
       scores, overallPercent: d.overallPercent, overallLevel: d.overallLevel, recommendedCourses: courses, recommendedPackage: d.recommendedPackage };
+    if (d.method === 'mirp') return { ...out, method: 'mirp', mirp: MIRP_QUESTIONS.map((q) => ({ code: q.code, text: q.text, answer: d[q.code] || null })),
+      packageReasons: d.packageReasons || [], suggestedPackage: pkg };
     if (d.method !== 'adaptive') return out;
     const role = roleOf(d.careerRole);
     return { ...out, method: 'adaptive', careerRole: role ? { role: role.role, title: role.title, icon: role.icon } : null,
@@ -142,12 +174,13 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     const rows = d.method === 'adaptive' ? await SkillAssessmentScore.find({ assessmentId: d._id }).lean() : [];
     return nums.filter((n) => byN.has(n)).map((n) => {
       const c = { courseNumber: n, title: byN.get(n).title, area: areaFor(n), fee: byN.get(n).fee || null };
+      if (d.method === 'mirp') return { ...c, reason: 'The program you are interested in' };
       return d.method === 'adaptive' ? { ...c, reason: reasonFor(c.area, rows, d.interests || []) } : c;
     });
   }
   async function full(d) {
     if (!d) return null;
-    const [rows, courses, pkg] = await Promise.all([SkillAssessmentScore.find({ assessmentId: d._id }).lean(), coursesFor(d), d.method === 'adaptive' ? packageCard(d.recommendedPackage) : null]);
+    const [rows, courses, pkg] = await Promise.all([SkillAssessmentScore.find({ assessmentId: d._id }).lean(), coursesFor(d), d.method === 'adaptive' || d.method === 'mirp' ? packageCard(d.recommendedPackage) : null]);
     return report(d, rows, courses, pkg);
   }
   async function latest(ctx) {

@@ -25,9 +25,11 @@ const skillAssessmentSchema = new mongoose.Schema({
   goal: String,
   hours: String,                  // hours a week for learning
   mirpInterest: String,           // Interested | Not interested (Manufacturing Industry Readiness Program); empty on older assessments
+  // MIRP interested: its 4 questions are asked instead of the rest (method 'mirp': no scores, Silver with the MIRP course)
+  mirpExperience: String, mirpRole: String, mirpPractical: String, mirpStart: String,
   areas: [String],                // skill areas assessed (networking, cyber …), at most 3
   // career role, interests and work style (adaptive assessment; empty on the first, one-shot assessments)
-  method: String,                 // 'adaptive' | missing (one-shot)
+  method: String,                 // 'adaptive' | 'mirp' | missing (one-shot)
   careerRole: String,             // network-engineer … explore
   careerRoleTitle: String,
   interests: [String],            // skill areas the learner is interested in (1–3)

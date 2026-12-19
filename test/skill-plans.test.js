@@ -501,3 +501,38 @@ test('Fee Payment coupon: package Scan QR, package and course online take it; th
   assert.deepEqual([ro.amount, ro.listPrice, ro.couponCode, ro.registration.coupon, ro.registration.discount], [2699, 2999, 'PKG300', 'PKG300', 300]);
   assert.equal((await pay.createOrder(ctx, { registration: reg })).amount, 2999, 'no code: the course fee');
 });
+
+test('MIRP interested: 4 MIRP questions finish the assessment (no technical round) and suggest Silver with the MIRP course only', async () => {
+  await db.collection('courses').updateOne({ courseNumber: 27 }, { $setOnInsert: { courseNumber: 27, title: 'Manufacturing Industry Readiness Program (MIRP)', courseType: 'portal', fee: 4999, packageCodes: ['silver', 'gold', 'platinum'], noCapstones: 1 } }, { upsert: true });
+  await call('/auth/v1/signup', { body: { email: 'mirp@x.test', password: 'Passw0rd1', details: { fullName: 'M' } } });
+  const tok = (await call('/auth/v1/login', { body: { email: 'mirp@x.test', password: 'Passw0rd1' } })).token;
+  const q = await get('/api/skills/questions', tok);
+  assert.deepEqual(q.body.mirp.map((x) => [x.code, x.options.length]), [['mirpExperience', 3], ['mirpRole', 4], ['mirpPractical', 3], ['mirpStart', 3]]);
+  const MIRP = { mirpExperience: 'Only an internship or plant visit', mirpRole: 'Quality and inspection', mirpPractical: 'Yes, but I need travel and stay details', mirpStart: 'Within a month' };
+  const send = (b) => call('/api/skills', { token: tok, body: { personal: PERSONAL, profile: { ...PROFILE, mirpInterest: 'Interested' }, mirp: MIRP, ...b } });
+  assert.equal((await send({ mirp: { ...MIRP, mirpRole: 'Pilot' } })).status, 400, 'answers come from the list');
+  assert.equal((await send({ mirp: { ...MIRP, mirpStart: undefined } })).status, 400, 'every MIRP question is answered');
+  assert.equal((await send({ profile: PROFILE })).status, 400, 'only for learners interested in MIRP');
+  assert.equal(await db.collection('skillAssessments').countDocuments({ email: 'mirp@x.test' }), 0);
+
+  const r = await send({});
+  assert.equal(r.status, 201);
+  assert.equal(r.body.method, 'mirp');
+  assert.deepEqual(r.body.scores, []);
+  assert.deepEqual(r.body.recommendedCourses.map((c) => c.courseNumber), [27], 'the MIRP course only');
+  assert.equal(r.body.recommendedPackage, 'silver');
+  assert.equal(r.body.suggestedPackage.packageCode, 'silver');
+  assert.ok(r.body.packageReasons.length >= 2);
+  assert.deepEqual(r.body.mirp.map((x) => x.answer), Object.values(MIRP));
+  const saved = await db.collection('skillAssessments').findOne({ email: 'mirp@x.test' });
+  assert.deepEqual([saved.method, saved.mirpInterest, saved.mirpExperience, saved.mirpRole, saved.mirpPractical, saved.mirpStart, saved.recommendedPackage],
+    ['mirp', 'Interested', ...Object.values(MIRP), 'silver']);
+  assert.deepEqual([saved.fullName, saved.phone, saved.goal], [PERSONAL.fullName, '9876543210', PROFILE.goal]);
+  assert.deepEqual(saved.recommendedCourseNumbers, [27]);
+  assert.equal(await db.collection('skillAssessmentScores').countDocuments({ assessmentId: saved._id }), 0, 'no technical round');
+  const back = (await get('/api/skills/latest', tok)).body.report;
+  assert.deepEqual([back.method, back.recommendedCourses.map((c) => c.courseNumber), back.suggestedPackage.packageCode, back.mirp[1].answer], ['mirp', [27], 'silver', 'Quality and inspection']);
+  assert.equal((await send({})).status, 409, 'taken once');
+  const adm = (await get('/api/admin/skills-packages', staff)).body.assessments.find((a) => a.email === 'mirp@x.test');
+  assert.deepEqual([adm.method, adm.profile.mirpInterest, adm.mirp[3].answer], ['mirp', 'Interested', 'Within a month']);
+});
