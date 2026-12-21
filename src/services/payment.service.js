@@ -89,7 +89,10 @@ export function createPaymentService({ config, skillPlans }) {
   async function usableOption(opt) {
     if (!opt || !cc.live) return opt;
     const known = await Promise.race([banks().catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 2500))]);
-    return pickOption(opt, known && known.options);
+    const use = pickOption(opt, known && known.options);
+    // cards picked but CCAvenue has no card option for this merchant: say so, instead of a page without cards
+    if (!use && /^OPT(CRDC|DBCRD)$/.test(opt)) throw new ApiError(409, 'Card payment is not switched on yet at CCAvenue. Please pay by UPI or net banking, or WhatsApp 99416 56492.', 'card_off');
+    return use;
   }
   async function request(o, billing, params) {
     if (params && params.payment_option) params = { ...params, payment_option: await usableOption(params.payment_option) };
