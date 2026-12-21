@@ -60,8 +60,10 @@ export function readConfig(env = process.env) {
       workingKey: String(env.CCAVENUE_WORKING_KEY || '').trim(),
       publicUrl: String(env.CCAVENUE_PUBLIC_URL || '').trim().replace(/\/+$/, ''),
       live: env.CCAVENUE_ENV === 'live',
-      // CCAvenue's page in a popup on the portal (needs iframe integration turned on for the merchant account): on | off
-      popup: String(env.CCAVENUE_POPUP || 'on').trim().toLowerCase() !== 'off',
+      // CCAvenue's page in a popup on the portal: only with CCAVENUE_POPUP=on, after CCAvenue has turned iframe checkout on
+      // for the merchant account. Default: the learner goes straight to CCAvenue's own payment page (non-seamless, as in
+      // CCAvenue's integration kit), which needs nothing more than the website address registered for the access code.
+      popup: String(env.CCAVENUE_POPUP || 'off').trim().toLowerCase() === 'on',
       encryption: String(env.CCAVENUE_ENCRYPTION || 'aes-128').trim().toLowerCase(), // aes-128 | aes-256, see payment.service.js
     },
     env,

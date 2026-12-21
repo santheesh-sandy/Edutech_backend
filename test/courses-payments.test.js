@@ -23,6 +23,8 @@ test('CCAvenue local test checkout uses the Vite proxy and preserves explicit an
   assert.equal(local.publicUrl, env.PUBLIC_API_URL);
   assert.equal(local.ccavenue.live, false);
   assert.equal(readConfig({ ...env, CCAVENUE_PUBLIC_URL: 'https://checkout.example.test/' }).ccavenue.publicUrl, 'https://checkout.example.test');
+  assert.equal(readConfig(env).ccavenue.popup, false, 'straight to CCAvenue\'s page unless CCAVENUE_POPUP=on');
+  assert.equal(readConfig({ ...env, CCAVENUE_POPUP: 'on' }).ccavenue.popup, true);
   assert.equal(readConfig({ ...env, PUBLIC_API_URL: 'https://api.example.test' }).ccavenue.publicUrl, '');
   assert.throws(() => readConfig({ ...env, CCAVENUE_PUBLIC_URL: 'https://example.test/path' }), /CCAVENUE_PUBLIC_URL/);
   assert.throws(() => readConfig({ ...env, CCAVENUE_ENV: 'live', CCAVENUE_PUBLIC_URL: ORIGIN }), /CCAVENUE_PUBLIC_URL/);
@@ -35,7 +37,7 @@ before(async () => {
   ({ client } = await connect(mongo.getUri(), 'ingage_test2'));
   config = readConfig({
     JWT_SECRET: 'y'.repeat(40), ALLOWED_ORIGINS: ORIGIN, PUBLIC_API_URL: 'http://127.0.0.1:0', SITE_URL: 'https://site.test',
-    CCAVENUE_MERCHANT_ID: '123456', CCAVENUE_ACCESS_CODE: 'AVTEST00AA00AA', CCAVENUE_WORKING_KEY: WK,
+    CCAVENUE_MERCHANT_ID: '123456', CCAVENUE_ACCESS_CODE: 'AVTEST00AA00AA', CCAVENUE_WORKING_KEY: WK, CCAVENUE_POPUP: 'on',
     AWS_ACCESS_KEY_ID: 'AKIATESTTESTTESTTEST', AWS_SECRET_ACCESS_KEY: 'testsecret/testsecret/testsecret12345678', AWS_S3_BUCKET: 'ingage-lms', AWS_REGION: 'ap-south-1',
   });
   const { app, services } = createApp({ config, mailer: createMailer(config, () => {}), log: () => {} });
@@ -281,8 +283,12 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
   assert.ok(+req.amount > 1, 'fee comes from the course, not the browser');
   assert.equal(req.redirect_url, base + '/api/payments/ccavenue/response');
   assert.equal(req.payment_option, undefined, 'no button chosen: CCAvenue shows every option');
+  // billing fields carry only what CCAvenue's billing page takes
+  const ob = await call('/api/payments/ccavenue/order', { body: { courseNumber: 8, billing: { name: 'Dr. R. Kumar (Jr)', phone: '+91 98765-43210', address: 'No.5, 2nd St; "Anna" Nagar', city: 'Chennai-40', state: 'Tamil Nadu', pinCode: '600 040' } }, token: other.access_token });
+  const rb = Object.fromEntries(new URLSearchParams(decrypt(ob.body.encryptedRequest, WK)));
+  assert.deepEqual([rb.billing_name, rb.billing_tel, rb.billing_address, rb.billing_city, rb.billing_state, rb.billing_zip], ['Dr R Kumar Jr', '9876543210', 'No.5, 2nd St Anna Nagar', 'Chennai', 'Tamil Nadu', '600040']);
   // the button clicked in the portal opens CCAvenue straight on it
-  for (const [m, opt] of [['upi', 'OPTUPI'], ['card', 'OPTCRDC'], ['netbanking', 'OPTNBK'], ['bitcoin', undefined]]) {
+  for (const [m, opt] of [['upi', 'OPTUPI'], ['card', 'OPTCRDC'], ['credit', 'OPTCRDC'], ['debit', 'OPTDBCRD'], ['netbanking', 'OPTNBK'], ['nb', 'OPTNBK'], ['Net Banking', 'OPTNBK'], ['bitcoin', undefined]]) {
     const om = await call('/api/payments/ccavenue/order', { body: { courseNumber: 8, paymentMethod: m }, token: other.access_token });
     assert.equal(Object.fromEntries(new URLSearchParams(decrypt(om.body.encryptedRequest, WK))).payment_option, opt, m);
   }
@@ -343,7 +349,7 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
 
   const saved = await OnlinePayment.findOne({ orderNumber: o.body.orderId }).lean();
   assert.ok(saved.createdAt, 'the order has its date');
-  assert.equal(await OnlinePayment.countDocuments({}), 9, 'course 8, 4 button orders, popup order, 2 coupon orders (% and Admin ₹), tampered order');
+  assert.equal(await OnlinePayment.countDocuments({}), 14, 'course 8, billing order, 8 button orders, popup order, 2 coupon orders (% and Admin ₹), tampered order');
   // now enrolled: the EV videos come with links
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: other.access_token });
   assert.ok(mediaLinks(rows.body.find((x) => x.courseNumber === 8)).length > 0);
@@ -356,6 +362,10 @@ test('CCAvenue: Registration & payment form (no sign-in): price from the program
   assert.equal(o.status, 200);
   const req = Object.fromEntries(new URLSearchParams(decrypt(o.body.encryptedRequest, WK)));
   assert.equal(req.amount, '499.00', 'program price from the server (every Google program is ₹499)');
+  // the Fee Payment form's choice (sent next to the registration) opens CCAvenue on that tab too
+  const od = await call('/api/payments/ccavenue/order', { body: { registration: { name: 'Ravi', email: 'ravi@example.test', phone: '9876543210', college: 'ABC College', course: 'Google Generative AI Program' }, paymentMethod: 'debit' } });
+  assert.equal(Object.fromEntries(new URLSearchParams(decrypt(od.body.encryptedRequest, WK))).payment_option, 'OPTDBCRD');
+  assert.equal(req.payment_option, undefined, 'no choice: every option');
   assert.equal(req.billing_email, 'ravi@example.test');
   const r = await call('/api/payments/ccavenue/response', { form: { encResp: encrypt(new URLSearchParams({ order_id: o.body.orderId, order_status: 'Success', amount: '499.00', currency: 'INR', tracking_id: '1100000009', bank_ref_no: 'UTR123', payment_mode: 'Net Banking' }).toString(), WK) } });
   assert.match(r.headers.get('location'), /payment-success\?order_id=ING.+&kind=registration/);

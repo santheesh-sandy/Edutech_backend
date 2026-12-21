@@ -37,7 +37,37 @@ test('bank list: asks CCAvenue with the access code, keeps it 5 minutes, says pl
   const down = createBankList({ config: cfg('AVAB12', false), fetchImpl: async () => { throw new Error('timeout'); } });
   const d = await down();
   assert.deepEqual([d.live, d.available.length], [false, 0]);
-  assert.match(d.error, /Could not reach CCAvenue/);
+  assert.match(d.error, /Could not check with CCAvenue: timeout/);
   const none = await createBankList({ config: cfg('', false), fetchImpl: ok })();
   assert.match(none.error, /not set up/);
+});
+
+test('CCAvenue answer: the payment types switched on (both answer shapes), and "Invalid Url" is an error, not "no banks"', () => {
+  assert.deepEqual(parseBanks(JSON.stringify(ANSWER)).options.sort(), ['OPTCRDC', 'OPTNBK']);
+  // the shape secure.ccavenue.com sends today
+  const real = [{ payOpt: 'OPTNBK', OPTNBK: JSON.stringify([{ cardName: 'HDFC Bank', cardType: 'NBK', payOptType: 'OPTNBK', status: 'ACTI' }]) },
+    { payOpt: 'OPTUPI', OPTUPI: JSON.stringify([{ cardName: 'UPI', cardType: 'UPI', payOptType: 'OPTUPI', status: 'ACTI' }]) }];
+  const r = parseBanks('processData(' + JSON.stringify(real) + ')');
+  assert.deepEqual(r.options.sort(), ['OPTNBK', 'OPTUPI']);
+  assert.deepEqual(r.available.map((b) => b.name), ['HDFC Bank']);
+  assert.throws(() => parseBanks('processData([{"error":"Invalid Url"}])'), /refused: Invalid Url.*website address/);
+});
+
+test('bank list: tells CCAvenue the registered website (Referer), as a browser on the site would', async () => {
+  let headers = null;
+  const list = createBankList({ config: { siteUrl: 'https://ingageedutech.com/', ccavenue: { accessCode: 'AV1', live: true } },
+    fetchImpl: async (u, o) => { headers = o.headers; return { ok: true, status: 200, text: async () => JSON.stringify(ANSWER) }; } });
+  await list();
+  assert.equal(headers.Referer, 'https://ingageedutech.com/');
+});
+
+test('the tab picked in the portal: kept when CCAvenue has it on, the other card type for a card, else none (all options)', async () => {
+  const { pickOption } = await import('../src/services/ccavenue-banks.js');
+  const on = ['OPTNBK', 'OPTUPI', 'OPTWLT'];
+  assert.equal(pickOption('OPTUPI', on), 'OPTUPI');
+  assert.equal(pickOption('OPTNBK', on), 'OPTNBK');
+  assert.equal(pickOption('OPTDBCRD', on), undefined, 'cards off at CCAvenue: its page shows what it has');
+  assert.equal(pickOption('OPTDBCRD', ['OPTCRDC', 'OPTNBK']), 'OPTCRDC');
+  assert.equal(pickOption('OPTCRDC', []), 'OPTCRDC', 'list unknown: keep the pick');
+  assert.equal(pickOption(undefined, on), undefined);
 });

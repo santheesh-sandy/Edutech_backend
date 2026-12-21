@@ -175,7 +175,15 @@ test('Admin reports: payment errors and a learner\'s details, for staff only', a
   assert.deepEqual(pe.body.data.map((r) => r.stage), ['after-payment'], 'only the last 30 days');
   assert.equal((await call('/api/admin/payment-errors?days=90&source=browser', { method: 'GET', token: staff })).body.data.length, 1);
 
+  // the details given on the forms and in the skill assessment show in Admin too (college, phone, education, package)
+  const enr = await db.collection('users').findOne({ email: 'enr@x.test' });
+  await db.collection('skillAssessments').insertOne({ userId: enr._id, email: 'enr@x.test', fullName: 'Enr', phone: '9876500000', institution: 'PSG College', qualification: 'B.E.', passingYear: 2026, city: 'Coimbatore', createdAt: new Date() });
+  await db.collection('registrationsAndStudents').insertOne({ recordId: 'r1', recordType: 'registration', status: 'verified', email: 'enr@x.test', details: { name: 'Enr', college: 'PSG College of Tech', course: 'IoT', amount: 499, txn: 'T1' }, createdAt: new Date() });
+  await db.collection('learnerSubscriptions').insertOne({ userId: enr._id, email: 'enr@x.test', packageName: 'Silver', packageCode: 'silver', status: 'active', amountPaid: 4999, createdAt: new Date() });
   const d = (await call('/api/admin/learner-detail?email=ENR@x.test', { method: 'GET', token: staff })).body;
+  assert.deepEqual([d.profile.college, d.profile.phone, d.profile.qualification, d.profile.passingYear, d.profile.city], ['PSG College', '9876500000', 'B.E.', '2026', 'Coimbatore']);
+  assert.deepEqual([d.forms[0].type, d.forms[0].details.college, d.forms[0].details.txn], ['registration', 'PSG College of Tech', 'T1']);
+  assert.deepEqual([d.packages[0].packageName, d.packages[0].amountPaid], ['Silver', 4999]);
   assert.equal(d.learner.email, 'enr@x.test'); assert.equal(d.isLinked, true);
   assert.equal(d.enrollments[0].courseNumber, 50); assert.equal(d.enrollments[0].modules.length, 2);
   assert.ok(d.quizzes.some((q) => q.quizKey === 'course1_module2_quiz' && q.questions.length === 5 && q.questions[4].isCorrect === false));

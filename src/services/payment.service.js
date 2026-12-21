@@ -16,7 +16,7 @@ import { logPaymentError } from './payment-errors.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
 import { toObjectId, isObjectIdText } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
-import { createBankList } from './ccavenue-banks.js';
+import { createBankList, pickOption } from './ccavenue-banks.js';
 
 // CCAvenue's encryption, the same as its Node.js integration kit. The kit has two versions and an account uses one of them
 // (CCAVENUE_ENCRYPTION): each has its own address at CCAvenue.
@@ -54,6 +54,10 @@ export const decrypt = (hex, workingKey, version = 'aes-128') => CIPHERS[version
 export const gatewayUrl = ({ live, encryption }) => `https://${live ? 'secure' : 'test'}.ccavenue.com${CIPHERS[encryption].path}?command=initiateTransaction`;
 
 const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+// billing fields with only the characters CCAvenue's billing page takes (integration kit: name/city/state letters and
+// spaces; address letters, numbers, # , ( ) / . - and spaces); anything else is dropped so CCAvenue does not refuse the order
+const only = (v, re, n) => clip(String(v == null ? '' : v).replace(re, ' ').replace(/\s+/g, ' '), n);
+const NAME = /[^A-Za-z ]/g, ADDR = /[^A-Za-z0-9#,()/.\- ]/g;
 const okMail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 320;
 
 // fee of a program or course chosen by name in the registration form: null = not sold online
@@ -66,7 +70,9 @@ async function feeByTitle(title, full) {
 }
 
 // the button the learner clicked, so CCAvenue's page opens straight on it (unknown or none: CCAvenue's full page)
-export const PAY_OPTIONS = { upi: 'OPTUPI', card: 'OPTCRDC', credit: 'OPTCRDC', debit: 'OPTDBCRD', netbanking: 'OPTNBK' };
+//   UPI → OPTUPI · Debit card → OPTDBCRD · Credit card (or just "card") → OPTCRDC · Net banking → OPTNBK
+export const PAY_OPTIONS = { upi: 'OPTUPI', card: 'OPTCRDC', credit: 'OPTCRDC', 'credit card': 'OPTCRDC', debit: 'OPTDBCRD', 'debit card': 'OPTDBCRD',
+  netbanking: 'OPTNBK', 'net banking': 'OPTNBK', nb: 'OPTNBK' };
 const payOption = (m) => PAY_OPTIONS[String(m || '').trim().toLowerCase()];
 
 export function createPaymentService({ config, skillPlans }) {
@@ -78,12 +84,21 @@ export function createPaymentService({ config, skillPlans }) {
   const returnUrl = () => paymentBase() + '/api/payments/ccavenue/response';
 
   const newId = () => 'ING' + Date.now().toString(36).toUpperCase() + randomBytes(3).toString('hex').toUpperCase();
-  function request(o, billing, params) {
+  // the tab the learner picked, only if CCAvenue has it switched on for this merchant (live: its list of payment types,
+  // kept 5 minutes); otherwise none, so CCAvenue opens on the options it has instead of an error
+  async function usableOption(opt) {
+    if (!opt || !cc.live) return opt;
+    const known = await Promise.race([banks().catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 2500))]);
+    return pickOption(opt, known && known.options);
+  }
+  async function request(o, billing, params) {
+    if (params && params.payment_option) params = { ...params, payment_option: await usableOption(params.payment_option) };
     const p = {
       merchant_id: cc.merchantId, order_id: o.orderNumber, currency: 'INR', amount: o.amount.toFixed(2),
       redirect_url: returnUrl(), cancel_url: returnUrl(), language: 'EN',
-      billing_name: clip(billing.name, 60), billing_email: clip(billing.email, 70), billing_tel: String(billing.phone || '').replace(/[^\d+]/g, '').slice(0, 15),
-      billing_address: clip(billing.address, 150), billing_city: clip(billing.city, 30), billing_state: clip(billing.state, 30), billing_zip: clip(billing.pinCode, 15), billing_country: 'India',
+      billing_name: only(billing.name, NAME, 60), billing_email: clip(billing.email, 70), billing_tel: String(billing.phone || '').replace(/\D/g, '').slice(-10),
+      billing_address: only(billing.address, ADDR, 150), billing_city: only(billing.city, NAME, 30), billing_state: only(billing.state, NAME, 30),
+      billing_zip: String(billing.pinCode || '').replace(/\D/g, '').slice(0, 6), billing_country: 'India',
       ...params,
     };
     for (const k of Object.keys(p)) if (p[k] == null) delete p[k]; // optional fields left out
@@ -121,7 +136,7 @@ export function createPaymentService({ config, skillPlans }) {
     if (!o || o.purpose !== 'program') { await logPaymentError({ stage: 'pay-page', status: 404, message: 'Payment link for an unknown order', orderNumber: orderId }); throw new ApiError(404, 'Order not found', 'not_found'); }
     if (o.status !== 'initiated' || Date.now() - new Date(o.createdAt) > 2 * 3600e3) await logPaymentError({ stage: 'pay-page', status: 410, message: 'Payment link opened after it expired (order ' + o.status + ')', orderNumber: o.orderNumber, email: o.email, amount: o.amount });
     if (o.status !== 'initiated' || Date.now() - new Date(o.createdAt) > 2 * 3600e3) throw new ApiError(410, 'This payment link has expired. Please register again.', 'expired');
-    const r = request(o, o.registration || {}, { merchant_param1: 'program', merchant_param3: String((o.registration || {}).college || '').slice(0, 100) });
+    const r = await request(o, o.registration || {}, { merchant_param1: 'program', merchant_param3: String((o.registration || {}).college || '').slice(0, 100) });
     const esc = (v) => String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Secure payment</title></head>'
       + '<body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 16px"><p>Taking you to CCAvenue secure payment for ₹' + esc(o.amount) + '…</p>'
@@ -139,7 +154,7 @@ export function createPaymentService({ config, skillPlans }) {
   }
   async function makeOrder(ctx, body = {}) {
     if (!ready()) throw new ApiError(503, 'Online payment is not set up yet. Please use Scan QR & pay.', 'payments_off');
-    if (body.registration && typeof body.registration === 'object') return createRegistrationOrder(ctx, body.registration);
+    if (body.registration && typeof body.registration === 'object') return createRegistrationOrder(ctx, { ...body.registration, paymentMethod: body.registration.paymentMethod || body.paymentMethod });
     if (body.packageCode) return createPackageOrder(ctx, body);
     const { courseNumber, billing = {} } = body;
     if (!ctx.uid) throw new ApiError(401, 'Please log in to pay', 'no_session');
