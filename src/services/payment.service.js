@@ -91,7 +91,15 @@ export function createPaymentService({ config, skillPlans }) {
     const known = await Promise.race([banks().catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 2500))]);
     const use = pickOption(opt, known && known.options);
     // cards picked but CCAvenue has no card option for this merchant: say so, instead of a page without cards
-    if (!use && /^OPT(CRDC|DBCRD)$/.test(opt)) throw new ApiError(409, 'Card payment is not switched on yet at CCAvenue. Please pay by UPI or net banking, or WhatsApp 99416 56492.', 'card_off');
+    // Cards picked, but CCAvenue has not activated Credit Card / Debit Card on this merchant account: its payment options
+    // (getJsonData) list no OPTCRDC / OPTDBCRD, and an order asking for them fails on CCAvenue with error 10003. Only
+    // CCAvenue can switch cards on; then this passes by itself. Admin → payment errors gets the exact reason.
+    if (!use && /^OPT(CRDC|DBCRD)$/.test(opt)) {
+      const why = 'CCAvenue has not activated ' + (opt === 'OPTCRDC' ? 'Credit Card' : 'Debit Card') + ' on our merchant account: its active payment options are ' +
+        (known.options.join(', ') || 'none') + ' (no OPTCRDC / OPTDBCRD), and a card order fails there with error 10003. Ask CCAvenue support to activate Credit Card and Debit Card.';
+      await logPaymentError({ stage: 'checkout', status: 409, message: why, details: { code: 'card_off', paymentOption: opt, activeOptions: known.options } }).catch(() => {});
+      throw new ApiError(409, 'Card payment is not available yet: CCAvenue has not activated cards on our account. Please pay by UPI or net banking, or WhatsApp 99416 56492.', 'card_off');
+    }
     return use;
   }
   async function request(o, billing, params) {
