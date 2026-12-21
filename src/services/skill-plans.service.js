@@ -433,7 +433,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     if (q.creditFrom && !(await holdCredit(q.creditFrom, subId))) q = quote(p);
     // a coupon typed on the Fee Payment form (only codes for every course work on a package)
     let cp;
-    try { cp = await withCoupon(body.couponCode, q.amount, { percentCodes: config.coupons || {}, minFee: config.minFee || 1 }); } catch (e) { await releaseCredit(subId); throw e; }
+    try { cp = await withCoupon(body.couponCode, q.amount, { packageCode: p.packageCode, percentCodes: config.coupons || {}, minFee: config.minFee || 1 }); } catch (e) { await releaseCredit(subId); throw e; }
     let qr;
     try {
       qr = await QrPayment.create({ userId: uid, email: ctx.email, courseNumber: PACKAGE_COURSE_BASE + (p.sortOrder || 0), courseTitle: p.name + ' package',

@@ -3,5 +3,17 @@
   "couponCode": "INGAGEEDUTECH",
   "discountAmount": 100,
   "message": "Coupon applied: ₹100 instant discount active!"
+ },
+ {
+  "couponCode": "MIRPDECEMBERLAUNCH",
+  "discountAmount": 0,
+  "fixedPrice": 2500,
+  "courseNumbers": [
+   27
+  ],
+  "packageCodes": [
+   "silver"
+  ],
+  "message": "MIRP December launch offer applied: pay ₹2,500 only!"
  }
 ]

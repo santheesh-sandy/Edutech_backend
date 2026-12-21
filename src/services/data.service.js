@@ -15,6 +15,7 @@ import { ApiError } from '../utils/api-error.js';
 import { checkPageAddress, newCoursePage } from './course-page.js';
 import { guardEnrollments } from './enrollment-guard.js';
 import { createCoursePurge } from './course-purge.js';
+import { eraseAccounts, ACCOUNT_KINDS } from './account-erase.js';
 
 const PAYMENT_COLUMNS = 'id,email,courseNumber,courseTitle,amount,upiReference,billing,status,decisionNote,submittedAt,decidedAt';
 // per table: the fields of a GET answer (unless ?fields= asks for fewer), the fields sent back after a change, the date
@@ -252,9 +253,15 @@ export function createDataService({ courses, skillPlans, s3 }) {
       if (!(await pol.remove(ctx))) throw new ApiError(403, 'Not allowed to delete', '42501');
       if (!userF.length) throw new ApiError(400, 'DELETE requires a WHERE clause', '21000');
       const gone = readF === null ? [] : await loadDocs(table, await Model.find(all([readF, ...userF])).lean(), b.columns);
-      // a course is not removed from "courses": its content is erased and a deleted marker stays (course-purge.js)
+      // a course: erased with its content; a built-in course keeps a small deleted marker (course-purge.js)
       if (gone.length && table === 'site_courses') await coursePurge.purge(await Model.find({ _id: { $in: gone.map((d) => d._id) } }).lean(), ctx.uid);
-      else if (gone.length) await Model.deleteMany({ _id: { $in: gone.map((d) => d._id) } });
+      else if (gone.length) {
+        // a deleted student or user: their account and everything stored for it is erased too (account-erase.js)
+        const accounts = table === 'hub_records'
+          ? (await Model.find({ _id: { $in: gone.map((d) => d._id) }, recordType: { $in: ACCOUNT_KINDS } }, { email: 1 }).lean()).map((d) => d.email) : [];
+        await Model.deleteMany({ _id: { $in: gone.map((d) => d._id) } });
+        if (accounts.length) await eraseAccounts(accounts, { byUserId: ctx.uid });
+      }
       if (gone.length && table === 'learner_state') { await removeProgressParts(gone.map((d) => d.userId)); await removeEnrollments(gone.map((d) => d.userId)); }
       if (b.returning) rows = gone.map((d) => toRow(table, d, b.columns));
     } else throw new ApiError(400, 'Unknown action', 'PGRST100');

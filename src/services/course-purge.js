@@ -1,7 +1,8 @@
 // Admin → Courses → "Delete forever" (DELETE /rest/v1/course-catalog { ids }): the course and everything that belongs
 // to it is erased, in every place it is stored:
-//   courses                   the course document becomes a small "deleted" marker (courseNumber, isDeleted, dates),
-//                             so every browser that still has a copy of the course drops it
+//   courses                   the course document is deleted. A built-in course (its outline is also in the portal's
+//                             code) becomes a small "deleted" marker (courseNumber, isDeleted, dates) instead, so the
+//                             portal does not show it again from its code
 //   courseModules, courseLessons, courseQuizQuestions, courseCapstoneProjects   all its parts
 //   courseFileUploads         the upload records of the files Admin uploaded for it, and those files in Amazon S3
 //   courseMediaFiles (GridFS) its files under c<courseNumber>/
@@ -28,6 +29,8 @@ export function createCoursePurge({ s3 } = {}) {
     const files = await removeFiles(nums);
     const now = new Date().toISOString();
     for (const d of docs) {
+      // a course added in Admin: the document goes too (browsers drop a course the server no longer lists)
+      if (!d.isBuiltIn) { await Course.collection.deleteOne({ _id: d._id }); continue; }
       const unset = Object.fromEntries(Object.keys(d).filter((k) => !MARKER.includes(k)).map((k) => [k, '']));
       await Course.collection.updateOne({ _id: d._id }, { $unset: unset });
       await Course.collection.updateOne({ _id: d._id }, { $set: { isDeleted: true, deletedForever: true, updatedAt: now, ...(uid ? { updatedBy: uid } : {}) } });

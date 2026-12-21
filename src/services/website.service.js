@@ -3,6 +3,7 @@
 // Page texts and policies are not here: they are JSON files in the frontend (src/mocks).
 import { Course, CourseModule, CourseLesson, CourseCapstone, JobOpening, Hackathon, SearchEntry, findCoupon } from '../models/index.js';
 import { PAGE_ONLY_TYPES, PORTAL_COURSE, flagsOff } from '../models/course.model.js';
+import { couponKey } from '../models/coupon.model.js';
 import { ApiError } from '../utils/api-error.js';
 
 const ACTIVE = { isActive: { $ne: false } };
@@ -153,18 +154,20 @@ export function createWebsiteService({ auth, config, courseService }) {
   }
 
   // course (optional): the course the code is typed for; a code limited to other courses is refused for it.
-  // forPackage: typed for a yearly package (the Fee Payment form): only codes for every course work there.
+  // forPackage: typed for a yearly package (the Fee Payment form): true, or the packageCode (a code limited to some
+  // packages works only for those; without the packageCode only codes for every course and package work).
   // A % code of PAYMENT_COUPONS (.env) gives { couponCode, percentOff } (the payment applies it too).
   async function coupon(code, ip, course, forPackage) {
     if (!(await auth.limit('coupon:' + (ip || ''), 20, 300))) throw new ApiError(429, 'Too many tries. Please wait a few minutes.', 'rate_limited');
-    const k = text(code, 40).toUpperCase(), pct = ((config && config.coupons) || {})[k];
+    const k = couponKey(code), pct = ((config && config.coupons) || {})[k];
     const minFee = (config && config.minFee) || 1; // the lowest a payment goes, as the payment works it out
     if (pct) return { couponCode: k, percentOff: pct, minFee };
-    const n = Number(course), c = await findCoupon(k, Number.isInteger(n) && n > 0 ? n : undefined);
+    const n = Number(course), pkg = typeof forPackage === 'string' && forPackage ? forPackage : undefined;
+    const c = await findCoupon(k, pkg ? undefined : Number.isInteger(n) && n > 0 ? n : undefined, pkg);
     if (!c) throw new ApiError(404, 'Invalid coupon code. Please try again.', 'invalid_coupon');
-    if (c.notForCourse) throw new ApiError(400, forPackage ? 'This coupon code is not valid for packages.' : 'This coupon code is not valid for this course.', 'coupon_not_for_course');
-    const { courseNumbers, ...out } = c;
-    return courseNumbers && courseNumbers.length ? { ...out, courseNumbers, minFee } : { ...out, minFee };
+    if (c.notForCourse) throw new ApiError(400, forPackage ? 'This coupon code is not valid for this package.' : 'This coupon code is not valid for this course.', 'coupon_not_for_course');
+    const { courseNumbers, packageCodes, fixedPrice, ...out } = c;
+    return { ...out, ...(courseNumbers && courseNumbers.length ? { courseNumbers } : {}), ...(packageCodes && packageCodes.length ? { packageCodes } : {}), ...(fixedPrice > 0 ? { fixedPrice } : {}), minFee };
   }
 
   return { courses, course, jobs, hackathons, search, coupon };

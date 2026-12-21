@@ -124,6 +124,19 @@ test('a coupon can be limited to some courses (e.g. a MIRP-only code): other cou
   assert.equal((await call('/api/website/coupons/ingageedutech?course=27')).body.data.discountAmount, 100, 'a code for every course still works');
 });
 
+test('MIRPDECEMBERLAUNCH (from data/website/coupons.json): ₹2,500 for MIRP and the Silver package only; spaces and capitals do not matter', async () => {
+  const c = await call('/api/website/coupons/' + encodeURIComponent('MIRP December Launch') + '?course=27');
+  assert.equal(c.status, 200);
+  assert.deepEqual([c.body.data.couponCode, c.body.data.fixedPrice, c.body.data.courseNumbers, c.body.data.packageCodes], ['MIRPDECEMBERLAUNCH', 2500, [27], ['silver']]);
+  assert.equal((await call('/api/website/coupons/MIRPDECEMBERLAUNCH?course=1')).status, 400, 'other courses');
+  assert.equal((await call('/api/website/coupons/mirpdecemberlaunch?for=package&package=silver')).body.data.fixedPrice, 2500);
+  assert.equal((await call('/api/website/coupons/MIRPDECEMBERLAUNCH?for=package&package=gold')).status, 400, 'other packages');
+  assert.equal((await call('/api/website/coupons/MIRPDECEMBERLAUNCH?for=package')).status, 400, 'a package without its code');
+  const { withCoupon } = await import('../src/services/coupon-price.js');
+  assert.deepEqual(await withCoupon('mirp december launch', 4999, { courseNumber: 27 }), { amount: 2500, couponCode: 'MIRPDECEMBERLAUNCH', discount: 2499 });
+  assert.equal((await withCoupon('MIRPDECEMBERLAUNCH', 1999, { packageCode: 'silver' })).amount, 1999, 'never more than the price without it');
+});
+
 test('unchanged answers are not sent again', async () => {
   const a = await call('/api/website/hackathons');
   assert.match(a.headers.get('cache-control'), /max-age=60/);
@@ -260,6 +273,19 @@ test('Delete forever erases the course with its modules, lessons, quiz, capstone
   assert.deepEqual([left.isDeleted, left.title, left.slug, left.moduleCount], [true, undefined, undefined, undefined], 'only a deleted marker stays');
   const row = (await call('/rest/v1/course-catalog?courseNumber=11')).body;
   assert.deepEqual(row, [{ courseNumber: 11, content: { deletedForever: true }, isDeleted: true }], 'browsers learn it is deleted and drop their copies');
+});
+
+test('Delete forever on a course added in Admin removes its document too, with its modules and lessons', async () => {
+  const cookie = await login('boss8@example.test', true);
+  const { default: mongoose } = await import('mongoose');
+  const db = mongoose.connection.db;
+  const _id = (await db.collection('courses').insertOne({ courseNumber: 4321, title: 'Admin course', courseType: 'portal', isBuiltIn: false })).insertedId;
+  await db.collection('courseModules').insertOne({ courseId: _id, courseNumber: 4321, moduleNumber: 1, title: 'M1' });
+  await db.collection('courseLessons').insertOne({ courseId: _id, courseNumber: 4321, lessonNumber: 1, title: 'L1' });
+  assert.equal((await call('/rest/v1/course-catalog', { method: 'DELETE', body: { ids: [4321] }, cookie })).status, 200);
+  assert.equal(await db.collection('courses').countDocuments({ courseNumber: 4321 }), 0, 'no marker: the course document is gone');
+  assert.deepEqual(await Promise.all(['courseModules', 'courseLessons'].map((n) => db.collection(n).countDocuments({ courseId: _id }))), [0, 0]);
+  assert.deepEqual((await call('/rest/v1/course-catalog?courseNumber=4321')).body, []);
 });
 
 test('a course hidden with 1 (as the seed stores flags) is left out of the menu, lists and its page; 0 is shown', async () => {

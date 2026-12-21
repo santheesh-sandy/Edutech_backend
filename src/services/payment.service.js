@@ -170,7 +170,7 @@ export function createPaymentService({ config, skillPlans }) {
     const courses = await skillPlans.pickCourses(toObjectId(ctx.uid), body.courses, p);
     const q = await skillPlans.quoteFor(toObjectId(ctx.uid), p); // full price − the credit of a package bought before
     // then a coupon typed on the Fee Payment form (only codes for every course work on a package)
-    const cp = await withCoupon(body.couponCode, q.amount, { percentCodes: config.coupons, minFee: config.minFee });
+    const cp = await withCoupon(body.couponCode, q.amount, { packageCode: p.packageCode, percentCodes: config.coupons, minFee: config.minFee });
     const billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
     const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, creditApplied: q.creditApplied, creditFrom: q.creditFrom, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
       amount: cp.amount, listPrice: p.price, couponCode: cp.couponCode, couponDiscount: cp.discount || undefined, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, billing, status: 'initiated', createdAt: new Date() };

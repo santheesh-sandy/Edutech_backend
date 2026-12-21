@@ -435,3 +435,42 @@ test('removed APIs stay removed: one address for each thing, only what the pages
   for (const [method, path] of gone) assert.equal((await call(path, { method, body: method === 'GET' ? undefined : {}, token: admin.access_token })).status, 404, path);
   for (const path of ['/api/forms/types', '/api/forms/stats']) assert.equal((await call(path, { method: 'GET', token: admin.access_token })).status, 404, path);
 });
+
+test('Admin deletes a student: the account and all its data are erased, payments and staff accounts are kept', async () => {
+  const email = 'gone@example.test';
+  await signup(email); const g = await login(email); const uid = new ObjectId(g.user.id), by = { userId: uid };
+  const now = new Date();
+  await db.collection('learnerProfiles').updateOne(by, { $set: { email, fullName: 'Gone' } }, { upsert: true });
+  await db.collection('learnerProgress').updateOne(by, { $set: { lmsData: {} } }, { upsert: true });
+  await db.collection('learnerEnrollments').insertOne({ userId: uid, courseNumber: 3, amountPaid: 0 });
+  await db.collection('learnerModuleProgress').insertOne({ userId: uid, courseNumber: 3 });
+  for (const c of ['learnerQuizResults', 'learnerCertificates', 'learnerResumes', 'learnerQuestions', 'learnerJobApplications', 'learnerSubscriptions',
+    'skillAssessments', 'skillAssessmentScores', 'skillAssessmentAnswers', 'skillAssessmentAttempts']) await db.collection(c).insertOne({ userId: uid, createdAt: now });
+  await db.collection('upiQrPayments').insertOne({ userId: uid, email, courseNumber: 3, amount: 499, upiReference: '999988887777', status: 'approved', submittedAt: now });
+  const rows = await put('career-records', [
+    { recordType: 'student', status: 'active', isDeleted: false, details: { email: 'Gone@Example.test', code: 'ING-9' } },
+    { recordType: 'user', status: 'active', isDeleted: false, details: { email } },
+    { recordType: 'user', status: 'active', isDeleted: false, details: { email: 'admin@example.test' } },
+    { recordType: 'registration', status: 'pending', isDeleted: false, details: { email: 'reg@example.test', name: 'R' } },
+  ], admin.access_token);
+  assert.equal(rows.status, 200);
+  const list = (await get('career-records?fields=recordId,recordType,email&limit=1000', admin.access_token)).body.data;
+  const id = (k, e) => list.find((r) => r.recordType === k && r.email === e).recordId;
+
+  assert.equal((await del('career-records', { ids: [id('student', email)] }, admin.access_token)).status, 200);
+  assert.equal(await db.collection('users').countDocuments({ email }), 0, 'the login account is gone');
+  assert.equal((await call('/auth/v1/login', { body: { email, password: 'Passw0rd1' } })).status, 400, 'they cannot sign in');
+  for (const c of ['loginSessions', 'learnerProfiles', 'learnerProgress', 'learnerEnrollments', 'learnerModuleProgress', 'learnerQuizResults', 'learnerCertificates',
+    'learnerResumes', 'learnerQuestions', 'learnerJobApplications', 'learnerSubscriptions', 'skillAssessments', 'skillAssessmentScores', 'skillAssessmentAnswers', 'skillAssessmentAttempts']) {
+    assert.equal(await db.collection(c).countDocuments(by), 0, c + ' is erased');
+  }
+  assert.equal(await db.collection('registrationsAndStudents').countDocuments({ email, recordType: { $in: ['student', 'user'] } }), 0, 'its user row goes too');
+  assert.equal(await db.collection('upiQrPayments').countDocuments(by), 1, 'payment records are kept');
+
+  // a staff member's row: the row goes, the staff account stays
+  assert.equal((await del('career-records', { ids: [id('user', 'admin@example.test')] }, admin.access_token)).status, 200);
+  assert.equal(await db.collection('users').countDocuments({ email: 'admin@example.test' }), 1, 'staff accounts are never erased here');
+  // a registration is erased, not moved to a bin
+  assert.equal((await del('career-records', { ids: [id('registration', 'reg@example.test')] }, admin.access_token)).status, 200);
+  assert.equal(await db.collection('registrationsAndStudents').countDocuments({ email: 'reg@example.test' }), 0);
+});

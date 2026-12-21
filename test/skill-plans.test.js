@@ -462,7 +462,7 @@ test('Fee Payment coupon: package Scan QR, package and course online take it; th
   const qr = (couponCode, utr) => call('/api/packages/qr', { body: { packageCode: 'silver', courses: [15], upiReference: utr, couponCode }, token: cp });
   assert.equal((await qr('NOPE', '700000000101')).body.code, 'invalid_coupon');
   const only = await qr('only27', '700000000102');
-  assert.deepEqual([only.status, only.body.message], [400, 'This coupon code is not valid for packages.']);
+  assert.deepEqual([only.status, only.body.message], [400, 'This coupon code is not valid for this package.']);
   assert.equal(await db.collection('upiQrPayments').countDocuments({ email: 'cp@x.test' }), 0, 'nothing saved with a wrong code');
   const ok = await qr('pkg300', '700000000103');
   assert.equal(ok.status, 201);
@@ -472,10 +472,20 @@ test('Fee Payment coupon: package Scan QR, package and course online take it; th
   assert.deepEqual([sub.amountPaid, sub.couponCode, sub.couponDiscount], [4699, 'PKG300', 300]);
   assert.deepEqual([ok.body.subscription.amountPaid, ok.body.subscription.couponCode], [4699, 'PKG300']);
 
+  // MIRP December launch: a fixed price of ₹2,500 for the Silver package (typed with spaces too), refused for Gold
+  await db.collection('discountCoupons').insertOne({ couponCode: 'MIRPDECEMBERLAUNCH', discountAmount: 0, fixedPrice: 2500, courseNumbers: [27], packageCodes: ['silver'], isActive: true });
+  const mp = await newLearner('mp@x.test');
+  const gold = await call('/api/packages/qr', { body: { packageCode: 'gold', courses: [15], upiReference: '700000000104', couponCode: 'MIRPDECEMBERLAUNCH' }, token: mp });
+  assert.deepEqual([gold.status, gold.body.message], [400, 'This coupon code is not valid for this package.']);
+  const silver = await call('/api/packages/qr', { body: { packageCode: 'silver', courses: [15], upiReference: '700000000105', couponCode: 'MIRP December Launch' }, token: mp });
+  assert.equal(silver.status, 201);
+  const mq = await db.collection('upiQrPayments').findOne({ upiReference: '700000000105' });
+  assert.deepEqual([mq.amount, mq.listPrice, mq.couponCode, mq.couponDiscount], [2500, 4999, 'MIRPDECEMBERLAUNCH', 2499]);
+
   // the check the form makes before paying: % codes too, and a course-only code is refused for a package
   const pct = await get('/api/website/coupons/ingage10');
   assert.deepEqual([pct.body.data.couponCode, pct.body.data.percentOff], ['INGAGE10', 10]);
-  assert.equal((await get('/api/website/coupons/ONLY27?for=package')).body.message, 'This coupon code is not valid for packages.');
+  assert.equal((await get('/api/website/coupons/ONLY27?for=package')).body.message, 'This coupon code is not valid for this package.');
   assert.equal((await get('/api/website/coupons/PKG300?for=package')).body.data.discountAmount, 300);
 
   // online (CCAvenue): a package with a % code, and a course registration with ₹ off; the paid answer keeps the code
