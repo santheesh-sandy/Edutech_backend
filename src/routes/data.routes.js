@@ -20,21 +20,19 @@ export function dataRoutes(r, { services, json }) {
   r.patch('/rest/v1/mentor-questions/:id', json, D.change('doubts'));
   r.delete('/rest/v1/mentor-questions', json, D.remove('doubts'));
 
-  // Scan QR & pay: learners send the UTR, staff approve or reject
-  r.get('/rest/v1/payment-requests', D.read('payment_requests'));
-  r.post('/rest/v1/payment-requests', json, D.add('payment_requests'));
-  r.patch('/rest/v1/payment-requests/:id', json, D.change('payment_requests'));
-
-  // registrations, colleges, students, users, batches: the public forms add, staff do the rest
-  r.get('/rest/v1/career-records', D.read('hub_records'));
-  r.post('/rest/v1/career-records', json, D.add('hub_records'));
-  r.put('/rest/v1/career-records', json, D.save('hub_records'));
-  r.delete('/rest/v1/career-records', json, D.remove('hub_records'));
+  // lists staff keep in Admin (a student reads their own record; colleges register with POST /api/college-registrations)
+  for (const [path, table] of [['student-records', 'student_records'], ['college-registrations', 'college_registrations'], ['course-batches', 'course_batches']]) {
+    r.get('/rest/v1/' + path, D.read(table));
+    r.post('/rest/v1/' + path, json, D.add(table));
+    r.put('/rest/v1/' + path, json, D.save(table));
+    r.delete('/rest/v1/' + path, json, D.remove(table));
+  }
 
   r.get('/rest/v1/course-catalog', D.courseCatalog);
   r.put('/rest/v1/course-catalog', json, D.save('site_courses'));                // Admin → Courses (staff only)
   r.delete('/rest/v1/course-catalog', json, D.remove('site_courses'));           // Delete forever: course + its content (services/course-purge.js)
 
   r.get('/rest/v1/login-accounts', D.loginAccounts);                             // Admin → Users (staff only)
+  r.delete('/rest/v1/login-accounts', json, D.eraseAccounts);                    // Admin → Learners / Users → Delete: { emails: [ … ] }
   r.post('/rest/v1/confirm-password-setup', D.confirmPasswordSetup);             // a student set the invite password
 }

@@ -115,8 +115,9 @@ const items = [
     req('Doubts (staff)', 'GET', '/rest/v1/mentor-questions?sort=-askedAt&limit=20', { headers: bearer('staffToken'), tests: [status(200)] }),
     req('Answer the doubt (staff)', 'PATCH', '/rest/v1/mentor-questions/{{questionNumber}}', { headers: bearer('staffToken'), body: { answerText: 'File → Fabrication outputs → Gerbers.' }, tests: [status(200)] }),
     req('Delete the doubt (staff)', 'DELETE', '/rest/v1/mentor-questions', { headers: bearer('staffToken'), body: { ids: ['{{questionNumber}}'] }, tests: [status(200)] }),
-    req('Registrations (staff)', 'GET', '/rest/v1/career-records?recordType=registration&limit=50', { headers: bearer('staffToken'), tests: [status(200)] }),
-    req('QR payments (staff)', 'GET', '/rest/v1/payment-requests?sort=-submittedAt&limit=50', { headers: bearer('staffToken'), tests: [status(200)] }),
+    req('Student records (staff)', 'GET', '/rest/v1/student-records?sort=-createdAt&limit=50', { headers: bearer('staffToken'), tests: [status(200)] }),
+    req('College registrations (staff)', 'GET', '/rest/v1/college-registrations?sort=-createdAt&limit=50', { headers: bearer('staffToken'), tests: [status(200)] }),
+    req('Batches (staff)', 'GET', '/rest/v1/course-batches?sort=-createdAt&limit=50', { headers: bearer('staffToken'), tests: [status(200)] }),
     req('All accounts (staff)', 'GET', '/rest/v1/login-accounts', { headers: bearer('staffToken'), tests: [status(200)] }),
   ]),
 

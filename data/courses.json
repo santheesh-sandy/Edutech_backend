@@ -217,10 +217,10 @@
       "correctOption": 0
      }
     ],
-    "qid": "m1q",
-    "evid": "m1ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m1q",
+    "explanationVideoCode": "m1ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m2",
@@ -342,10 +342,10 @@
       "correctOption": 1
      }
     ],
-    "qid": "m2q",
-    "evid": "m2ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m2q",
+    "explanationVideoCode": "m2ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m3",
@@ -458,10 +458,10 @@
       "correctOption": 2
      }
     ],
-    "qid": "m3q",
-    "evid": "m3ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m3q",
+    "explanationVideoCode": "m3ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m4",
@@ -556,10 +556,10 @@
       "correctOption": 3
      }
     ],
-    "qid": "m4q",
-    "evid": "m4ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m4q",
+    "explanationVideoCode": "m4ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m5",
@@ -681,10 +681,10 @@
       "correctOption": 0
      }
     ],
-    "qid": "m5q",
-    "evid": "m5ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m5q",
+    "explanationVideoCode": "m5ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m6",
@@ -815,10 +815,10 @@
       "correctOption": 1
      }
     ],
-    "qid": "m6q",
-    "evid": "m6ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m6q",
+    "explanationVideoCode": "m6ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m7",
@@ -931,10 +931,10 @@
       "correctOption": 2
      }
     ],
-    "qid": "m7q",
-    "evid": "m7ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m7q",
+    "explanationVideoCode": "m7ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m8",
@@ -1047,10 +1047,10 @@
       "correctOption": 3
      }
     ],
-    "qid": "m8q",
-    "evid": "m8ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m8q",
+    "explanationVideoCode": "m8ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    },
    {
     "moduleCode": "m9",
@@ -1145,10 +1145,10 @@
       "correctOption": 0
      }
     ],
-    "qid": "m9q",
-    "evid": "m9ev",
-    "ev": "",
-    "pmk": 60
+    "quizCode": "m9q",
+    "explanationVideoCode": "m9ev",
+    "explanationVideoUrl": "",
+    "passMarkPercent": 60
    }
   ],
   "capstoneProjects": [
@@ -23464,7 +23464,7 @@
    "Quality",
    "Measurement"
   ],
-  "tech": [
+  "toolsCovered": [
    "Vernier calipers",
    "Micrometers",
    "Engineering drawings",
@@ -23474,15 +23474,15 @@
    "SOPs",
    "PPE"
   ],
-  "why": "Manufacturing plants need entry-level people who can measure, follow SOPs, spot defects and work safely from day one. MIRP builds exactly those skills in 10 days and proves them with a weighted skill scorecard that employers can read.",
-  "apps": [
+  "industryRelevance": "Manufacturing plants need entry-level people who can measure, follow SOPs, spot defects and work safely from day one. MIRP builds exactly those skills in 10 days and proves them with a weighted skill scorecard that employers can read.",
+  "applicationAreas": [
    "Measuring and inspecting machined parts against drawings",
    "Assembling components with the right tools, fasteners and torque",
    "Finding defects and containing suspect parts",
    "Keeping the shop floor safe and organised with PPE and 5S",
    "Reporting problems and handing over a shift clearly"
   ],
-  "biz": "Automotive, auto-component and precision-engineering plants lose time and money when new joiners need months of training. A MIRP candidate already knows tolerances, measurement, assembly discipline, quality checks and safety, so the plant gets a productive trainee faster and with fewer defects.",
+  "businessUse": "Automotive, auto-component and precision-engineering plants lose time and money when new joiners need months of training. A MIRP candidate already knows tolerances, measurement, assembly discipline, quality checks and safety, so the plant gets a productive trainee faster and with fewer defects.",
   "jobRoles": [
    "Production Trainee",
    "Quality Inspector (Trainee)",

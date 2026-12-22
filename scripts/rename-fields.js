@@ -2,12 +2,13 @@
 // again (a document that already has the new names is not touched). The portal's own short names: portal/public/api-names.js
 //   courses        program.modules[].desc → description; the hackathon row (999998): kind, list → listType, hackathons
 //   websiteSearchEntries  desc → description
+//                  iv, mat, ov, biz … and the modules' ev, shq, pmk … → introVideoUrl, courseMaterials … (COURSE_NAMES, MODULE_NAMES)
 //   users          extraDetails removed; sign-up answers in it fill empty fields of the learner's profile
 //   learnerProgress  lmsData: lq, apps, cds … → lessonQuizResults, jobApplications, certificateDates …
 //                    quiz keys in lessonQuizResults / lessonQuizAttempts: m3q, c6_m2q → course1_module3_quiz, course6_module2_quiz
 //   ccavenuePayments   created_at, decided_at, billing.zip / co / gstin → createdAt, completedAt, pinCode / companyName / gstNumber
 import { isDeepStrictEqual } from 'node:util';
-import { Course, SearchEntry, User, LearnerProfile, LearnerProgress, OnlinePayment } from '../src/models/index.js';
+import { Course, CourseModule, SearchEntry, User, LearnerProfile, LearnerProgress, OnlinePayment } from '../src/models/index.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 // rename({ old: 'new' }, { old: change for its value }) → a function that gives a copy of an object with the new names
@@ -69,11 +70,36 @@ async function removeExtraDetails() {
   return n;
 }
 
+// Admin → Courses: the names in portal/public/api-names.js (which still reads the old ones)
+export const COURSE_NAMES = {
+  iv: 'introVideoUrl', mat: 'courseMaterials', mv: 'moduleExplanationVideos', ov: 'introduction', biz: 'businessUse', tech: 'toolsCovered', why: 'industryRelevance',
+  apps: 'applicationAreas', plc: 'placementSupport', rm: 'isRemoved', rmHid: 'wasHiddenBeforeRemoval',
+};
+export const MODULE_NAMES = {
+  exercise: 'explanation', ev: 'explanationVideoUrl', evt: 'explanationVideoTitle', evd: 'explanationVideoDuration', evid: 'explanationVideoCode', qid: 'quizCode',
+  pmk: 'passMarkPercent', shq: 'shuffleQuestions', sho: 'shuffleOptions',
+};
+export async function renameCourseFields({ apply = true, log = () => {} } = {}) {
+  let n = 0;
+  for (const [M, names] of [[Course, COURSE_NAMES], [CourseModule, MODULE_NAMES]]) {
+    for (const [from, to] of Object.entries(names)) {
+      const old = { [from]: { $exists: true } }, c = await M.collection.countDocuments(old);
+      if (!c) continue;
+      n += c; log(`rename   ${M.collection.collectionName}.${from} → ${to} (${c})`);
+      if (!apply) continue;
+      await M.collection.updateMany({ ...old, [to]: { $exists: false } }, { $rename: { [from]: to } });
+      await M.collection.updateMany(old, { $unset: { [from]: '' } }); // saved with the new name already: that one counts
+    }
+  }
+  return n;
+}
+
 export async function renameFields() {
   const r = await SearchEntry.collection.updateMany({ desc: { $exists: true } }, { $rename: { desc: 'description' } });
   return {
     coursePages: await convert(Course, { 'program.modules.desc': { $exists: true } }, (c) => ({ ...c, program: { ...c.program, modules: c.program.modules.map(rename({ desc: 'description' })) } })),
     hackathonRow: await convert(Course, { courseNumber: 999998, kind: 'hackathons' }, hackathonRow),
+    courseFields: await renameCourseFields(),
     websiteSearchEntries: r.modifiedCount,
     accounts: await removeExtraDetails(),
     learnerProgress: await convert(LearnerProgress, {}, (p) => ({ ...p, lmsData: lmsData(p.lmsData) })),

@@ -1,6 +1,6 @@
 # InGage EduTech — Backend (ingage-backend)
 
-The API for the InGage website and learning portal: accounts, courses and S3 videos, CCAvenue and QR payments, forms,
+The API for the InGage website and learning portal: accounts, courses and S3 videos, CCAvenue payments, forms,
 files and the chatbot. Node.js + Express + MongoDB (Mongoose). The website is a separate project: **ingage-frontend**.
 
 ## Run on your PC
@@ -15,7 +15,8 @@ files and the chatbot. Node.js + Express + MongoDB (Mongoose). The website is a 
 | `npm run dev` / `npm start` | backend with / without auto-restart |
 | `npm run setup:local` | fill the MongoDB on this PC (127.0.0.1:27017): indexes, courses, website content. Ignores the database in `.env` |
 | `npm run dev:local` | backend using the MongoDB on this PC |
-| `npm run merge:programs` | list old copies of the Google programs in `registrationsAndStudents` (`-- --apply` backs them up and removes them, `-- --local` uses this computer's MongoDB) |
+| `npm run tidy:db` | puts an existing database in order: runs `split:records`, gives old short field names their full names, removes leftovers of deleted accounts (payments always stay), fixes indexes, drops empty unused collections and works out broken links again. Shows what it would do; `-- --apply` does it. Safe to run again |
+| `npm run split:records` | once: move the old mixed `registrationsAndStudents` collection into `studentRecords`, `collegeRegistrations` and `courseBatches`. Shows what it would do; `-- --apply` copies (the old collection stays as a backup). `npm run setup` does this too |
 | `npm run seed:website` | add missing website content to the database in `.env` (`-- --force` overwrites edits) |
 | `npm test` | API tests (temporary in-memory MongoDB) |
 | `npm run setup` | indexes, courses, website content (and `--admin you@…`) |
@@ -29,7 +30,7 @@ Deploying: `deploy/README.md`. Structure: STRUCTURE.md. Endpoints: API.md.
 # InGage EduTech backend (Node.js + Express + MongoDB / Mongoose)
 
 The website and the learning portal call this server for everything: accounts, courses and their S3 videos, progress,
-payments (CCAvenue + Scan QR & pay), uploaded files and the AI chat.
+payments (CCAvenue), uploaded files and the AI chat.
 
 - **API.md**: every endpoint, who may call it, request and response.
 - **API-KEYS.md**: every key and setting, and where to get it.

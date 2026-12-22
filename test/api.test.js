@@ -175,25 +175,15 @@ test('learner_state: enrolments saved per learner', async () => {
   assert.equal(s.status, 200);
   const r0 = await get('learning-progress?mine=true', alice.access_token);
   assert.deepEqual(r0.body.data[0].enrollments, [], 'self-enrolment refused');
-  // Scan QR & pay → staff approve → the course may be added
-  const payment = { courseNumber: 1, amount: 499, upiReference: '555500001111', billing: { name: 'Alice' } };
-  assert.equal((await post('payment-requests', payment, alice.access_token)).status, 400, 'no such course');
+  // paid online (CCAvenue) → the course may be added
   await db.collection('courses').insertOne({ courseNumber: 1, title: 'IT Network', courseType: 'portal' });
-  const pr = await post('payment-requests', payment, alice.access_token);
-  assert.equal(pr.status, 200);
-  const { id: prId, submittedAt, ...sentBack } = pr.body.data;
-  assert.ok(submittedAt);
-  assert.deepEqual(sentBack, { courseNumber: 1, courseTitle: 'IT Network', amount: 499, upiReference: '555500001111', status: 'pending', decidedAt: null });
-  assert.equal((await get('payment-requests?mine=true', alice.access_token)).body.data[0].email, 'alice@example.test', 'the server knows who pays');
-  const ok = await patch('payment-requests/' + prId, { status: 'approved' }, admin.access_token);
-  assert.equal(ok.status, 200);
-  assert.equal(ok.body.data.status, 'approved'); assert.ok(ok.body.data.decidedAt);
+  await db.collection('ccavenuePayments').insertOne({ orderNumber: 'INGALICE1', purpose: 'course', userId: new ObjectId(alice.user.id), email: 'alice@example.test', courseNumber: 1, amount: 499, status: 'paid' });
   await db.collection('courses').deleteOne({ courseNumber: 1 });
   const s2 = await put('learning-progress', { enrollments: [{ courseNumber: 1, transactionId: 'T1', amountPaid: 1, completedLessons: ['a'] }, { courseNumber: 2 }], lmsData: { x: 1 } }, alice.access_token);
   assert.equal(s2.status, 200);
   const r = await get('learning-progress?mine=true', alice.access_token);
   assert.deepEqual(r.body.data[0].enrollments.map((e) => e.courseNumber), [1], 'paid course kept, unpaid course 2 dropped');
-  assert.equal(r.body.data[0].enrollments[0].amountPaid, 499, 'amount comes from the approved payment, not the browser');
+  assert.equal(r.body.data[0].enrollments[0].amountPaid, 499, 'amount comes from the payment, not the browser');
   // progress is the learner's; payment details stay as the server has them
   await put('learning-progress', { enrollments: [{ courseNumber: 1, amountPaid: 0, paymentMethod: 'free', completedLessons: ['a', 'b'] }] }, alice.access_token);
   const r2 = await get('learning-progress?mine=true', alice.access_token);
@@ -234,65 +224,56 @@ test('site_courses: everyone reads, only staff write', async () => {
   assert.deepEqual((await get('course-catalog?courseNumber=8')).body, []);
 });
 
-test('payment_requests: UTR once, one pending per course, staff decide', async () => {
-  await db.collection('courses').insertMany([3, 4].map((courseNumber) => ({ courseNumber, title: 'IoT ' + courseNumber, courseType: 'portal' })));
-  const v = { courseNumber: 3, amount: 4999, upiReference: '123456789012', billing: { name: 'Alice' } };
-  assert.equal((await post('payment-requests', v, alice.access_token)).status, 200);
-  const dupUtr = await post('payment-requests', { ...v, courseNumber: 4 }, alice.access_token);
-  assert.equal(dupUtr.status, 409); assert.equal(dupUtr.body.message, 'This UTR has already been submitted.');
-  const second = await post('payment-requests', { ...v, upiReference: '123456789013' }, alice.access_token);
-  assert.equal(second.status, 409); assert.match(second.body.message, /already have a payment under verification/);
-  // the old request format (a database instruction around the data) is refused
-  assert.equal((await post('payment-requests', { action: 'insert', filters: [], values: v, returning: true }, alice.access_token)).status, 400);
-  const badUtr = await post('payment-requests', { ...v, upiReference: '12' }, alice.access_token);
-  assert.equal(badUtr.status, 400);
-  const selfApprove = await post('payment-requests', { ...v, upiReference: '999999999999', status: 'approved' }, alice.access_token);
-  assert.equal(selfApprove.status, 403);
-  const list = await get('payment-requests?courseNumber=3&sort=-submittedAt&limit=1000', admin.access_token);
-  assert.equal(list.body.data.length, 1);
-  const dec = await patch('payment-requests/' + list.body.data[0].id, { status: 'approved' }, admin.access_token);
-  assert.equal(dec.status, 200);
-  assert.equal((await patch('payment-requests/' + list.body.data[0].id, { status: 'pending' }, alice.access_token)).status, 403);
-  assert.equal((await patch('payment-requests/nonsense', { status: 'approved' }, admin.access_token)).status, 404);
-  assert.equal((await get('payment-requests?since=' + new Date(Date.now() + 60000).toISOString(), admin.access_token)).body.data.length, 0);
-  assert.equal((await get('payment-requests?since=2020-01-01&fields=id', admin.access_token)).body.data.length, 2);
-  for (const wrong of ['nope=1', 'limit=x', 'since=x', 'courseNumber[$ne]=1', 'fields=passwordHash', 'sort=nope', 'limit=1&limit=2']) assert.equal((await get('payment-requests?' + wrong, admin.access_token)).status, 400, wrong);
-  await db.collection('courses').deleteMany({ courseNumber: { $in: [3, 4] } });
-  const bobs = await get('payment-requests', bob.access_token);
-  assert.deepEqual(bobs.body.data, []);
+test('student records: staff keep them, a student reads their own, one record per email', async () => {
+  const one = { fullName: 'Bob', email: ' Bob@Example.test ', courses: ['Data Analytics'], coursePayments: [{ courseTitle: 'Data Analytics', amount: 3000, hacked: 1 }], notes: 'Morning batch' };
+  for (const t of [undefined, alice.access_token]) assert.ok([401, 403].includes((await post('student-records', one, t)).status), 'nobody gives themselves a course');
+  const first = await post('student-records', { ...one, studentCode: 'ING-000007' }, admin.access_token);
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.deepEqual(first.body.data, { studentCode: 'ING-000007', email: 'bob@example.test', status: 'active' });
+  const dup = await post('student-records', { ...one }, admin.access_token);
+  assert.deepEqual([dup.status, dup.body.message], [409, 'A student with this email is already in the list.']);
+  const next = await post('student-records', { fullName: 'Cara', email: 'cara@example.test' }, admin.access_token);
+  const cara = next.body.data.studentCode;
+  assert.match(cara, /^ING-\d{6}$/); assert.ok(cara > 'ING-000007', 'the series goes on after a typed code');
+  assert.equal((await post('student-records', { fullName: 'X', email: 'nope' }, admin.access_token)).status, 400);
+  assert.equal((await post('student-records', { fullName: 'X', email: 'x@y.test', role: 'admin' }, admin.access_token)).status, 400, 'only the known fields');
+  assert.equal((await put('student-records', [{ studentCode: cara, email: 'bob@example.test' }], admin.access_token)).status, 409);
+  assert.equal((await put('student-records', [{ studentCode: cara, city: 'Chennai' }], admin.access_token)).status, 200);
+  assert.equal((await put('student-records', [{ studentCode: 'ING-000007', courses: ['Everything'] }], bob.access_token)).status, 403);
+
+  assert.deepEqual((await get('student-records')).body.data, [], 'visitors read nothing here');
+  assert.deepEqual((await get('student-records', alice.access_token)).body.data, []);
+  const mine = (await get('student-records?mine=true&limit=1', bob.access_token)).body.data;
+  assert.deepEqual([mine[0].studentCode, mine[0].coursePayments], ['ING-000007', [{ courseTitle: 'Data Analytics', amount: 3000 }]]);
+  assert.equal((await get('student-records?sort=-createdAt&offset=0&limit=1000', admin.access_token)).body.data.length, 2);
+  for (const wrong of ['nope=1', 'limit=x', 'since=x', 'email[$ne]=1', 'fields=passwordHash', 'sort=nope', 'limit=1&limit=2']) assert.equal((await get('student-records?' + wrong, admin.access_token)).status, 400, wrong);
+  assert.equal((await get('student-records?since=' + new Date(Date.now() + 60000).toISOString(), admin.access_token)).body.data.length, 0);
+
+  // the student sets a password → kept on their record
+  assert.equal((await call('/rest/v1/confirm-password-setup', { token: bob.access_token })).body.data, 1);
+  assert.equal((await db.collection('studentRecords').findOne({ email: 'bob@example.test' })).loginMethod, 'password');
+  assert.equal((await del('student-records', { ids: [cara] }, alice.access_token)).status, 403);
+  assert.equal((await del('student-records', { ids: [cara] }, admin.access_token)).status, 200);
 });
 
-test('hub_records: public forms, own student record, staff all', async () => {
-  const form = await post('career-records', { recordType: 'registration', details: { name: 'Bob', email: 'Bob@Example.test', course: 'Data Analytics', amount: 3000 } });
-  assert.equal(form.status, 200);
-  const sneaky = await post('career-records', { recordType: 'student', status: 'active', details: { email: 'x@y.z' } });
-  assert.equal(sneaky.status, 403);
-  const staffRows = await put('career-records', [
-    { recordType: 'batch', status: 'open', isDeleted: false, details: { batch: 'Morning', course: 'Data Analytics' } },
-    { recordType: 'student', status: 'active', isDeleted: false, details: { code: 'ING-000001', email: 'bob@example.test', courses: ['Data Analytics'] } },
-  ], admin.access_token);
-  assert.equal(staffRows.status, 200);
-  const anon = await get('career-records?fields=recordType,details');
-  assert.deepEqual(anon.body.data, [], 'visitors read nothing here');
-  const prog = await post('career-records', { recordType: 'course', status: 'active', details: { title: 'X', price: 1 } }, admin.access_token);
-  assert.equal(prog.status, 400, 'programs are kept in courses only');
-  const mine = await get('career-records?recordType=student&mine=true&limit=1', bob.access_token);
-  assert.equal(mine.body.data[0].details.code, 'ING-000001');
-  const notMine = await get('career-records?recordType=student', alice.access_token);
-  assert.deepEqual(notMine.body.data, []);
-  const all = await get('career-records?fields=recordId,recordType,status,email&sort=-createdAt&offset=0&limit=1000', admin.access_token);
-  assert.equal(all.body.data.length, 3);
-  const reg = all.body.data.find((r) => r.recordType === 'registration');
-  assert.equal(reg.email, 'bob@example.test', 'email worked out from details.email');
-  // a registration left "invited" by the old invite step; the student sets a password → hub_password_set: it is Verified,
-  // with the date saved (no "Invited" / "Password created" statuses any more)
-  await put('career-records', [{ recordId: reg.recordId, recordType: 'registration', status: 'invited', isDeleted: false, details: { name: 'Bob', email: 'bob@example.test' } }], admin.access_token);
-  const n = await call('/rest/v1/confirm-password-setup', { token: bob.access_token });
-  assert.equal(n.body.data, 1);
-  const after = await get('career-records?recordId=' + reg.recordId, admin.access_token);
-  assert.equal(after.body.data[0].status, 'verified');
-  assert.match(after.body.data[0].details.passwordAt, /^\d{4}-/);
-  assert.equal((await del('career-records', { ids: [reg.recordId] }, alice.access_token)).status, 403);
+test('college registrations and batches: staff only, with their own fields', async () => {
+  const c = await post('college-registrations', { collegeName: 'ABC College', collegeEmail: 'Office@ABC.test', contactPersonName: 'Dr. Rao', departments: 'CSE' }, admin.access_token);
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const id = c.body.data.registrationNumber;
+  assert.match(id, /^CR-\d{4}-\d{5}$/); assert.equal(c.body.data.status, 'new');
+  assert.equal((await put('college-registrations', [{ registrationNumber: id, status: 'scheduled', webinarDate: '2027-01-10' }], admin.access_token)).status, 200);
+  assert.equal((await put('college-registrations', [{ registrationNumber: id, status: 'nonsense' }], admin.access_token)).status, 400);
+  const row = (await get('college-registrations', admin.access_token)).body.data[0];
+  assert.deepEqual([row.collegeEmail, row.departments, row.status, row.webinarDate], ['office@abc.test', 'CSE', 'scheduled', '2027-01-10']);
+  const b = await post('course-batches', { batchName: 'Morning', courseTitle: 'Data Analytics', capacity: 50 }, admin.access_token);
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.match(b.body.data.batchCode, /^BAT-\d{5}$/);
+  for (const path of ['college-registrations', 'course-batches']) {
+    assert.deepEqual((await get(path)).body.data, []); assert.deepEqual((await get(path, alice.access_token)).body.data, []);
+    assert.equal((await post(path, { batchName: 'x' }, alice.access_token)).status, path === 'course-batches' ? 403 : 400);
+  }
+  assert.equal((await del('college-registrations', { ids: [id] }, admin.access_token)).status, 200);
+  assert.equal(await db.collection('collegeRegistrations').countDocuments(), 0);
 });
 
 test('learner dashboard uses the signed-in user and ignores supplied identity', async () => {
@@ -301,17 +282,14 @@ test('learner dashboard uses the signed-in user and ignores supplied identity', 
   const result = await call(path, { method: 'GET', token: alice.access_token });
   assert.equal(result.status, 200);
   assert.match(result.headers.get('cache-control'), /no-store/);
-  const { profile, progress, payments, student } = result.body.data;
+  const { profile, progress, student } = result.body.data;
   assert.equal(profile.fullName, (await get('learner-profiles', alice.access_token)).body.data[0].fullName);
   assert.deepEqual(progress?.enrollments, (await get('learning-progress', alice.access_token)).body.data[0]?.enrollments);
-  const ownPayments = await get('payment-requests?fields=id', alice.access_token);
-  assert.deepEqual(payments.map((p) => p.id).sort(), ownPayments.body.data.map((p) => p.id).sort());
-  if (student) assert.equal(student.details.email, alice.user.email);
+  assert.equal(student, null, 'no student record of someone else');
   const other = await call(path, { method: 'GET', token: admin.access_token });
   assert.equal(other.status, 200);
-  assert.deepEqual(other.body.data.payments, []);
   const invited = await call(path, { method: 'GET', token: bob.access_token });
-  assert.equal(invited.body.data.student.details.email, bob.user.email);
+  assert.equal(invited.body.data.student.studentCode, 'ING-000007');
 });
 
 test('staff dashboard checks current membership and keeps learner avatars private', async () => {
@@ -322,13 +300,13 @@ test('staff dashboard checks current membership and keeps learner avatars privat
   assert.equal(result.status, 200);
   assert.match(result.headers.get('cache-control'), /no-store/);
   const data = result.body.data;
-  assert.ok(data.staff.some((p) => p.userId === admin.user.id));
+  assert.ok(data.staff.some((p) => p.userId === admin.user.id && p.email === 'admin@example.test'), 'the portal keeps staff emails out of Learners');
   assert.ok(data.profiles.some((p) => p.userId === alice.user.id));
   assert.ok(data.profiles.every((p) => !('profilePhoto' in p)));
   // The earlier mentor test deleted its question. Compare with the current staff view.
   const questions = await get('mentor-questions?fields=questionNumber', admin.access_token);
   assert.deepEqual(data.questions.map((x) => x.questionNumber).sort(), questions.body.data.map((x) => x.questionNumber).sort());
-  assert.ok(data.payments.length && data.progress.length);
+  assert.ok(Array.isArray(data.payments) && data.students.length && data.progress.length);
   assert.equal((await get('login-accounts', alice.access_token)).status, 403);
 });
 
@@ -426,7 +404,7 @@ test('security: a new password signs out other devices, keeps this one', async (
 test('removed APIs stay removed: one address for each thing, only what the pages use', async () => {
   const gone = [
     ['GET', '/api/website/menu'], ['GET', '/api/payments/config'], ['GET', '/auth/v1/settings'], ['POST', '/auth/v1/token?grant_type=password'],
-    ['GET', '/rest/v1/site_courses'], ['POST', '/rest/v1/profiles'], ['POST', '/rest/v1/staff'], ['POST', '/rest/v1/rpc/is_staff'], ['POST', '/rest/v1/rpc/check-staff-access'], ['POST', '/rest/v1/rpc/login-accounts'],
+    ['GET', '/rest/v1/career-records'], ['GET', '/rest/v1/payment-requests'], ['GET', '/rest/v1/site_courses'], ['POST', '/rest/v1/profiles'], ['POST', '/rest/v1/staff'], ['POST', '/rest/v1/rpc/is_staff'], ['POST', '/rest/v1/rpc/check-staff-access'], ['POST', '/rest/v1/rpc/login-accounts'],
     ['POST', '/rest/v1/learner-profiles'], ['POST', '/rest/v1/learning-progress'], ['POST', '/rest/v1/course-catalog'],
     ['POST', '/functions/v1/chat'], ['GET', '/api/admin/ping'], ['GET', '/api/courses/2'], ['GET', '/api/payments/ING1'],
     ['GET', '/api/payments'], ['GET', '/api/forms'], ['GET', '/api/forms/64b000000000000000000001'], ['PATCH', '/api/forms/64b000000000000000000001'], ['GET', '/api/forms/64b000000000000000000001/attachment'],
@@ -446,31 +424,26 @@ test('Admin deletes a student: the account and all its data are erased, payments
   await db.collection('learnerModuleProgress').insertOne({ userId: uid, courseNumber: 3 });
   for (const c of ['learnerQuizResults', 'learnerCertificates', 'learnerResumes', 'learnerQuestions', 'learnerJobApplications', 'learnerSubscriptions',
     'skillAssessments', 'skillAssessmentScores', 'skillAssessmentAnswers', 'skillAssessmentAttempts']) await db.collection(c).insertOne({ userId: uid, createdAt: now });
-  await db.collection('upiQrPayments').insertOne({ userId: uid, email, courseNumber: 3, amount: 499, upiReference: '999988887777', status: 'approved', submittedAt: now });
-  const rows = await put('career-records', [
-    { recordType: 'student', status: 'active', isDeleted: false, details: { email: 'Gone@Example.test', code: 'ING-9' } },
-    { recordType: 'user', status: 'active', isDeleted: false, details: { email } },
-    { recordType: 'user', status: 'active', isDeleted: false, details: { email: 'admin@example.test' } },
-    { recordType: 'registration', status: 'pending', isDeleted: false, details: { email: 'reg@example.test', name: 'R' } },
-  ], admin.access_token);
-  assert.equal(rows.status, 200);
-  const list = (await get('career-records?fields=recordId,recordType,email&limit=1000', admin.access_token)).body.data;
-  const id = (k, e) => list.find((r) => r.recordType === k && r.email === e).recordId;
+  await db.collection('ccavenuePayments').insertOne({ orderNumber: 'INGGONE1', userId: uid, email, courseNumber: 3, amount: 499, status: 'paid' });
+  await post('student-records', { fullName: 'Gone', email: 'Gone@Example.test' }, admin.access_token);
 
-  assert.equal((await del('career-records', { ids: [id('student', email)] }, admin.access_token)).status, 200);
+  assert.equal((await del('login-accounts', { emails: [email] }, alice.access_token)).status, 403, 'staff only');
+  assert.equal((await del('login-accounts', { emails: [{ $ne: null }] }, admin.access_token)).status, 400);
+  const done = await del('login-accounts', { emails: [email, 'admin@example.test'] }, admin.access_token);
+  assert.deepEqual([done.status, done.body.data], [200, { erased: [email], kept: ['admin@example.test'] }], 'staff accounts are never erased here');
   assert.equal(await db.collection('users').countDocuments({ email }), 0, 'the login account is gone');
   assert.equal((await call('/auth/v1/login', { body: { email, password: 'Passw0rd1' } })).status, 400, 'they cannot sign in');
   for (const c of ['loginSessions', 'learnerProfiles', 'learnerProgress', 'learnerEnrollments', 'learnerModuleProgress', 'learnerQuizResults', 'learnerCertificates',
     'learnerResumes', 'learnerQuestions', 'learnerJobApplications', 'learnerSubscriptions', 'skillAssessments', 'skillAssessmentScores', 'skillAssessmentAnswers', 'skillAssessmentAttempts']) {
     assert.equal(await db.collection(c).countDocuments(by), 0, c + ' is erased');
   }
-  assert.equal(await db.collection('registrationsAndStudents').countDocuments({ email, recordType: { $in: ['student', 'user'] } }), 0, 'its user row goes too');
-  assert.equal(await db.collection('upiQrPayments').countDocuments(by), 1, 'payment records are kept');
+  assert.equal(await db.collection('studentRecords').countDocuments({ email }), 0, 'their student record goes too');
+  assert.equal(await db.collection('ccavenuePayments').countDocuments(by), 1, 'payment records are kept');
+  assert.equal(await db.collection('users').countDocuments({ email: 'admin@example.test' }), 1);
 
-  // a staff member's row: the row goes, the staff account stays
-  assert.equal((await del('career-records', { ids: [id('user', 'admin@example.test')] }, admin.access_token)).status, 200);
-  assert.equal(await db.collection('users').countDocuments({ email: 'admin@example.test' }), 1, 'staff accounts are never erased here');
-  // a registration is erased, not moved to a bin
-  assert.equal((await del('career-records', { ids: [id('registration', 'reg@example.test')] }, admin.access_token)).status, 200);
-  assert.equal(await db.collection('registrationsAndStudents').countDocuments({ email: 'reg@example.test' }), 0);
+  // deleting the student record erases the account as well
+  await signup(email); await login(email);
+  const rec = await post('student-records', { fullName: 'Gone', email }, admin.access_token);
+  assert.equal((await del('student-records', { ids: [rec.body.data.studentCode] }, admin.access_token)).status, 200);
+  assert.equal(await db.collection('users').countDocuments({ email }), 0);
 });

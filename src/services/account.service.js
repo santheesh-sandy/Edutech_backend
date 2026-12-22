@@ -1,20 +1,24 @@
-// Sign-in accounts for the portal: GET /rest/v1/login-accounts and POST /rest/v1/confirm-password-setup
-import { User, LearnerProfile, StaffMember, CareerHubRecord } from '../models/index.js';
+// Sign-in accounts for the portal: GET / DELETE /rest/v1/login-accounts and POST /rest/v1/confirm-password-setup
+import { User, LearnerProfile, StaffMember, StudentRecord } from '../models/index.js';
 import { ApiError } from '../utils/api-error.js';
 import { iso } from '../utils/helpers.js';
+import { eraseAccounts } from './account-erase.js';
 
 export function createAccountService() {
   return {
-    // a student saved a password: the date is kept on their records (Admin → Students / Users show "Has login").
-    // A registration's status stays Verified (the old "Invited" / "Password created" steps are gone: those become Verified).
+    // a student saved a password: kept on their student record (Admin → Learners shows "Has login")
     confirmPasswordSetup: async (ctx) => {
       if (!ctx.uid || !ctx.email) return 0;
-      const at = new Date().toISOString();
-      const a = await CareerHubRecord.updateMany({ recordType: 'registration', email: ctx.email, isDeleted: false, status: { $in: ['verified', 'invited', 'password'] } },
-        { $set: { status: 'verified', 'details.passwordAt': at, updatedAt: new Date() } });
-      await CareerHubRecord.updateMany({ recordType: { $in: ['student', 'user'] }, email: ctx.email, isDeleted: false },
-        { $set: { 'details.loginMethod': 'password', 'details.passwordAt': at, updatedAt: new Date() } });
-      return a.modifiedCount;
+      const now = new Date();
+      return (await StudentRecord.updateMany({ email: ctx.email }, { $set: { loginMethod: 'password', passwordSetAt: now, updatedAt: now } })).modifiedCount;
+    },
+
+    // Admin → Learners / Users → Delete: { emails } → { erased, kept } (staff accounts are always kept)
+    eraseAccounts: async (ctx, body) => {
+      if (!(await ctx.isStaff())) throw new ApiError(403, 'staff only', '42501');
+      const emails = body && body.emails;
+      if (!Array.isArray(emails) || !emails.length || emails.length > 500 || !emails.every((e) => typeof e === 'string' && e.trim())) throw new ApiError(400, 'Send the emails to delete: { "emails": [ … ] }', 'bad_request');
+      return eraseAccounts(emails, { byUserId: ctx.uid });
     },
 
     // Admin → Users: every sign-in account (no passwords). Staff only.

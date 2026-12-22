@@ -9,8 +9,7 @@ import { createMailer } from '../src/services/mail.service.js';
 import { encrypt, decrypt, gatewayUrl, createPaymentService } from '../src/services/payment.service.js';
 import { seedCourses } from '../scripts/seed-courses.js';
 import { seedWebsite } from '../scripts/seed-website.js';
-import { mergePrograms } from '../scripts/merge-programs.js';
-import { LearnerProgress, StaffMember, OnlinePayment, Course, CareerHubRecord, PaymentError, LearnerEnrollment, Coupon } from '../src/models/index.js';
+import { LearnerProgress, StaffMember, OnlinePayment, Course, StudentRecord, PaymentError, LearnerEnrollment, Coupon } from '../src/models/index.js';
 import { toObjectId } from '../src/utils/ids.js';
 import jwt from 'jsonwebtoken';
 import { financialYear, nextInvoiceNumber } from '../src/services/invoice-number.js';
@@ -355,7 +354,7 @@ test('CCAvenue: order, then a paid response enrols the learner once', async () =
   assert.ok(mediaLinks(rows.body.find((x) => x.courseNumber === 8)).length > 0);
 });
 
-test('CCAvenue: Registration & payment form (no sign-in): price from the program, registration saved when paid', async () => {
+test('CCAvenue: Registration & payment form (no sign-in): price from the program; the course opens by itself when paid', async () => {
   const bad = await call('/api/payments/ccavenue/order', { body: { registration: { name: 'Ravi', email: 'ravi@example.test', phone: '9876543210', college: 'ABC College', course: 'Some Unknown Program' } } });
   assert.equal(bad.status, 400, 'a program that is not sold online is refused');
   const o = await call('/api/payments/ccavenue/order', { body: { registration: { name: 'Ravi', email: 'Ravi@Example.test', phone: '9876543210', college: 'ABC College', course: 'Google Generative AI Program' }, amount: 1 } });
@@ -369,16 +368,70 @@ test('CCAvenue: Registration & payment form (no sign-in): price from the program
   assert.equal(req.billing_email, 'ravi@example.test');
   const r = await call('/api/payments/ccavenue/response', { form: { encResp: encrypt(new URLSearchParams({ order_id: o.body.orderId, order_status: 'Success', amount: '499.00', currency: 'INR', tracking_id: '1100000009', bank_ref_no: 'UTR123', payment_mode: 'Net Banking' }).toString(), WK) } });
   assert.match(r.headers.get('location'), /payment-success\?order_id=ING.+&kind=registration/);
-  const reg = await CareerHubRecord.findOne({ recordType: 'registration', email: 'ravi@example.test' }).lean();
-  assert.equal(reg.status, 'pending');
-  assert.equal(reg.details.transactionId, '1100000009'); assert.equal(reg.details.paymentGateway, 'CCAvenue (test)'); assert.equal(reg.details.course, 'Google Generative AI Program');
+  // a Google program: on the student record (the learner's My programs), with what was paid
+  const reg = await StudentRecord.findOne({ email: 'ravi@example.test' }).lean();
+  assert.match(reg.studentCode, /^ING-\d{6}$/);
+  assert.deepEqual([reg.fullName, reg.college, reg.origin, reg.courses, reg.coursePayments.map((p) => [p.courseTitle, p.amount, p.orderNumber])],
+    ['Ravi', 'ABC College', 'Fee payment', ['Google Generative AI Program'], [['Google Generative AI Program', 499, o.body.orderId]]]);
+  assert.ok((await OnlinePayment.findOne({ orderNumber: o.body.orderId }).lean()).accessOpenedAt);
 });
 
-test('CCAvenue off: clear message, QR still offered', async () => {
+test('Fee Payment form, portal course: opens at once for the payer; before an account exists it opens at the first sign-in', async () => {
+  const c = await Course.findOne({ courseNumber: 8 }).lean();
+  const form = (email, token) => call('/api/payments/ccavenue/order', { token, body: { registration: { name: 'Fee Payer', email, phone: '9876543210', course: c.title }, billing: { address: '1 Main Street', city: 'Chennai', state: 'Tamil Nadu', pinCode: '600001', companyName: 'ABC Pvt Ltd', gstNumber: '33ABCDE1234F1Z5', extra: 'x' } } });
+  const answer = (o, order_status = 'Success') => call('/api/payments/ccavenue/response', { form: { encResp: encrypt(new URLSearchParams({ order_id: o.body.orderId, order_status, amount: o.body.amount.toFixed(2), currency: 'INR', tracking_id: 'FP' + o.body.orderId.slice(-6), payment_mode: 'UPI' }).toString(), WK) } });
+  const signup = async (email) => { await call('/auth/v1/signup', { body: { email, password: 'Passw0rd1', details: { fullName: 'Fee Payer' } } }); return (await call('/auth/v1/login', { body: { email, password: 'Passw0rd1' } })).body; };
+  const mine = async (token) => ((await call('/rest/v1/learner-dashboard', { method: 'GET', token })).body.data.progress || { enrollments: [] }).enrollments;
+  const courses = (email) => StudentRecord.findOne({ email }).lean().then((s) => s && s.courses);
+
+  // 1. the payer has an account with that email: enrolled the moment CCAvenue confirms, invoice included
+  const a = await signup('fee1@example.test'), o1 = await form('Fee1@example.test');
+  await answer(o1, 'Failure');
+  assert.equal((await mine(a.access_token)).length, 0, 'a failed payment opens nothing');
+  assert.equal(await courses('fee1@example.test'), null);
+  const o2 = await form('fee1@example.test');
+  await answer(o2); await answer(o2);
+  const e = await LearnerEnrollment.find({ userId: toObjectId(a.user.id) }).lean();
+  assert.deepEqual(e.map((x) => [x.courseNumber, x.amountPaid, x.orderNumber, x.paymentMethod]), [[8, o2.body.amount, o2.body.orderId, 'CCAvenue · UPI']], 'once, even when CCAvenue answers twice');
+  assert.match(e[0].invoiceNumber, /^ING\//);
+  assert.deepEqual(e[0].billing, { name: 'Fee Payer', phone: '9876543210', address: '1 Main Street', city: 'Chennai', state: 'Tamil Nadu', pinCode: '600001', companyName: 'ABC Pvt Ltd', gstNumber: '33ABCDE1234F1Z5' }, 'the billing address and GST details of the form are on the invoice; the college is optional');
+  assert.equal((await StudentRecord.findOne({ email: 'fee1@example.test' }).lean()).coursePayments.length, 1);
+  assert.equal((await form('fee1@example.test', a.access_token)).status, 409, 'signed in and already has it: not charged again');
+
+  // 2. no account yet: shown to staff as waiting, opened when that email signs up and opens the dashboard
+  const o3 = await form('fee2@example.test');
+  await answer(o3);
+  assert.deepEqual(await courses('fee2@example.test'), [c.title], 'Admin sees the payer at once');
+  assert.equal((await OnlinePayment.findOne({ orderNumber: o3.body.orderId }).lean()).accessOpenedAt, null);
+  const b = await signup('fee2@example.test');
+  assert.deepEqual((await mine(b.access_token)).map((x) => [x.courseNumber, x.amountPaid]), [[8, o3.body.amount]]);
+  assert.equal((await mine(b.access_token)).length, 1, 'opened once');
+
+  // 3. signed in, another email on the form without an account: the learner who paid gets it
+  const d = await signup('fee3@example.test'), o4 = await form('typo@example.test', d.access_token);
+  await answer(o4);
+  assert.deepEqual((await mine(d.access_token)).map((x) => x.courseNumber), [8]);
+  assert.equal(await courses('typo@example.test'), null, 'nobody else can claim it later');
+
+  // 4. paid again for a course they have: nothing changes, staff are told to refund
+  const o5 = await form('fee3@example.test');
+  await answer(o5);
+  assert.equal((await mine(d.access_token)).length, 1);
+  assert.match((await PaymentError.findOne({ orderNumber: o5.body.orderId }).lean()).message, /refund/);
+
+  // Admin → Payments: what was paid on the form without an enrolment (Google programs, payers without an account)
+  await StaffMember.create({ userId: toObjectId(b.user.id), role: 'admin' });
+  const pays = (await call('/rest/v1/staff-dashboard', { method: 'GET', token: b.access_token })).body.data.payments;
+  assert.ok(pays.some((p) => p.courseTitle === 'Google Generative AI Program' && !p.isWaiting));
+  assert.ok(!pays.some((p) => [o2.body.orderId, o3.body.orderId].includes(p.orderNumber)), 'an enrolment shows its own payment');
+  await StaffMember.deleteOne({ userId: toObjectId(b.user.id) });
+});
+
+test('CCAvenue off: clear message', async () => {
   const off = readConfig({ JWT_SECRET: 'z'.repeat(40) });
   const p = createPaymentService({ config: off });
   assert.equal(p.ready(), false);
-  await assert.rejects(p.createOrder({ uid: 'u' }, { courseNumber: 8 }), /Scan QR/);
+  await assert.rejects(p.createOrder({ uid: 'u' }, { courseNumber: 8 }), /not set up yet/);
 });
 
 test('Google programs: one price for the website page, the portal list and the payment', async () => {
@@ -389,34 +442,12 @@ test('Google programs: one price for the website page, the portal list and the p
   assert.equal(rows.length, 5);
   for (const p of rows) { assert.ok(p.description); assert.equal(p.programCode, undefined); assert.equal(amount(await pay(p.programTitle)), p.price.toFixed(2)); }
   const name = 'Google Data Analytics Program', one = { courseType: 'google', programTitle: name };
-  // an old copy of the program with another price changes nothing
-  await CareerHubRecord.create({ recordId: 'old-1', recordType: 'course', status: 'active', isDeleted: false, details: { title: name, price: 1, slug: 'google-data-analytics' } });
   await Course.updateOne(one, { $set: { fee: 599 } });
   assert.equal((await list()).find((p) => p.programTitle === name).price, 599);
   assert.equal(amount(await pay(name)), '599.00');
   await Course.updateOne(one, { $set: { isHidden: true } });
   assert.equal((await pay(name)).status, 400, 'a hidden program is not sold');
   await Course.updateOne(one, { $set: { isHidden: false, fee: 499 } });
-});
-
-test('merge-programs removes only copies that match a course, after a backup', async () => {
-  const { mkdtempSync, readFileSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
-  const backupDir = mkdtempSync(join(tmpdir(), 'ingage-')), log = () => {}, of = (n) => CareerHubRecord.countDocuments({ recordId: n });
-  const add = (recordId, details, status = 'active') => CareerHubRecord.create({ recordId, recordType: 'course', status, isDeleted: false, details });
-  await add('old-2', { title: 'Google Cloud Computing Foundations (GCCF) Program', price: 499, code: 'GCCF-1' });
-  await add('old-3', { title: 'Google Something Else', price: 499 });
-  await add('old-4', { title: 'Google Cyber Security Program', price: 499 }, 'inactive');
-  const others = await CareerHubRecord.countDocuments({ recordType: { $ne: 'course' } });
-  assert.deepEqual(await mergePrograms({ log }), { safe: 1, kept: 3, removed: 0, file: null });
-  assert.equal(await of('old-2'), 1, 'nothing removed without --apply');
-  const r = await mergePrograms({ apply: true, backupDir, log });
-  assert.equal(r.removed, 1);
-  assert.equal(JSON.parse(readFileSync(r.file, 'utf8'))[0].recordId, 'old-2');
-  assert.deepEqual([await of('old-1'), await of('old-2'), await of('old-3'), await of('old-4')], [1, 0, 1, 1]);
-  assert.equal((await Course.findOne({ slug: 'google-cloud-computing-foundation' }).lean()).programCode, 'GCCF-1');
-  assert.equal(await CareerHubRecord.countDocuments({ recordType: { $ne: 'course' } }), others);
 });
 
 test('invoice numbers: one unbroken series per financial year (April to March, India time)', async () => {
@@ -445,8 +476,8 @@ test('payment errors are kept in MongoDB (paymentErrors): CCAvenue problems and 
   assert.equal(rows[2].gateway.orderStatus, 'Aborted'); assert.equal(JSON.stringify(rows[2]).includes('4111'), false, 'no card number kept');
   assert.ok(rows[2].expiresAt > new Date(Date.now() + 300 * 864e5), 'kept about a year');
   // the browser reports what the learner saw; bad reports are refused
-  assert.equal((await call('/api/payments/errors', { body: { stage: 'qr-submit', message: 'UTR already used', courseNumber: 2, details: { utr: '123', $where: 'x', password: 'p' } } })).status, 201);
+  assert.equal((await call('/api/payments/errors', { body: { stage: 'checkout', message: 'Bank page closed', courseNumber: 2, details: { utr: '123', $where: 'x', password: 'p' } } })).status, 201);
   assert.equal((await call('/api/payments/errors', { body: { stage: 'bad stage!', message: 'x' } })).status, 400);
   const b = await PaymentError.findOne({ source: 'browser' }).lean();
-  assert.equal(b.stage, 'qr-submit'); assert.equal(b.courseNumber, 2); assert.deepEqual(b.details, { utr: '123' });
+  assert.equal(b.stage, 'checkout'); assert.equal(b.courseNumber, 2); assert.deepEqual(b.details, { utr: '123' });
 });

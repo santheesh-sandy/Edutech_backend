@@ -1,7 +1,6 @@
 // The data API (/rest/v1/<table>): its columns and the MongoDB fields they are kept in.
-// One naming rule for every API answer and request: full camelCase names, the same as in MongoDB. Only two things differ
+// One naming rule for every API answer and request: full camelCase names, the same as in MongoDB. Only one thing differs
 // from the stored document:
-//   payment_requests.id   is the document's own _id
 //   site_courses.content  is the course itself (title, fee, curriculum …), stored as top-level fields of the document
 // Anything not listed here is not a column: it is refused in a request and never sent in an answer.
 //   column → { path: field in MongoDB, type: objectId | date | number }
@@ -11,8 +10,9 @@ import { LearnerProgress } from './learner-progress.model.js';
 import { StaffMember } from './staff-member.model.js';
 import { LearnerQuestion } from './learner-question.model.js';
 import { Course, COURSE_RECORD_FIELDS } from './course.model.js';
-import { QrPayment } from './qr-payment.model.js';
-import { CareerHubRecord } from './career-hub-record.model.js';
+import { StudentRecord } from './student-record.model.js';
+import { CollegeRegistration } from './college-registration.model.js';
+import { CourseBatch } from './course-batch.model.js';
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId, isObjectIdText } from '../utils/ids.js';
 
@@ -44,14 +44,18 @@ export const TABLES = {
     model: Course, pk: 'courseNumber',
     columns: { ...columns('courseNumber:number isDeleted isBuiltIn updatedAt:date updatedBy:objectId'), content: { path: '*', spread: true } },
   },
-  payment_requests: {
-    model: QrPayment, pk: 'id',
-    columns: { id: { path: '_id', type: 'objectId' }, ...columns(`userId:objectId email courseNumber:number courseTitle amount:number upiReference
-      billing status submittedAt:date decisionNote decidedAt:date decidedBy:objectId`) },
+  student_records: {
+    model: StudentRecord, pk: 'studentCode',
+    columns: columns('studentCode fullName email phone college city origin courses coursePayments batchName status loginMethod notes createdAt:date updatedAt:date updatedBy:objectId'),
   },
-  hub_records: {
-    model: CareerHubRecord, pk: 'recordId',
-    columns: columns('recordId recordType status isDeleted email details createdAt:date updatedAt:date'),
+  college_registrations: {
+    model: CollegeRegistration, pk: 'registrationNumber',
+    columns: columns(`registrationNumber collegeName collegeEmail contactPersonName mobileNumber institutionType studentCount trainingInterest
+      status location designation departments studyYear webinarDate notes createdAt:date updatedAt:date updatedBy:objectId`),
+  },
+  course_batches: {
+    model: CourseBatch, pk: 'batchCode',
+    columns: columns('batchCode batchName courseTitle trainerName startsOn timeZone capacity:number status notes createdAt:date updatedAt:date updatedBy:objectId'),
   },
 };
 

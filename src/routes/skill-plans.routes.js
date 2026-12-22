@@ -12,7 +12,6 @@ export function skillPlansRoutes(r, { services, json }) {
   r.get('/api/skills/latest', requireUser, S.latest);         // the last report, for the dashboard
   r.get('/api/packages', S.packages);                         // Bronze … Diamond (subscriptionPackages)
   r.get('/api/packages/mine', requireUser, S.mine);           // the learner's packages (learnerSubscriptions)
-  r.post('/api/packages/qr', json, requireUser, S.payByQr);   // Scan QR: UTR → Admin → QR payments
   r.post('/api/packages/unlock', json, requireUser, S.unlock); // open a course with the active package
   r.get('/api/admin/skills-packages', requireStaff, S.staffList); // Admin: assessments and packages bought
 }

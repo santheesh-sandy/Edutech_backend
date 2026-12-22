@@ -8,9 +8,9 @@ import { LearnerProfile } from './learner-profile.model.js';
 import { LearnerProgress } from './learner-progress.model.js';
 import { LearnerQuestion } from './learner-question.model.js';
 import { Course } from './course.model.js';
-import { QrPayment } from './qr-payment.model.js';
 import { OnlinePayment } from './online-payment.model.js';
-import { CareerHubRecord } from './career-hub-record.model.js';
+import { StudentRecord, nextStudentCode, useStudentCode } from './student-record.model.js';
+import { CourseBatch } from './course-batch.model.js';
 import { WebsiteForm } from './website-form.model.js';
 import { RateLimit } from './rate-limit.model.js';
 import { Counter } from './counter.model.js';
@@ -38,18 +38,18 @@ import { CollegeRegistration } from './college-registration.model.js';
 import { TABLES } from './tables.js';
 
 export {
-  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, QrPayment,
-  OnlinePayment, CareerHubRecord, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone, TABLES,
+  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
+  OnlinePayment, StudentRecord, nextStudentCode, useStudentCode, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone, TABLES,
   JobOpening, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 };
 
 export const ALL_MODELS = [
-  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, QrPayment,
-  OnlinePayment, CareerHubRecord, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone,
+  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
+  OnlinePayment, StudentRecord, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone,
   JobOpening, Hackathon, SearchEntry, Coupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 ];
 
-// next number of a sequence (questionNumber)
+// next number of a sequence (questionNumber, collegeRegistration, courseBatch)
 export async function nextNumber(name) {
   const r = await Counter.findOneAndUpdate({ name }, { $inc: { value: 1 } }, { upsert: true, returnDocument: 'after', lean: true });
   return (r && r.value) || 1;

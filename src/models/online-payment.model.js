@@ -22,11 +22,13 @@ const onlinePaymentSchema = new mongoose.Schema({
   bankReference: String,
   paymentMode: String,
   gatewayMessage: String,
-  billing: Mixed,                                  // billing address (course orders)
+  billing: Mixed,                                  // billing address, and the company + GSTIN of a GST invoice
   registration: Mixed,                             // the form's details (registration / program orders)
+  accessOpenedAt: Date,                            // purpose "registration": when the paid course was opened (registration-access.js)
   createdAt: Date,
   completedAt: Date,
 }, opts('ccavenuePayments'));
 onlinePaymentSchema.index({ userId: 1, createdAt: -1 });
+onlinePaymentSchema.index({ email: 1, purpose: 1, status: 1 });
 
 export const OnlinePayment = model('OnlinePayment', onlinePaymentSchema);

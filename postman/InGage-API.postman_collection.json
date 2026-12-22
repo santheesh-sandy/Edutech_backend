@@ -1445,7 +1445,7 @@
           }
         },
         {
-          "name": "Registrations (staff)",
+          "name": "Student records (staff)",
           "request": {
             "method": "GET",
             "header": [
@@ -1455,19 +1455,19 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/rest/v1/career-records?recordType=registration&limit=50",
+              "raw": "{{baseUrl}}/rest/v1/student-records?sort=-createdAt&limit=50",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "rest",
                 "v1",
-                "career-records"
+                "student-records"
               ],
               "query": [
                 {
-                  "key": "recordType",
-                  "value": "registration"
+                  "key": "sort",
+                  "value": "-createdAt"
                 },
                 {
                   "key": "limit",
@@ -1493,7 +1493,7 @@
           }
         },
         {
-          "name": "QR payments (staff)",
+          "name": "College registrations (staff)",
           "request": {
             "method": "GET",
             "header": [
@@ -1503,19 +1503,67 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/rest/v1/payment-requests?sort=-submittedAt&limit=50",
+              "raw": "{{baseUrl}}/rest/v1/college-registrations?sort=-createdAt&limit=50",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "rest",
                 "v1",
-                "payment-requests"
+                "college-registrations"
               ],
               "query": [
                 {
                   "key": "sort",
-                  "value": "-submittedAt"
+                  "value": "-createdAt"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Batches (staff)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rest/v1/course-batches?sort=-createdAt&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rest",
+                "v1",
+                "course-batches"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "-createdAt"
                 },
                 {
                   "key": "limit",

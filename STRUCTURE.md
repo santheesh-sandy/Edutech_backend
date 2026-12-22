@@ -7,9 +7,9 @@ request → routes/<feature>.routes.js → middleware → controllers/<feature>.
         → services/<feature>.service.js → models/<name>.model.js → MongoDB collection
 ```
 
-File names: lower-case with dashes, then the layer: `qr-payment.model.js`, `auth.middleware.js`,
-`table-access.policy.js`. Model names are singular PascalCase (`QrPayment`); MongoDB collections are plural
-camelCase (`upiQrPayments`). Field names are camelCase full words; every `_id` is a MongoDB ObjectId.
+File names: lower-case with dashes, then the layer: `online-payment.model.js`, `auth.middleware.js`,
+`table-access.policy.js`. Model names are singular PascalCase (`OnlinePayment`); MongoDB collections are plural
+camelCase (`ccavenuePayments`). Field names are camelCase full words; every `_id` is a MongoDB ObjectId.
 Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutechLocal` (your computer). Field-by-field design: DATABASE-DESIGN.md.
 
 ## Features: API path → code
@@ -18,10 +18,10 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 |---|---|---|---|---|---|
 | Health | `GET /health` | health.routes.js | health.controller.js | – | – |
 | Accounts & sign-in | `/auth/v1/*` | auth.routes.js | auth.controller.js | auth.service.js, mail.service.js | User, LoginSession, EmailLink, StaffMember, LearnerProfile, RateLimit |
-| Learning portal data | `/rest/v1/*` (list in API.md, section 5) | data.routes.js | data.controller.js | data.service.js, account.service.js | see "Data API tables"; account.service also uses User, LearnerProfile, StaffMember, CareerHubRecord |
+| Learning portal data | `/rest/v1/*` (list in API.md, section 5) | data.routes.js | data.controller.js | data.service.js, account.service.js | see "Data API tables"; account.service also uses User, LearnerProfile, StaffMember, StudentRecord |
 | Uploaded files | `/storage/v1/object/*` | storage.routes.js | storage.controller.js | storage.service.js | LearnerProgress (who may open a file), GridFS `resumeFiles`, `courseMediaFiles`, `paymentReceiptFiles` |
 | Courses & videos | `/api/courses`, `/api/media/*` | course.routes.js | course.controller.js | course.service.js, s3.service.js | Course, LearnerProgress |
-| Payments | `/api/payments/*` | payment.routes.js | payment.controller.js | payment.service.js | OnlinePayment, Course, LearnerProgress, CareerHubRecord, WebsiteForm |
+| Payments | `/api/payments/*` | payment.routes.js | payment.controller.js | payment.service.js, registration-access.js (opens a paid course) | OnlinePayment, Course, LearnerProgress, StudentRecord, WebsiteForm |
 | Website forms | `POST /api/forms` | form.routes.js | form.controller.js | form.service.js | WebsiteForm, RateLimit, GridFS `formAttachmentFiles` |
 | Website content | `/api/website/*`, staff: `/api/admin/website/courses` | website.routes.js | website.controller.js | website.service.js, website-admin.service.js | Course, JobOpening, Hackathon, SearchEntry, Coupon |
 | AI chat | `/api/chat` | chat.routes.js | chat.controller.js | chat.service.js → chat-engine.service.js | LearnerProfile, LearnerProgress |
@@ -38,15 +38,16 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 | LearnerProgress | learner-progress.model.js | `learnerProgress` | `userId` | enrolments (a list), completed lessons and the rest of the LMS progress |
 | LearnerEnrollment · LearnerModuleProgress | learner-enrollment / learner-module-progress.model.js | `learnerEnrollments` · `learnerModuleProgress` | `userId`+`courseNumber` · `enrollmentId`+`moduleNumber` | one document per enrolment (its `_id` is the enrollmentId) and per module of it; saved, read and linked in `models/learner-enrollments.js` (module progress, quiz questions and certificate dates are worked out there) |
 | LearnerQuizResult · LearnerResume · LearnerJobApplication · LearnerCertificate | learner-quiz-result / learner-resume / learner-job-application / learner-certificate.model.js | `learnerQuizResults` · `learnerResumes` · `learnerJobApplications` · `learnerCertificates` | `userId` | one document per quiz, resume, job application, certificate; split from and joined back into `lmsData` in `models/learner-progress-parts.js` |
-| PaymentError | payment-error.model.js | `paymentErrors` | `createdAt` · `orderNumber` · TTL `expiresAt` | every payment problem: CCAvenue answers (failed, cancelled, wrong amount, unreadable, unknown order), orders the server could not make, a paid order whose enrolment could not be saved, and what the browser met (checkout, Scan QR, a portal page that failed to draw) via `POST /api/payments/errors`; kept one year |
+| PaymentError | payment-error.model.js | `paymentErrors` | `createdAt` · `orderNumber` · TTL `expiresAt` | every payment problem: CCAvenue answers (failed, cancelled, wrong amount, unreadable, unknown order), orders the server could not make, a paid order whose enrolment could not be saved, and what the browser met (checkout, a portal page that failed to draw) via `POST /api/payments/errors`; kept one year |
 | BuiltInQuizQuestion | built-in-quiz-question.model.js | `builtInQuizQuestions` | `quizKey`+`questionNumber` | course 1's module tests (written in the portal, not in Admin → Courses), loaded from `data/built-in-quizzes.json` (made by the portal's `scripts/export-built-in-quizzes.mjs`) by `npm run setup`; quiz results of these tests get their questions from here |
 | CourseMediaFile | course-media-file.model.js | `courseFileUploads` | `courseNumber`+`moduleNumber`+`createdAt` · `s3Key` | every file Admin uploaded to Amazon S3 (course-media.service, `/api/admin/media`): where it is in the bucket, who uploaded it, and whether it arrived |
 | LearnerQuestion | learner-question.model.js | `learnerQuestions` | `questionNumber` | learner doubts and staff answers |
 | Course | course.model.js | `courses` | `courseNumber` (999999 = jobs, 999998 = hackathons) | course details and public page, one flat document per course. `courseType` `google` / `jobRole` (from 900001) = public page only |
 | CourseModule · CourseLesson · CourseQuizQuestion · CourseCapstone | course-module / course-lesson / course-quiz-question / course-capstone.model.js | `courseModules` · `courseLessons` · `courseQuizQuestions` · `courseCapstoneProjects` | `courseId` (+ `moduleId`) | one document per module, lesson, quiz question, capstone; split and joined in `models/course-parts.js` |
-| QrPayment | qr-payment.model.js | `upiQrPayments` | `_id`, `upiReference` | Scan QR & pay (UTR checked by staff) |
 | OnlinePayment | online-payment.model.js | `ccavenuePayments` | `orderNumber` | CCAvenue online payments |
-| CareerHubRecord | career-hub-record.model.js | `registrationsAndStudents` | `recordId` | Career Hub records (registrations, students, users, batches …) |
+| StudentRecord | student-record.model.js | `studentRecords` | `studentCode`, `email` | one record per student: contact, courses, payments |
+| CollegeRegistration | college-registration.model.js | `collegeRegistrations` | `registrationNumber` | College Registration form and the follow-up by staff |
+| CourseBatch | course-batch.model.js | `courseBatches` | `batchCode` | batches of a course |
 | WebsiteForm | website-form.model.js | `websiteFormSubmissions` | `_id` | website forms |
 | JobOpening | job-opening.model.js | `jobOpenings` | `listingType` + `jobCode` | roles on Careers and Apply |
 | Hackathon | hackathon.model.js | `hackathons` | `hackathonCode` | Hackathons page |
@@ -69,8 +70,9 @@ the same as MongoDB). Who may read, add, change and delete: `policies/table-acce
 | `learning-progress` | `learner_state` | LearnerProgress | `userId` |
 | `mentor-questions` | `doubts` | LearnerQuestion | `questionNumber` |
 | `course-catalog` | `site_courses` | Course | `courseNumber` |
-| `payment-requests` | `payment_requests` | QrPayment | `_id` |
-| `career-records` | `hub_records` | CareerHubRecord | `recordId` |
+| `student-records` | `student_records` | StudentRecord | `studentCode` |
+| `college-registrations` | `college_registrations` | CollegeRegistration | `registrationNumber` |
+| `course-batches` | `course_batches` | CourseBatch | `batchCode` |
 | – (no address; only inside the staff dashboard) | `staff` | StaffMember | `userId` |
 
 ## Other folders

@@ -92,10 +92,10 @@
     "correctOption": 0
    }
   ],
-  "qid": "m1q",
-  "evid": "m1ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m1q",
+  "explanationVideoCode": "m1ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m2",
@@ -217,10 +217,10 @@
     "correctOption": 1
    }
   ],
-  "qid": "m2q",
-  "evid": "m2ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m2q",
+  "explanationVideoCode": "m2ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m3",
@@ -333,10 +333,10 @@
     "correctOption": 2
    }
   ],
-  "qid": "m3q",
-  "evid": "m3ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m3q",
+  "explanationVideoCode": "m3ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m4",
@@ -431,10 +431,10 @@
     "correctOption": 3
    }
   ],
-  "qid": "m4q",
-  "evid": "m4ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m4q",
+  "explanationVideoCode": "m4ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m5",
@@ -556,10 +556,10 @@
     "correctOption": 0
    }
   ],
-  "qid": "m5q",
-  "evid": "m5ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m5q",
+  "explanationVideoCode": "m5ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m6",
@@ -690,10 +690,10 @@
     "correctOption": 1
    }
   ],
-  "qid": "m6q",
-  "evid": "m6ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m6q",
+  "explanationVideoCode": "m6ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m7",
@@ -806,10 +806,10 @@
     "correctOption": 2
    }
   ],
-  "qid": "m7q",
-  "evid": "m7ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m7q",
+  "explanationVideoCode": "m7ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m8",
@@ -922,10 +922,10 @@
     "correctOption": 3
    }
   ],
-  "qid": "m8q",
-  "evid": "m8ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m8q",
+  "explanationVideoCode": "m8ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m9",
@@ -1020,10 +1020,10 @@
     "correctOption": 0
    }
   ],
-  "qid": "m9q",
-  "evid": "m9ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m9q",
+  "explanationVideoCode": "m9ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  },
  {
   "moduleCode": "m10",
@@ -1109,9 +1109,9 @@
     "correctOption": 1
    }
   ],
-  "qid": "m10q",
-  "evid": "m10ev",
-  "ev": "",
-  "pmk": 60
+  "quizCode": "m10q",
+  "explanationVideoCode": "m10ev",
+  "explanationVideoUrl": "",
+  "passMarkPercent": 60
  }
 ]

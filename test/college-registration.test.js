@@ -6,7 +6,6 @@ import { connect } from '../src/config/database.js';
 import { readConfig } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
-import { CareerHubRecord } from '../src/models/index.js';
 import { CollegeRegistration } from '../src/models/college-registration.model.js';
 import { mobileOf } from '../src/services/college-registration.service.js';
 
@@ -51,14 +50,11 @@ test('a registration is checked, saved with its own fields, listed in Admin and 
   assert.deepEqual([d.collegeName, d.collegeEmail, d.contactPersonName, d.mobileNumber, d.institutionType, d.studentCount, d.trainingInterest, d.termsAccepted, d.status],
     ['PSG College of Technology', 'placement@psgtech.ac.in', 'Dr. R. Kumar', '+919876543210', 'Engineering College', '251 – 500', 'Internship Programme 2026–27', true, 'new']);
   assert.ok(d.termsAcceptedAt instanceof Date && d.createdAt instanceof Date);
-  const h = await CareerHubRecord.findOne({ recordId: d.careerHubRecordId }).lean();
-  assert.deepEqual([h.recordType, h.status, h.details.college, h.details.rep, h.details.registrationNumber], ['college', 'pending', 'PSG College of Technology', 'Dr. R. Kumar', r.body.registrationNumber]);
   assert.equal(sent.length, 1); assert.match(sent[0].subject, /College registration CR-.*PSG College of Technology/);
   // a double click / reload: the same registration comes back, nothing is saved twice
   const again = await call('/api/college-registrations', GOOD);
   assert.equal(again.body.registrationNumber, r.body.registrationNumber); assert.equal(again.body.repeated, true);
   assert.equal(await CollegeRegistration.countDocuments(), 1);
-  assert.equal(await CareerHubRecord.countDocuments({ recordType: 'college' }), 1);
 });
 
 test('every wrong or missing field is named; nothing is saved', async () => {

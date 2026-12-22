@@ -1,24 +1,21 @@
 // Skill assessment → skill report → yearly package, for signed-in learners (learning portal → Dashboard).
 //   skillAssessments      each attempt: answers, scores, report (the right answers are checked here, never in the browser)
 //   subscriptionPackages  Bronze … Platinum (price, skill credit, how many courses, 1 year), kept in step with STANDARD_PACKAGES
-//   learnerSubscriptions  a package bought: pending (Scan QR, waiting for Admin) → active (1 year) → expired
+//   learnerSubscriptions  a package bought: active (1 year) → expired
 // The full price is paid; buying a package earns its credit, taken off the next other package (package-credit.js).
-// A package is paid by Scan QR (Admin → QR payments approves it; the server then starts the year) or CCAvenue
-// (payment.service calls activate). The learner picks the package's courses before paying (recommended ones first); they open
+// A package is paid through CCAvenue (payment.service calls activate, which starts the year). The learner picks the package's courses before paying (recommended ones first); they open
 // when the payment is confirmed, and any places left are filled later one by one (unlock). Each course becomes an enrolment
 // like a paid course, paymentMethod "Package · Gold", until the package's course limit is reached.
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId, ObjectId } from '../utils/ids.js';
-import { availableCredits, creditFor, creditReady, quote, holdCredit, releaseCredit } from './package-credit.js';
-import { SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, QrPayment, Course, LearnerProgress } from '../models/index.js';
+import { availableCredits, creditFor, creditReady, quote, holdCredit } from './package-credit.js';
+import { SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, Course, LearnerProgress } from '../models/index.js';
 import { PORTAL_COURSE, flagsOff } from '../models/course.model.js';
 import { addEnrollment, hasEnrollment } from '../models/learner-enrollments.js';
 import { nextInvoiceNumber } from './invoice-number.js';
-import { withCoupon } from './coupon-price.js';
 import { PROFILE, MIRP_QUESTIONS, MIRP_COURSE, MIRP_PACKAGE, WORK_STYLE, TIPS, AREAS, QUALIFICATIONS, GENDERS, MAX_AREAS, DIFFICULTIES, WEIGHT, LEGACY_COUNT, areaOf, roleOf, parseCode, shown, publicQuestion,
   questionsForBrowser, perAreaFor, startLevel, pickQuestion } from './assessment-questions.js';
 
-export const PACKAGE_COURSE_BASE = 9000000;   // upiQrPayments.courseNumber of a package payment: 9000000 + sortOrder
 const DAY = 86400e3;
 const levelOf = (p) => (p >= 70 ? 'Advanced' : p >= 40 ? 'Intermediate' : 'Beginner');
 const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -409,45 +406,14 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     const packs = await packages();
     const withPay = packs.map((p) => ({ ...p, pay: payView(quote(p, creditFor(p, credits, packs))) }));
     const best = credits.find((c) => packs.some((p) => creditFor(p, [c], packs).from)); // a credit some package can use
-    return { packages: withPay, credit: { amount: best ? best.amount : 0, fromPackage: best ? best.fromName : null }, subscriptions: list.map(subView), active: active ? subView(active) : null, pending: list.some((s) => s.status === 'pending') };
+    return { packages: withPay, credit: { amount: best ? best.amount : 0, fromPackage: best ? best.fromName : null }, subscriptions: list.map(subView), active: active ? subView(active) : null };
   }
   const payView = (q) => ({ amount: q.amount, creditApplied: q.creditApplied, creditFrom: q.creditFromName });
-  // what the learner pays for package p now (Scan QR and CCAvenue use this)
+  // what the learner pays for package p now (CCAvenue charges it)
   async function quoteFor(userId, p) {
     return quote(p, creditFor(p, await availableCredits(userId), await packages()));
   }
 
-  // Scan QR: the payment waits in Admin → QR payments (as a course payment does); approving it starts the year
-  async function payByQr(ctx, body = {}) {
-    if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
-    const p = await packageOf(body.packageCode), uid = toObjectId(ctx.uid);
-    const chosen = await pickCourses(uid, body.courses, p);
-    const utr = String(body.upiReference || '').replace(/\s/g, '');
-    if (!/^\d{12}$/.test(utr)) throw new ApiError(400, 'Enter the 12-digit UPI transaction ID (UTR) from your payment app.', 'bad_request');
-    if (await LearnerSubscription.exists({ userId: uid, status: 'pending' })) throw new ApiError(409, 'You already have a package payment under verification.', 'pending');
-    if (await QrPayment.exists({ upiReference: utr })) throw new ApiError(409, 'This UTR has already been submitted.', 'duplicate_utr');
-    const now = new Date(), billing = body.billing && typeof body.billing === 'object' ? JSON.parse(JSON.stringify(body.billing).slice(0, 4000)) : {};
-    // the credit of a package bought before is held for this payment (a second purchase at the same moment cannot use it too)
-    const subId = new ObjectId();
-    let q = await quoteFor(uid, p);
-    if (q.creditFrom && !(await holdCredit(q.creditFrom, subId))) q = quote(p);
-    // a coupon typed on the Fee Payment form (only codes for every course work on a package)
-    let cp;
-    try { cp = await withCoupon(body.couponCode, q.amount, { packageCode: p.packageCode, percentCodes: config.coupons || {}, minFee: config.minFee || 1 }); } catch (e) { await releaseCredit(subId); throw e; }
-    let qr;
-    try {
-      qr = await QrPayment.create({ userId: uid, email: ctx.email, courseNumber: PACKAGE_COURSE_BASE + (p.sortOrder || 0), courseTitle: p.name + ' package',
-        packageCode: p.packageCode, amount: cp.amount, listPrice: q.price, creditApplied: q.creditApplied, couponCode: cp.couponCode || undefined, couponDiscount: cp.discount || undefined, upiReference: utr, billing, status: 'pending', submittedAt: now });
-    } catch (e) {
-      await releaseCredit(subId);
-      if (e && e.code === 11000) throw new ApiError(409, 'This UTR has already been submitted.', 'duplicate_utr');
-      throw e;
-    }
-    const s = { _id: subId, userId: uid, email: ctx.email, packageCode: p.packageCode, packageName: p.name, price: p.price, creditApplied: q.creditApplied, creditFrom: q.creditFrom, amountPaid: cp.amount, couponCode: cp.couponCode || undefined, couponDiscount: cp.discount || undefined, skillCredit: p.skillCredit, courseLimit: p.courseLimit,
-      coursesUnlocked: [], chosenCourses: chosen, status: 'pending', paymentMethod: 'UPI (QR)', paymentReference: utr, qrPaymentId: qr._id, createdAt: now, updatedAt: now };
-    await LearnerSubscription.collection.insertOne(s);
-    return { subscription: subView(s) };
-  }
   // the courses a learner picks before paying for a package (recommended ones first in the portal): each must be a course
   // that can be opened with a package and that the learner does not have yet, and no more than the package allows
   async function pickCourses(userId, list, p) {
@@ -467,7 +433,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
   }
   const openable = (c) => !!c && !c.isHidden && !c.comingSoon && c.fee > 0;
 
-  // a paid package (CCAvenue, or a Scan QR payment Admin approved): the year starts now, and the courses chosen before
+  // a paid package (CCAvenue): the year starts now, and the courses chosen before
   // paying open at once (one that cannot open any more, e.g. bought meanwhile, is skipped; the learner picks another later)
   async function activate(args) {
     const s = await startPackage(args);
@@ -478,37 +444,18 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     }
     return sub;
   }
-  async function startPackage({ userId, email, packageCode, amountPaid, paymentMethod, paymentReference, orderNumber, qrPaymentId, creditApplied, creditFrom, couponCode, couponDiscount }) {
+  async function startPackage({ userId, email, packageCode, amountPaid, paymentMethod, paymentReference, orderNumber, creditApplied, creditFrom, couponCode, couponDiscount }) {
     const p = await anyPackageOf(packageCode), now = new Date();
     const set = { status: 'active', amountPaid: amountPaid ?? p.price, creditEarned: p.skillCredit || 0, paymentMethod, paymentReference: paymentReference || null, invoiceNumber: await nextInvoiceNumber(),
       startsOn: now, endsOn: new Date(now.getTime() + (p.durationDays || 365) * DAY), updatedAt: now };
-    if (qrPaymentId) {
-      // once per payment: approving it again changes nothing
-      const s = await LearnerSubscription.findOneAndUpdate({ qrPaymentId, status: { $in: ['pending', 'rejected'] } }, { $set: set }, { returnDocument: 'after', lean: true });
-      if (s) return s;
-      const had = await LearnerSubscription.findOne({ qrPaymentId }).lean();
-      if (had) return had;
-    }
-    // CCAvenue: the credit worked out with the order is used now
+    // the credit worked out with the order is used now
     const doc = { _id: new ObjectId(), userId: toObjectId(String(userId)), email, packageCode: p.packageCode, packageName: p.name, price: p.price, creditApplied: creditApplied || 0, creditFrom: creditFrom || null,
-      skillCredit: p.skillCredit, courseLimit: p.courseLimit, coursesUnlocked: [], orderNumber: orderNumber || null, qrPaymentId: qrPaymentId || null, createdAt: now, ...set };
+      skillCredit: p.skillCredit, courseLimit: p.courseLimit, coursesUnlocked: [], orderNumber: orderNumber || null, createdAt: now, ...set };
     if (couponCode) Object.assign(doc, { couponCode, couponDiscount: couponDiscount || 0 });
     if (creditFrom) await holdCredit(creditFrom, doc._id);
     await LearnerSubscription.collection.insertOne(doc);
     return doc;
   }
-  // Admin approved or rejected a payment in QR payments: a package payment starts (or ends) its subscription
-  async function qrDecided(qrDocs) {
-    for (const q of qrDocs) {
-      if (!q || !q.packageCode) continue;
-      if (q.status === 'approved') await activate({ userId: q.userId, email: q.email, packageCode: q.packageCode, amountPaid: q.amount, paymentMethod: 'UPI (QR)', paymentReference: q.upiReference, qrPaymentId: q._id });
-      else if (q.status === 'rejected') {
-        const s = await LearnerSubscription.findOneAndUpdate({ qrPaymentId: q._id, status: 'pending' }, { $set: { status: 'rejected', updatedAt: new Date() } }, { lean: true });
-        if (s) await releaseCredit(s._id); // the credit can be used again
-      }
-    }
-  }
-
   // open a course with the active package: an enrolment, as for a paid course
   async function unlock(ctx, body = {}) {
     if (!ctx.uid) throw new ApiError(401, 'Please log in', 'no_session');
@@ -557,7 +504,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     return { assessments: assessments.map((d) => ({ email: d.email, ...report(d, by.get(String(d._id)) || [], (d.recommendedCourseNumbers || []).map((n) => ({ courseNumber: n }))) })), subscriptions: subscriptions.map((s) => ({ email: s.email, ...subView(s) })) };
   }
 
-  return { questions, start, answer, submit, latest, packages, mine, quoteFor, pickCourses, payByQr, activate, qrDecided, unlock, staffList };
+  return { questions, start, answer, submit, latest, packages, mine, quoteFor, pickCourses, activate, unlock, staffList };
 }
 
 export { AREAS };

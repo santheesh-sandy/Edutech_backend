@@ -75,6 +75,25 @@ const courseSchema = new mongoose.Schema({
   careerFlow: Mixed,
   careerOpportunities: Mixed,
   hiringCompanies: Mixed,
+  // --- Admin → Courses → Edit ---
+  introVideoUrl: String,        // Overview: the intro video
+  introduction: String,         // Overview: text at the top of the course page
+  businessUse: String,          // Overview: how it is used in business
+  toolsCovered: { type: [Mixed], default: undefined },
+  industryRelevance: Mixed,     // Industry: why the skill matters to employers
+  applicationAreas: { type: [Mixed], default: undefined },
+  placementSupport: Mixed,      // Placement: { stats, points, note }
+  courseMaterials: { type: [Mixed], default: undefined },     // files for the whole course
+  moduleExplanationVideos: Mixed,   // course 1 with the built-in lessons: { moduleIndex: video link }
+  s3AutoSync: Boolean,          // false: new files in the course's S3 folder are not added by themselves
+  isAddedByAdmin: Mixed,        // made in Admin (not one of the built-in courses)
+  isRemoved: Mixed, wasHiddenBeforeRemoval: Mixed,   // Admin → Courses → Remove (Restore puts it back as it was)
+  deletedForever: Boolean,      // its content was erased; the number is not used again
+  // --- the two rows that are lists, not courses (999998 hackathons, 999999 jobs) ---
+  listType: String,             // hackathons | jobs
+  hackathons: { type: [Mixed], default: undefined },
+  jobs: { type: [Mixed], default: undefined },
+  jobIndexesByCourse: Mixed,    // { courseNumber: [index in jobs] }
   createdAt: Date,
   isDeleted: { type: Boolean, default: false },
   isBuiltIn: Boolean,

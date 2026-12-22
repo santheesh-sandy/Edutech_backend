@@ -4,10 +4,10 @@ Rules
 - Names: camelCase, no underscores, full words (`createdAt`, not `created_at`; `learnerProgress`, not `learner_state`).
 - Every document gets a real MongoDB **ObjectId** as `_id`. Numbers people see (course 1–25, doubt numbers, payment
   order numbers) are kept in their own clearly named field.
-- Links between collections are ObjectIds named after what they point to: `userId`, `decidedBy`, `answeredBy`, `updatedBy`. Courses are linked by `courseNumber`.
+- Links between collections are ObjectIds named after what they point to: `userId`, `answeredBy`, `updatedBy`. Courses are linked by `courseNumber`.
 - Flat (linear): every value is a top-level field. Lists of objects get their own collection (course modules, lessons,
   quiz questions, capstones), linked by ObjectId. Only short lists stay arrays (skills, job roles, enrolments,
-  linked accounts) and only free-form data stays an object (`billing`, form `answers`, Career Hub `details`, `lmsData`).
+  linked accounts) and only free-form data stays an object (`billing`, form `answers`, `lmsData`).
   Older nested documents are flattened with `npm run flatten-db`.
 - The website keeps sending the names it uses today; the backend translates them in one place
   (`models/tables.js` and `models/content-names.js`). The website needs no changes.
@@ -28,9 +28,8 @@ The existing `ingage` database is left untouched as a backup; its data was copie
 | learner_state | **learnerProgress** | enrolments and course progress |
 | doubts | **learnerQuestions** | doubts and answers |
 | site_courses | **courses** | course content (+ job listings, hackathons) |
-| payment_requests | **upiQrPayments** | Scan QR & pay |
 | payments | **ccavenuePayments** | CCAvenue payments |
-| hub_records | **registrationsAndStudents** | Career Hub records: registrations, colleges, students, users, batches, readiness. No courses |
+| hub_records | **studentRecords / collegeRegistrations / courseBatches** | students · colleges · batches, one collection each |
 | form_submissions | **websiteFormSubmissions** | Contact, Apply, Careers, enquiries |
 | rate | **requestLimits** | server only |
 | counters | **numberCounters** | server only |
@@ -64,11 +63,13 @@ shown until the course has a curriculum and capstone projects.
 ```
 users ─┬─ loginSessions, accountEmailLinks, staffMembers, learnerProfiles, learnerQuestions   (userId)
        ├─ learnerProgress.enrollments[] ── courseNumber ──┐
-       └─ upiQrPayments, ccavenuePayments ───── courseNumber ──┤
+       └─ ccavenuePayments ───────────── courseNumber ──┤
                                                           ▼
                                                        courses ── courseModules ─┬─ courseLessons
                                                               └── courseCapstoneProjects └─ courseQuizQuestions
-websiteFormSubmissions, website content collections: stand alone
+studentRecords ── email → users.email · courses[] = course titles · coursePayments[].orderNumber → ccavenuePayments
+studentRecords.batchName → courseBatches.batchName or batchCode
+collegeRegistrations, websiteFormSubmissions, website content collections: stand alone
 ```
 
 ## Fields
@@ -106,7 +107,7 @@ Four parts of `lmsData` have their own collections (the API still sends one `lms
 
 **learnerCertificates**: `_id` · `userId` · `enrollmentId` → learnerEnrollments · `courseId` → courses · `courseNumber` · `courseTitle` · `startedAt` (course started) · `completedAt` (course completed) · `issuedOn` · `createdAt` · `updatedAt`
 
-**paymentErrors**: `_id` · `source` (server / browser) · `stage` (order, response, after-payment, pay-page, checkout, qr-submit, qr-review, page:…) · `message` · `status` · `orderNumber` · `courseNumber` · `userId` · `email` · `amount` · `gateway` (what CCAvenue said, never card details) · `details` · `page` · `userAgent` · `createdAt` · `expiresAt` (removed after a year)
+**paymentErrors**: `_id` · `source` (server / browser) · `stage` (order, response, after-payment, pay-page, checkout, page:…) · `message` · `status` · `orderNumber` · `courseNumber` · `userId` · `email` · `amount` · `gateway` (what CCAvenue said, never card details) · `details` · `page` · `userAgent` · `createdAt` · `expiresAt` (removed after a year)
 
 **learnerQuestions**: `_id` · `questionNumber` · `userId` · `courseName` · `question` · `askedFrom` · `askedAt` ·
 `answerText` · `answeredBy` · `answeredAt`
@@ -125,14 +126,20 @@ Four parts of `lmsData` have their own collections (the API still sends one `lms
 
 **courseCapstoneProjects**: `_id` · `courseId` · `courseNumber` · `capstoneNumber` · `capstoneCode` · `icon` · `title` · `brief` · `moduleNumbers` · `outcomes` · `tools` · `steps`
 
-**upiQrPayments**: `_id` · `userId` · `email` · `courseNumber` · `courseTitle` · `amount` · `upiReference` (UTR) ·
-`billing` {…} · `status` (pending / approved / rejected) · `submittedAt` · `decidedBy` · `decidedAt` · `decisionNote`
+**studentRecords** (one per student, also before they have an account): `_id` · `studentCode` (ING-000001) · `fullName` · `email` (one record per email) · `phone` · `college` · `city` · `origin` · `courses` [title] · `coursePayments` [{ courseTitle, amount, orderNumber, paidAt }] · `batchName` · `status` (active / inactive) · `loginMethod` · `passwordSetAt` · `notes` · `updatedBy` · `createdAt` · `updatedAt`
+
+**collegeRegistrations**: `_id` · `registrationNumber` (CR-2026-00001) · `collegeName` · `collegeEmail` · `contactPersonName` · `mobileNumber` · `institutionType` · `studentCount` · `trainingInterest` · staff: `status` (new / contacted / scheduled / done) · `location` · `designation` · `departments` · `studyYear` · `webinarDate` · `notes` · `updatedBy` · `createdAt` · `updatedAt`
+
+**courseBatches**: `_id` · `batchCode` (BAT-00001) · `batchName` · `courseTitle` · `trainerName` · `startsOn` · `timeZone` · `capacity` · `status` (open / running / completed / closed) · `notes` · `updatedBy` · `createdAt` · `updatedAt`
+
+The old mixed `registrationsAndStudents` collection is copied into these with `npm run split:records` (shows what it would do; `-- --apply` writes; `npm run setup` does it too) and stays as a backup. `upiQrPayments` is not used any more.
+
+`npm run tidy:db` checks the whole database and shows what is out of order (old field names, leftovers of deleted accounts, indexes, empty old collections, broken links); `-- --apply` fixes it. It includes `split:records`. Payments are never removed.
 
 **ccavenuePayments**: `_id` · `orderNumber` (sent to CCAvenue) · `purpose` (course / registration / program) · `userId` ·
 `email` · `courseNumber` · `courseTitle` · `amount` · `status` (initiated / paid / failed / cancelled) ·
-`trackingId` · `bankReference` · `paymentMode` · `gatewayMessage` · `billing` {…} · `registration` {…} · `createdAt` · `completedAt`
+`trackingId` · `bankReference` · `paymentMode` · `gatewayMessage` · `billing` {…} · `registration` {…} · `accessOpenedAt` (the course was opened) · `createdAt` · `completedAt`
 
-**registrationsAndStudents**: `_id` · `recordId` (the id the website gives the record) · `recordType` · `status` · `email` · `details` {…} · `isDeleted` · `createdAt` · `updatedAt`
 
 **websiteFormSubmissions**: `_id` · `formType` · `subject` · `pageUrl` · `name` · `email` · `phone` · `answers` {…} ·
 `attachmentFileId` · `attachmentName` · `attachmentSize` · `attachmentType` · `status` (new / contacted / closed / spam) · `staffNote` ·

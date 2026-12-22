@@ -1,8 +1,7 @@
 // LearnerSubscription → collection "learnerSubscriptions": a package a learner bought (one per purchase).
-//   pending    a Scan QR payment waiting for Admin → QR payments
 //   active     paid; startsOn … endsOn (1 year). The learner opens up to courseLimit courses (null = all)
 //   once paid (active), its creditEarned (= skillCredit) comes off the next other package, once (services/package-credit.js)
-//   expired / rejected
+//   expired    the year has ended
 // The courses opened with it are enrolments (learnerEnrollments) with paymentMethod "Package · <name>".
 import mongoose from 'mongoose';
 import { opts, model, ObjectId } from './model-base.js';
@@ -21,12 +20,11 @@ const learnerSubscriptionSchema = new mongoose.Schema({
   creditRedeemedBy: ObjectId,     // → the subscription that used this credit (null = still available)
   courseLimit: Number,            // null = all courses
   coursesUnlocked: [Number],      // courseNumbers opened with this package
-  chosenCourses: [Number],        // chosen before paying (Scan QR); opened when Admin approves the payment
-  status: String,                 // pending | active | expired | rejected
-  paymentMethod: String,          // UPI (QR) | CCAvenue · <mode>
-  paymentReference: String,       // UTR or CCAvenue tracking id
+  chosenCourses: [Number],        // chosen before paying
+  status: String,                 // active | expired
+  paymentMethod: String,          // CCAvenue · <mode>
+  paymentReference: String,       // CCAvenue tracking id
   orderNumber: String,            // CCAvenue order
-  qrPaymentId: ObjectId,          // → upiQrPayments._id
   invoiceNumber: String,
   startsOn: Date,
   endsOn: Date,

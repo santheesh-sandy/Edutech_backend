@@ -6,6 +6,8 @@ import { connect } from '../src/config/database.js';
 import { ALL_MODELS } from '../src/models/index.js';
 import { renameCollections, NEW_NAMES } from '../scripts/rename-collections.js';
 import { renameFields } from '../scripts/rename-fields.js';
+import { splitRecords } from '../scripts/split-records.js';
+import { tidyDb } from '../scripts/tidy-db.js';
 
 let mongo, client, db;
 before(async () => { mongo = await MongoMemoryServer.create(); ({ client, db } = await connect(mongo.getUri(), 'ingage_rename')); });
@@ -58,4 +60,69 @@ test('module quiz keys get full names (old short lmsData names too); a second ru
     lessonQuizAttempts: { course1_module5_quiz: 3, course13_module1_quiz: 1 }, jobApplications: [0] });
   assert.deepEqual(b.lmsData, { lessonQuizResults: { course1_module10_quiz: { score: 5, answers: [2] } }, lessonQuizAttempts: { course1_module10_quiz: 2 } });
   assert.equal((await renameFields()).learnerProgress, 0);
+});
+
+test('registrationsAndStudents is split into its own collections; a dry run and a second run change nothing', async () => {
+  const at = new Date('2026-11-01'), put = (recordType, status, details, more) => ({ recordId: recordType + Math.random(), recordType, status, isDeleted: false, email: details.email, details, createdAt: at, ...more });
+  const old = db.collection('registrationsAndStudents');
+  await old.deleteMany({});
+  await db.collection('users').insertOne({ email: 'has@x.test' });
+  await db.collection('collegeRegistrations').insertOne({ registrationNumber: 'CR-2026-00001', collegeName: 'PSG', collegeEmail: 'p@psg.test', contactPersonName: 'K', status: 'new', createdAt: at });
+  await old.insertMany([
+    put('student', 'active', { code: 'ING-000004', name: 'Asha', email: 'Asha@x.test', course: 'AI', courses: ['AI', 'IoT'], feesByCourse: { AI: 499 }, batch: 'B1' }),
+    put('registration', 'verified', { name: 'Asha', email: 'asha@x.test', course: 'Cloud', amount: 999, college: 'ABC' }),
+    put('registration', 'pending', { name: 'Unpaid', email: 'unpaid@x.test', course: 'AI' }),
+    put('user', 'active', { name: 'Asha', email: 'asha@x.test', role: 'student' }),
+    put('user', 'active', { name: 'Solo', email: 'solo@x.test', role: 'student' }),
+    put('user', 'active', { name: 'Has', email: 'has@x.test', role: 'student' }),
+    put('user', 'active', { name: 'Boss', email: 'boss@x.test', role: 'admin' }),
+    put('student', 'active', { name: 'Binned', email: 'bin@x.test' }, { isDeleted: true }),
+    put('batch', 'running', { batch: 'B1', course: 'AI', capacity: 40, startsOn: '2026-12-01' }),
+    put('college', 'scheduled', { college: 'PSG', email: 'p@psg.test', registrationNumber: 'CR-2026-00001', webinar: '2026-12-20' }),
+    put('college', 'pending', { college: 'Own College', rep: 'Dr. R', email: 'O@own.test', year: 'Final' }),
+  ]);
+  const before = await old.find().sort({ _id: 1 }).toArray();
+  const plan = await splitRecords(db);
+  assert.deepEqual([plan.students, plan.batches, plan.colleges, plan.skipped], [2, 1, 2, 1]);
+  assert.equal(await db.collection('studentRecords').countDocuments(), 0, 'a dry run writes nothing');
+  assert.equal((await splitRecords(db, { apply: true })).changed, 5);
+  assert.equal((await splitRecords(db, { apply: true })).changed, 0, 'safe to run again');
+  assert.deepEqual(await old.find().sort({ _id: 1 }).toArray(), before, 'the old collection is not touched');
+
+  const [asha, solo] = await db.collection('studentRecords').find().sort({ studentCode: 1 }).toArray();
+  assert.deepEqual([asha.studentCode, asha.email, asha.college, asha.batchName, asha.courses, asha.coursePayments], ['ING-000004', 'asha@x.test', 'ABC', 'B1', ['AI', 'IoT', 'Cloud'], [{ courseTitle: 'AI', amount: 499 }, { courseTitle: 'Cloud', amount: 999 }]]);
+  assert.deepEqual([solo.studentCode, solo.email], ['ING-000005', 'solo@x.test']);
+  const batch = await db.collection('courseBatches').findOne();
+  assert.deepEqual([batch.batchCode, batch.batchName, batch.capacity, batch.status], ['BAT-00001', 'B1', 40, 'running']);
+  const [psg, own] = await db.collection('collegeRegistrations').find().sort({ registrationNumber: 1 }).toArray();
+  assert.deepEqual([psg.status, psg.webinarDate], ['scheduled', '2026-12-20']);
+  assert.deepEqual([own.collegeName, own.collegeEmail, own.status, own.studyYear], ['Own College', 'o@own.test', 'new', 'Final']);
+});
+
+test('tidy:db: a dry run changes nothing; --apply gives full names, removes leftovers of deleted accounts, keeps payments', async () => {
+  const c = (n) => db.collection(n), at = new Date();
+  for (const n of ['users', 'courses', 'courseModules', 'learnerProfiles', 'learnerQuizResults', 'ccavenuePayments', 'paymentErrors', 'skillAssessments', 'learnerProgress']) await c(n).deleteMany({});
+  const live = (await c('users').insertOne({ email: 'live@x.test' })).insertedId, gone = (await c('users').insertOne({ email: 'gone@x.test' })).insertedId;
+  await c('users').deleteOne({ _id: gone });
+  const course = (await c('courses').insertOne({ courseNumber: 6, title: 'Cyber', iv: 'v.mp4', biz: 'old text', businessUse: 'new text' })).insertedId;
+  await c('courseModules').insertOne({ courseId: course, courseNumber: 6, moduleNumber: 1, exercise: 'About', pmk: 70, shq: 1 });
+  await c('learnerProfiles').insertMany([{ userId: live, email: 'live@x.test' }, { userId: gone, email: 'gone@x.test' }]);
+  await c('learnerQuizResults').insertOne({ userId: gone, quizKey: 'course6_module1_quiz' });
+  await c('ccavenuePayments').insertOne({ orderNumber: 'P1', userId: gone, email: 'gone@x.test', createdAt: at });
+  await c('paymentErrors').insertOne({ userId: gone, email: 'gone@x.test', createdAt: at });
+  await c('upiQrPayments').deleteMany({}); await c('upiQrPayments').insertOne({ a: 1 }); await c('upiQrPayments').deleteMany({});
+  await c('skillAssessments').dropIndexes(); await c('skillAssessments').createIndex({ userId: 1 });
+  const snap = async () => JSON.stringify([await c('courses').find().toArray(), await c('courseModules').find().toArray(), await c('learnerProfiles').countDocuments(), await c('skillAssessments').indexes()]);
+  const was = await snap(), plan = await tidyDb(db);
+  assert.ok(plan.removed >= 2 && plan.renamed === 5 && plan.indexes > 0 && plan.dropped === 1, JSON.stringify(plan));
+  assert.equal(await snap(), was, 'a dry run writes nothing');
+  await tidyDb(db, { apply: true });
+  const k = await c('courses').findOne({ courseNumber: 6 }), m = await c('courseModules').findOne({ courseNumber: 6 });
+  assert.deepEqual([k.introVideoUrl, k.businessUse, 'iv' in k, 'biz' in k], ['v.mp4', 'new text', false, false]);
+  assert.deepEqual([m.explanation, m.passMarkPercent, m.shuffleQuestions, 'pmk' in m], ['About', 70, 1, false]);
+  assert.deepEqual((await c('learnerProfiles').find().toArray()).map((p) => p.email), ['live@x.test']);
+  assert.equal(await c('learnerQuizResults').countDocuments(), 0);
+  assert.deepEqual([await c('ccavenuePayments').countDocuments(), await c('paymentErrors').countDocuments()], [1, 1], 'payments always stay');
+  assert.ok((await c('skillAssessments').indexes()).some((i) => i.key.userId && i.unique));
+  assert.equal((await tidyDb(db, { apply: true })).changed, 0, 'safe to run again');
 });

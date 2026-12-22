@@ -95,19 +95,18 @@ Load or update the courses: `npm run seed` (adds missing ones from `data/courses
 
 - The fee is always taken from MongoDB (course `data.f` with the coupon rule, or the program price), never from the browser.
 - Paid course order → `learner_state.enrollments.<course id> = { txn, inv, date, amt, list, cp, pm: "CCAvenue · <mode>", t, bill }`.
-- Paid registration → a `hub_records` registration (status `pending`, `gateway: "CCAvenue"`) for Admin to verify and invite.
+- Paid registration (Fee Payment form) → the course opens by itself: the enrolment is added to the account with that email, and the payment and course are kept in `studentRecords`. No account yet: it opens when they sign up with that email. Nobody approves it (`services/registration-access.js`).
 - Each order is settled once; a repeated or late response cannot change a paid order.
 - Order statuses (`payments` collection): `initiated` → `paid` / `failed` / `cancelled`.
-- Without the CCAvenue keys the order call answers **503** "Online payment is not set up yet. Please use Scan QR & pay."
+- Without the CCAvenue keys the order call answers **503** and the page asks the learner to use WhatsApp.
 
-**Scan QR & pay** (UPI QR + 12-digit UTR) uses the data API: learners send `POST /rest/v1/payment-requests`, staff approve with `PATCH /rest/v1/payment-requests/<id>` (section 5).
 
 ## 5. Learning portal data (`/rest/v1`)
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| GET | `/rest/v1/learner-dashboard` | user | own profile, learning progress, payment requests and student record in one call |
-| GET | `/rest/v1/staff-dashboard` | staff | staff list, learners, progress, questions and payments in one call |
+| GET | `/rest/v1/learner-dashboard` | user | own profile, learning progress and student record in one call; opens courses paid before signing up |
+| GET | `/rest/v1/staff-dashboard` | staff | staff list, learners, progress, student records, questions and fee payments not opened yet, in one call |
 | GET | `/rest/v1/course-catalog` | anyone | all courses (section 3) |
 
 | Address | Collection | Holds | Read | Write |
@@ -116,8 +115,9 @@ Load or update the courses: `npm run seed` (adds missing ones from `data/courses
 | `learning-progress` | `learnerProgress` | paid courses, progress, quiz scores | owner, staff | owner |
 | `mentor-questions` | `learnerQuestions` | learner questions and mentor answers | owner, staff | learners ask; staff answer / delete |
 | `course-catalog` | `courses` | every portal course | anyone (links: enrolled / staff) | staff |
-| `payment-requests` | `upiQrPayments` | Scan QR & pay: course, amount, UTR, status | owner, staff | learner adds (one pending per course, UTR once); staff decide |
-| `career-records` | `registrationsAndStudents` | registrations, colleges, students, users, batches | staff; a student sees their own | public forms add registrations / college / readiness; staff everything |
+| `student-records` | `studentRecords` | one record per student (`ING-000001`): contact, college, courses, payments | staff; a student sees their own | staff, and the server after a payment |
+| `college-registrations` | `collegeRegistrations` | College Registration form (`CR-2026-00001`), status, webinar, notes | staff | staff; the form uses `POST /api/college-registrations` |
+| `course-batches` | `courseBatches` | batches of a course (`BAT-00001`) | staff | staff |
 
 ### What a request looks like
 
@@ -126,31 +126,30 @@ A body is only the data itself. Every answer is `{ "data": … }` (the course li
 | To do | Method | Where | Body |
 |---|---|---|---|
 | read | GET | every address | – |
-| add | POST | `mentor-questions`, `payment-requests`, `career-records` | the fields, or a list of them |
-| save (add, or change what is there) | PUT | `learner-profiles`, `learning-progress`, `career-records`, `course-catalog` | the fields, or a list of them |
-| change one | PATCH | `mentor-questions/<id>`, `payment-requests/<id>` | only the changed fields |
-| delete | DELETE | `mentor-questions`, `career-records` | `{ "ids": [ … ] }` |
+| add | POST | `mentor-questions`, `student-records`, `college-registrations`, `course-batches` | the fields, or a list of them |
+| save (add, or change what is there) | PUT | `learner-profiles`, `learning-progress`, `course-catalog`, `student-records`, `college-registrations`, `course-batches` | the fields, or a list of them |
+| change one | PATCH | `mentor-questions/<id>` | only the changed fields |
+| delete | DELETE | `mentor-questions`, `student-records`, `college-registrations`, `course-batches` | `{ "ids": [ … ] }` (the code of the record) |
 
-Example, Scan QR & pay: `POST /rest/v1/payment-requests`
+Example, a batch: `POST /rest/v1/course-batches`
 
 ```json
-{ "courseNumber": 26, "amount": 1, "upiReference": "123451265478",
-  "billing": { "name": "Asha R", "phone": "9876543210", "address": "1 Main Street", "city": "Salem", "state": "Tamil Nadu", "pinCode": "636001" } }
+{ "batchName": "January A", "courseTitle": "Industrial IoT", "trainerName": "Kumar", "startsOn": "2027-01-10", "capacity": 50 }
 ```
 
-→ `{ "data": { "id": "…", "courseNumber": 26, "courseTitle": "…", "amount": 1, "upiReference": "123451265478", "status": "pending", "submittedAt": "…", "decidedAt": null } }`
+→ `{ "data": { "batchCode": "BAT-00001", "batchName": "January A", …, "status": "open", "createdAt": "…" } }`
 
 The server fills in what it already knows, so these are never sent: the account (`userId`, `email`), the course title,
-the status of a new request, and who changed something and when (`updatedAt`, `answeredAt` / `answeredBy`, `decidedAt` / `decidedBy`).
+the code of a new record, and who changed something and when (`createdAt`, `updatedAt` / `updatedBy`, `answeredAt` / `answeredBy`).
 An empty box (company name, GST number …) is left out.
 
-Reading: `GET /rest/v1/career-records?recordType=student&mine=true&limit=1`. All parts are optional:
+Reading: `GET /rest/v1/student-records?mine=true&limit=1`. All parts are optional:
 
 | Part | Meaning |
 |---|---|
 | `<field>=<value>` | only records with this value; the id field takes several: `course-catalog?courseNumber=2,7` |
 | `mine=true` | only the signed-in account's own |
-| `since=<date>` | only records added after this time (questions, payments, career records) |
+| `since=<date>` | only records added after this time |
 | `fields=a,b` | only these fields |
 | `sort=-createdAt` | order; `-` = newest / highest first |
 | `limit=20&offset=40` | a page of the list |
@@ -162,7 +161,8 @@ Access rules: `src/policies/table-access.policy.js`.
 | Method | Path | Who | Does |
 |---|---|---|---|
 | GET | `/rest/v1/login-accounts` | staff | every sign-in account (no passwords) for Admin → Users |
-| POST | `/rest/v1/confirm-password-setup` | user | marks the registration "Password created" after an invited student sets a password |
+| DELETE | `/rest/v1/login-accounts` | staff | `{ emails: [ … ] }` erases learners and their data; staff accounts and payment records are kept → `{ erased, kept }` |
+| POST | `/rest/v1/confirm-password-setup` | user | marks the student record once the student has set a password |
 
 ## 7. Uploaded files (`/storage/v1`, kept in MongoDB GridFS)
 

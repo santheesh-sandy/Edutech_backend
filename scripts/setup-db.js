@@ -7,7 +7,7 @@ import { loadDotEnv, readConfig } from '../src/config/env.js';
 import { connect } from '../src/config/database.js';
 import { createAuthService } from '../src/services/auth.service.js';
 import { createMailer } from '../src/services/mail.service.js';
-import { ALL_MODELS, User, StaffMember, CareerHubRecord, LearnerProgress } from '../src/models/index.js';
+import { ALL_MODELS, User, StaffMember, LearnerProgress } from '../src/models/index.js';
 import { moveProgressParts } from '../src/models/learner-progress-parts.js';
 import { moveEnrollments, relinkAll } from '../src/models/learner-enrollments.js';
 import { loadBuiltInQuizzes } from '../src/models/built-in-quiz-question.model.js';
@@ -15,6 +15,7 @@ import { seedCourses } from './seed-courses.js';
 import { seedWebsite } from './seed-website.js';
 import { renameCollections } from './rename-collections.js';
 import { renameFields } from './rename-fields.js';
+import { splitRecords } from './split-records.js';
 
 loadDotEnv();
 const args = process.argv.slice(2);
@@ -71,8 +72,8 @@ try {
   const linked = await relinkAll();
   if (linked) ok(`Module progress, quiz questions and certificate dates worked out for ${linked} learner(s)`);
 
-  const dup = await CareerHubRecord.countDocuments({ recordType: 'course' });
-  if (dup) info(`${dup} old program record(s) in registrationsAndStudents are no longer used. Check and remove them: npm run merge:programs`);
+  const split = await splitRecords(db, { apply: true, log: info });
+  if (split.changed) ok('Old registrationsAndStudents records moved to studentRecords, courseBatches and collegeRegistrations (the old collection is kept)');
 
   if (adminEmail) {
     console.log('\n4. Admin account');

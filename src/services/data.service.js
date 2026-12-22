@@ -3,7 +3,7 @@
 // Field names are full camelCase names, the same as the MongoDB fields (models/tables.js). An unknown name is refused.
 // Inside the server every request becomes one query for runQuery():
 //   { action, columns, filters: [[column, op, value]], order: [[column, ascending]], limit, offset, values, returning, single }
-import { TABLES, nextNumber, User } from '../models/index.js';
+import { TABLES, nextNumber, User, OnlinePayment, LearnerEnrollment } from '../models/index.js';
 import { toDoc, toRow, columnOf, dbValue, dbFilter, pkFilter, validKey } from '../models/tables.js';
 import { POLICIES } from '../policies/table-access.policy.js';
 import { COURSE_RECORD_FIELDS, COURSE_PAGE_FIELDS, PORTAL_COURSE } from '../models/course.model.js';
@@ -15,9 +15,9 @@ import { ApiError } from '../utils/api-error.js';
 import { checkPageAddress, newCoursePage } from './course-page.js';
 import { guardEnrollments } from './enrollment-guard.js';
 import { createCoursePurge } from './course-purge.js';
-import { eraseAccounts, ACCOUNT_KINDS } from './account-erase.js';
+import { eraseAccounts } from './account-erase.js';
+import { openWaitingRegistrations } from './registration-access.js';
 
-const PAYMENT_COLUMNS = 'id,email,courseNumber,courseTitle,amount,upiReference,billing,status,decisionNote,submittedAt,decidedAt';
 // per table: the fields of a GET answer (unless ?fields= asks for fewer), the fields sent back after a change, the date
 // used by ?since=, and the field ?mine=true compares with the signed-in account
 const ANSWERS = {
@@ -26,8 +26,10 @@ const ANSWERS = {
     saved: 'fullName,phone,college,address,city,state,pinCode,currentSituation,careerGoal,hoursPerWeek,education,updatedAt' },
   learner_state: { mine: 'userId', read: 'userId,enrollments,lmsData', saved: 'updatedAt' },
   doubts: { mine: 'userId', date: 'askedAt', read: 'questionNumber,userId,question,courseName,answerText,answeredAt,askedAt', saved: 'questionNumber,question,answerText,answeredAt' },
-  payment_requests: { mine: 'userId', date: 'submittedAt', read: PAYMENT_COLUMNS, saved: 'id,courseNumber,courseTitle,amount,upiReference,status,submittedAt,decidedAt' },
-  hub_records: { mine: 'email', date: 'createdAt', read: 'recordId,recordType,status,isDeleted,details,createdAt,updatedAt', saved: 'recordId,recordType,status' },
+  student_records: { mine: 'email', date: 'createdAt', read: 'studentCode,fullName,email,phone,college,city,origin,courses,coursePayments,batchName,status,loginMethod,notes,createdAt,updatedAt', saved: 'studentCode,email,status' },
+  college_registrations: { date: 'createdAt', saved: 'registrationNumber,collegeName,status',
+    read: 'registrationNumber,collegeName,collegeEmail,contactPersonName,mobileNumber,institutionType,studentCount,trainingInterest,status,location,designation,departments,studyYear,webinarDate,notes,createdAt,updatedAt' },
+  course_batches: { date: 'createdAt', read: 'batchCode,batchName,courseTitle,trainerName,startsOn,timeZone,capacity,status,notes,createdAt,updatedAt', saved: 'batchCode,batchName,status' },
   site_courses: { read: 'courseNumber,content,isDeleted', saved: 'courseNumber,isDeleted,updatedAt' },
 };
 const bad = (m) => { throw new ApiError(400, m, 'PGRST100'); };
@@ -87,7 +89,8 @@ async function loadDocs(table, docs, columns) {
   return out;
 }
 
-let afterQrDecision = null; // skill-plans.service qrDecided (set by createDataService)
+// a value that must be unique (a student's email, a code) is used by another record
+const alreadyThere = (table, e) => new ApiError(409, table === 'student_records' && e.keyPattern && e.keyPattern.email ? 'A student with this email is already in the list.' : 'This record already exists.', '23505');
 // write a change; course content is stored as top-level fields, so new content also removes the fields it no longer has
 async function applySet(Model, table, ids, apiSet) {
   if (!ids.length || !Object.keys(apiSet).length) return;
@@ -104,9 +107,9 @@ async function applySet(Model, table, ids, apiSet) {
     }
   }
   if (table !== 'site_courses' || apiSet.content === undefined) {
-    if (Object.keys(set).length) await Model.updateMany({ _id: { $in: ids } }, { $set: set });
-    // Admin → QR payments approved or rejected a package payment: its subscription starts (or is closed) on the server
-    if (table === 'payment_requests' && (set.status === 'approved' || set.status === 'rejected') && afterQrDecision) await afterQrDecision(await Model.find({ _id: { $in: ids }, packageCode: { $exists: true, $ne: null } }).lean());
+    try {
+      if (Object.keys(set).length) await Model.updateMany({ _id: { $in: ids } }, { $set: set });
+    } catch (e) { throw e && e.code === 11000 ? alreadyThere(table, e) : e; }
     return;
   }
   for (const d of await Model.find({ _id: { $in: ids } }).lean()) {
@@ -127,8 +130,7 @@ const keepContent = (v) => {
 };
 const all = (parts) => { const p = parts.filter((x) => x && Object.keys(x).length); return p.length ? { $and: p } : {}; };
 
-export function createDataService({ courses, skillPlans, s3 }) {
-  afterQrDecision = skillPlans ? skillPlans.qrDecided : null;
+export function createDataService({ courses, s3 }) {
   const coursePurge = createCoursePurge({ s3 });
   async function run(table, ctx, b = {}) {
     if (table !== 'site_courses' || (b.action || 'select') === 'select') return runQuery(table, ctx, b);
@@ -221,11 +223,7 @@ export function createDataService({ courses, skillPlans, s3 }) {
             if (progressParts && doc.userId != null) await saveProgressParts(doc.userId, progressParts);
             done.push(r.insertedId);
           } catch (e) {
-            if (e && e.code === 11000) {
-              if (table === 'payment_requests') throw new ApiError(409, e.keyPattern && e.keyPattern.upiReference ? 'This UTR has already been submitted.' : 'You already have a payment under verification for this course.', '23505');
-              throw new ApiError(409, 'This record already exists.', '23505');
-            }
-            throw e;
+            throw e && e.code === 11000 ? alreadyThere(table, e) : e;
           }
         }
       }
@@ -256,9 +254,8 @@ export function createDataService({ courses, skillPlans, s3 }) {
       // a course: erased with its content; a built-in course keeps a small deleted marker (course-purge.js)
       if (gone.length && table === 'site_courses') await coursePurge.purge(await Model.find({ _id: { $in: gone.map((d) => d._id) } }).lean(), ctx.uid);
       else if (gone.length) {
-        // a deleted student or user: their account and everything stored for it is erased too (account-erase.js)
-        const accounts = table === 'hub_records'
-          ? (await Model.find({ _id: { $in: gone.map((d) => d._id) }, recordType: { $in: ACCOUNT_KINDS } }, { email: 1 }).lean()).map((d) => d.email) : [];
+        // a deleted student: their account and everything stored for it is erased too (account-erase.js)
+        const accounts = table === 'student_records' ? gone.map((d) => d.email).filter(Boolean) : [];
         await Model.deleteMany({ _id: { $in: gone.map((d) => d._id) } });
         if (accounts.length) await eraseAccounts(accounts, { byUserId: ctx.uid });
       }
@@ -336,30 +333,40 @@ export function createDataService({ courses, skillPlans, s3 }) {
 
   // A single dashboard read, always scoped to the authenticated account, even for staff.
   async function learnerDashboard(ctx) {
+    await openWaitingRegistrations(ctx); // a course paid on the Fee Payment form before this account was made
     const filters = [['userId', 'eq', ctx.uid]];
-    const [profile, progress, payments, students] = await Promise.all([
+    const [profile, progress, students] = await Promise.all([
       run('profiles', ctx, { filters, single: 'maybe',
         columns: 'fullName,phone,college,address,city,state,pinCode,currentSituation,careerGoal,hoursPerWeek,education,profilePhoto' }),
       run('learner_state', ctx, { filters, single: 'maybe', columns: 'enrollments,lmsData' }),
-      run('payment_requests', ctx, { filters, order: [['submittedAt', true]],
-        columns: PAYMENT_COLUMNS }),
-      run('hub_records', ctx, { filters: [['recordType', 'eq', 'student'], ['email', 'eq', ctx.email],
-        ['isDeleted', 'eq', false]], columns: 'details', limit: 1 }),
+      run('student_records', ctx, { filters: [['email', 'eq', ctx.email]], columns: 'studentCode,fullName,courses,coursePayments,batchName,status', limit: 1 }),
     ]);
-    return { profile, progress, payments, student: students[0] || null };
+    return { profile, progress, student: students[0] || null };
   }
 
-  // The overview and sidebar use the same enrollments, questions and payment status.
+  // paid on the Fee Payment form without an enrolment of its own: Google programs, and payers who have no account yet
+  async function formPayments() {
+    const list = await OnlinePayment.find({ purpose: 'registration', status: 'paid' }).sort({ completedAt: -1 }).limit(1000).lean();
+    const enrolled = new Set((await LearnerEnrollment.find({ orderNumber: { $in: list.map((o) => o.orderNumber) } }, { orderNumber: 1 }).lean()).map((e) => e.orderNumber));
+    return list.filter((o) => !enrolled.has(o.orderNumber)).map((o) => ({ orderNumber: o.orderNumber, email: o.email, fullName: (o.registration || {}).name || '', phone: (o.registration || {}).phone || '',
+      courseTitle: o.courseTitle, amount: o.amount, couponCode: o.couponCode || '', trackingId: o.trackingId || '', paymentMode: o.paymentMode || '', paidAt: o.completedAt || o.createdAt, isWaiting: !o.accessOpenedAt }));
+  }
+
+  // The overview, the learners and the payments use the same enrollments, questions and student records.
   async function staffDashboard(ctx) {
-    const [questions, profiles, progress, staff, payments, ownProfile] = await Promise.all([
+    const [questions, profiles, progress, staff, students, payments, ownProfile] = await Promise.all([
       run('doubts', ctx, { columns: 'questionNumber,userId,question,courseName,answerText,answeredAt,askedAt', order: [['askedAt', false]], limit: 500 }),
       run('profiles', ctx, { columns: 'userId,email,fullName,phone,college,city' }),
       run('learner_state', ctx, { columns: 'userId,enrollments,lmsData' }),
       run('staff', ctx, { columns: 'userId' }),
-      run('payment_requests', ctx, { columns: PAYMENT_COLUMNS, order: [['submittedAt', false]], limit: 1000 }),
+      run('student_records', ctx, { columns: ANSWERS.student_records.read, order: [['createdAt', false]] }),
+      formPayments(),
       run('profiles', ctx, { filters: [['userId', 'eq', ctx.uid]], columns: 'profilePhoto', single: 'maybe' }),
     ]);
-    return { questions, profiles, progress, staff, payments, avatar: ownProfile?.profilePhoto || null };
+    // the emails of the staff: the portal keeps them out of its learner lists, also without a learner profile
+    const mails = new Map((await User.find({ _id: { $in: staff.map((s) => s.userId) } }, { email: 1 }).lean()).map((u) => [String(u._id), u.email]));
+    staff.forEach((s) => { s.email = mails.get(String(s.userId)) || null; });
+    return { questions, profiles, progress, staff, students, payments, avatar: ownProfile?.profilePhoto || null };
   }
 
   return { read, add, save, change, remove, courseCatalog, learnerDashboard, staffDashboard, forgetCourses };

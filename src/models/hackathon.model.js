@@ -12,8 +12,10 @@ const hackathonSchema = new mongoose.Schema({
   image: String,
   description: String,
   targetTools: { type: [String], default: undefined },
-  // active: registrationDeadline, finaleDate, prizePool, teamSize, eligibility, format
-  // previous: year, prize, phases, winner, runnersUp
+  // active
+  registrationDeadline: Mixed, finaleDate: Mixed, prizePool: Mixed, teamSize: Mixed, eligibility: Mixed, format: Mixed, statusColor: String,
+  // previous
+  year: Mixed, prize: Mixed,
   phases: { type: [Mixed], default: undefined },
   winner: Mixed,
   runnersUp: { type: [Mixed], default: undefined },

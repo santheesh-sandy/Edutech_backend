@@ -41,7 +41,7 @@ before(async () => {
   token = (await call('/auth/v1/login', { body: { email: 'enr@x.test', password: 'Passw0rd1' } })).token;
   me = (await db.collection('users').findOne({ email: 'enr@x.test' }))._id;
   // proof of payment, so the server accepts the enrolment
-  await db.collection('upiQrPayments').insertOne({ userId: me, email: 'enr@x.test', courseNumber: 50, amount: 499, upiReference: '111122223333', status: 'approved', submittedAt: new Date() });
+  await db.collection('ccavenuePayments').insertOne({ orderNumber: 'INGENR1', purpose: 'course', userId: me, email: 'enr@x.test', courseNumber: 50, amount: 499, status: 'paid', createdAt: new Date() });
 });
 after(async () => { server && server.close(); client && (await client.close()); mongo && (await mongo.stop()); });
 
@@ -178,17 +178,21 @@ test('Admin reports: payment errors and a learner\'s details, for staff only', a
   // the details given on the forms and in the skill assessment show in Admin too (college, phone, education, package)
   const enr = await db.collection('users').findOne({ email: 'enr@x.test' });
   await db.collection('skillAssessments').insertOne({ userId: enr._id, email: 'enr@x.test', fullName: 'Enr', phone: '9876500000', institution: 'PSG College', qualification: 'B.E.', passingYear: 2026, city: 'Coimbatore', createdAt: new Date() });
-  await db.collection('registrationsAndStudents').insertOne({ recordId: 'r1', recordType: 'registration', status: 'verified', email: 'enr@x.test', details: { name: 'Enr', college: 'PSG College of Tech', course: 'IoT', amount: 499, txn: 'T1' }, createdAt: new Date() });
+  await db.collection('ccavenuePayments').insertOne({ orderNumber: 'INGENR2', purpose: 'registration', email: 'enr@x.test', courseTitle: 'IoT', amount: 499, status: 'paid', trackingId: 'T1', accessOpenedAt: new Date(), registration: { name: 'Enr', college: 'PSG College of Tech', course: 'IoT' }, createdAt: new Date() });
   await db.collection('learnerSubscriptions').insertOne({ userId: enr._id, email: 'enr@x.test', packageName: 'Silver', packageCode: 'silver', status: 'active', amountPaid: 4999, createdAt: new Date() });
   const d = (await call('/api/admin/learner-detail?email=ENR@x.test', { method: 'GET', token: staff })).body;
   assert.deepEqual([d.profile.college, d.profile.phone, d.profile.qualification, d.profile.passingYear, d.profile.city], ['PSG College', '9876500000', 'B.E.', '2026', 'Coimbatore']);
-  assert.deepEqual([d.forms[0].type, d.forms[0].details.college, d.forms[0].details.txn], ['registration', 'PSG College of Tech', 'T1']);
+  assert.deepEqual([d.forms[0].isOpened, d.forms[0].details.college, d.forms[0].details.transactionId], [true, 'PSG College of Tech', 'T1']);
   assert.deepEqual([d.packages[0].packageName, d.packages[0].amountPaid], ['Silver', 4999]);
   assert.equal(d.learner.email, 'enr@x.test'); assert.equal(d.isLinked, true);
   assert.equal(d.enrollments[0].courseNumber, 50); assert.equal(d.enrollments[0].modules.length, 2);
   assert.ok(d.quizzes.some((q) => q.quizKey === 'course1_module2_quiz' && q.questions.length === 5 && q.questions[4].isCorrect === false));
   assert.equal(d.certificates[0].courseNumber, 50);
   assert.equal((await call('/api/admin/learner-detail?email=nobody@x.test', { method: 'GET', token: staff })).status, 404);
+  // a student without an account yet: their record, and nobody else's courses
+  await db.collection('studentRecords').insertOne({ studentCode: 'ING-000001', fullName: 'Later', email: 'later@x.test', college: 'ABC' });
+  const late = (await call('/api/admin/learner-detail?email=later@x.test', { method: 'GET', token: staff })).body;
+  assert.deepEqual([late.learner.userId, late.learner.studentCode, late.profile.college, late.enrollments, late.quizzes], [null, 'ING-000001', 'ABC', [], []]);
 
   // a course edited in Admin → Courses: its modules keep their ids, so the learner's links stay right
   const before = await db.collection('courseModules').find({ courseNumber: 50 }).sort({ moduleNumber: 1 }).toArray();

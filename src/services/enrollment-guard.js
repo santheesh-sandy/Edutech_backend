@@ -3,10 +3,9 @@
 //   - every course already on their account, with its payment details unchanged; only progress is taken from the
 //     browser: completedLessons and capstoneCode (the chosen capstone project)
 //   - a new course only when the server has proof for it:
-//       an approved Scan-QR payment, a paid online (CCAvenue) order, or a student record made by staff
-//       (Admin → Registrations → Verify payment) that lists the course
+//       a paid online (CCAvenue) order, or their student record (Admin → Learners) listing the course
 // Anything else the browser sends is dropped. Staff are not limited (Admin tools).
-import { Course, QrPayment, OnlinePayment, CareerHubRecord } from '../models/index.js';
+import { Course, OnlinePayment, StudentRecord } from '../models/index.js';
 import { enrollmentListOf } from '../models/learner-enrollments.js';
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { toObjectId } from '../utils/ids.js';
@@ -40,16 +39,14 @@ function detailsOf(e) {
 
 // course numbers this user may be enrolled in, with the amount the server knows they paid
 async function provenCourses(uid, email, wanted) {
-  // (a yearly package's Scan QR payment uses courseNumber 9000000+: it is not a course, and opens courses only through /api/packages/unlock)
-  const userId = toObjectId(uid), nums = wanted.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 9000000);
+  const userId = toObjectId(uid), nums = wanted.map(Number).filter((n) => Number.isInteger(n) && n > 0);
   const proof = new Map();
   if (!userId || !nums.length) return proof;
-  for (const p of await QrPayment.find({ userId, courseNumber: { $in: nums }, status: 'approved' }, { courseNumber: 1, amount: 1 }).lean()) proof.set(p.courseNumber, { amountPaid: p.amount, paymentMethod: 'UPI (QR)' });
-  for (const p of await OnlinePayment.find({ userId, courseNumber: { $in: nums }, purpose: 'course', status: 'paid' }, { courseNumber: 1, amount: 1 }).lean()) proof.set(p.courseNumber, { amountPaid: p.amount });
+  for (const p of await OnlinePayment.find({ userId, courseNumber: { $in: nums }, purpose: 'course', status: 'paid' }, { courseNumber: 1, amount: 1, paymentMode: 1 }).lean()) proof.set(p.courseNumber, { amountPaid: p.amount, paymentMethod: 'CCAvenue' + (p.paymentMode ? ' · ' + p.paymentMode : '') });
   const left = nums.filter((n) => !proof.has(n));
   if (left.length && email) {
-    const students = await CareerHubRecord.find({ recordType: 'student', isDeleted: false, email: lc(email) }, { details: 1 }).lean();
-    const titles = new Set(students.flatMap((s) => [].concat((s.details || {}).courses || [], (s.details || {}).course || [])).map(lc).filter(Boolean));
+    const student = await StudentRecord.findOne({ email: lc(email), status: { $ne: 'inactive' } }, { courses: 1 }).lean();
+    const titles = new Set(((student && student.courses) || []).map(lc).filter(Boolean));
     if (titles.size) {
       for (const c of await Course.find({ courseNumber: { $in: left }, isDeleted: { $ne: true }, ...PORTAL_COURSE }, { courseNumber: 1, title: 1 }).lean()) {
         if (titles.has(lc(c.title))) proof.set(c.courseNumber, { isRegistration: true });

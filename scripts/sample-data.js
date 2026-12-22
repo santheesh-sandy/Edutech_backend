@@ -4,15 +4,15 @@
 //
 // Everything added is marked so it can be found and removed:
 //   accounts   *@sample.ingage.test (password: Sample#2026)
-//   records    order numbers / UPI references starting with "sample-" / "SAMPLE", questions 990001+, forms with a sample email
+//   records    order numbers starting with "sample-", questions 990001+, forms with a sample email
 //   hackathons entries with isSample: true in row 999998 (the admin's own entries are kept)
 import { loadDotEnv, readConfig } from '../src/config/env.js';
 import { connect } from '../src/config/database.js';
 import { createAuthService } from '../src/services/auth.service.js';
 import { createMailer } from '../src/services/mail.service.js';
 import {
-  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, QrPayment, OnlinePayment,
-  CareerHubRecord, WebsiteForm,
+  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course, OnlinePayment,
+  StudentRecord, nextStudentCode, WebsiteForm,
 } from '../src/models/index.js';
 import { removeProgressParts } from '../src/models/learner-progress-parts.js';
 import { saveEnrollments, removeEnrollments } from '../src/models/learner-enrollments.js';
@@ -43,9 +43,8 @@ async function removeAll() {
   ]);
   n.questions = (await LearnerQuestion.deleteMany({ $or: [{ userId: { $in: ids } }, { questionNumber: { $gte: 990001, $lte: 990999 } }] })).deletedCount;
   n.ccavenuePayments = (await OnlinePayment.deleteMany({ $or: [{ userId: { $in: ids } }, { orderNumber: /^sample-/ }] })).deletedCount;
-  n.upiQrPayments = (await QrPayment.deleteMany({ $or: [{ userId: { $in: ids } }, { upiReference: /^SAMPLE/ }] })).deletedCount;
   n.forms = (await WebsiteForm.deleteMany({ email: sampleEmail })).deletedCount;
-  n.careerHub = (await CareerHubRecord.deleteMany({ recordId: /^sample-/ })).deletedCount;
+  n.students = (await StudentRecord.deleteMany({ email: sampleEmail })).deletedCount;
   const h = await Course.findOne({ courseNumber: HACKATHONS }).lean();
   if (h && Array.isArray(h.hackathons)) {
     const list = h.hackathons.filter((x) => !(x && x.isSample));
@@ -74,17 +73,17 @@ async function add() {
   }
   const [priya, arjun, meena] = users;
 
-  // 2. enrolments (Priya: 2 courses, Arjun: 1, Meena: none yet: her QR payment is waiting for the admin)
+  // 2. enrolments (Priya: 2 courses, Arjun: 1, Meena: none yet)
   const enr = (c, days, txn, pm) => ({ courseNumber: c.id, courseTitle: c.title, transactionId: txn, invoiceNumber: 'INV-S' + txn.slice(-4), enrolledOn: dmy(day(days)), amountPaid: fee, listPrice: fee, paymentMethod: pm, completedLessons: [] });
   const progress = async (u, enrollments) => {
     await LearnerProgress.updateOne({ userId: u.id }, { $set: { lmsData: {}, updatedAt: new Date() } }, { upsert: true });
     await saveEnrollments(u.id, enrollments);
   };
-  await progress(priya, [enr(c1, 20, 'sample-ord-1001', 'Online'), enr(c2, 6, 'sample-ord-1002', 'UPI QR')]);
+  await progress(priya, [enr(c1, 20, 'sample-ord-1001', 'Online'), enr(c2, 6, 'sample-ord-1002', 'Online')]);
   await progress(arjun, [enr(c1, 12, 'sample-ord-1003', 'Online')]);
   await progress(meena, []);
 
-  // 3. online payments (CCAvenue): paid, paid, failed
+  // 3. online payments (CCAvenue): paid, paid, paid, failed
   const pay = (orderNumber, u, c, status, days, message) => ({
     orderNumber, purpose: 'course', userId: u.id, email: u.email, courseNumber: c.id, courseTitle: c.title, amount: fee, status,
     trackingId: status === 'paid' ? 'TRK' + orderNumber.slice(-4) : null, bankReference: null, paymentMode: 'UPI', gatewayMessage: message,
@@ -92,15 +91,13 @@ async function add() {
   });
   await OnlinePayment.insertMany([
     pay('sample-ord-1001', priya, c1, 'paid', 20, 'Success'),
+    pay('sample-ord-1002', priya, c2, 'paid', 6, 'Success'),
     pay('sample-ord-1003', arjun, c1, 'paid', 12, 'Success'),
     pay('sample-ord-1004', arjun, c2, 'failed', 3, 'Transaction declined by bank'),
   ]);
 
-  // 4. QR payments: one approved (Priya, course 2), one pending for the admin to check (Meena, course 3)
-  await QrPayment.insertMany([
-    { userId: priya.id, email: priya.email, courseNumber: c2.id, courseTitle: c2.title, amount: fee, upiReference: 'SAMPLE412345678901', status: 'approved', submittedAt: day(7), decidedBy: null, decidedAt: day(6), decisionNote: 'Sample data' },
-    { userId: meena.id, email: meena.email, courseNumber: c3.id, courseTitle: c3.title, amount: fee, upiReference: 'SAMPLE498765432109', status: 'pending', submittedAt: day(1) },
-  ]);
+  // 4. a student added by staff who has not signed in to a course yet
+  await StudentRecord.create({ studentCode: await nextStudentCode(), fullName: meena.name, email: meena.email, phone: meena.phone, college: meena.college, city: meena.city, origin: 'Added by admin', courses: [], status: 'active', createdAt: day(1), updatedAt: day(1) });
 
   // 5. learner questions: one answered, two waiting
   await LearnerQuestion.insertMany([
@@ -130,7 +127,7 @@ async function add() {
     $setOnInsert: { addedBySample: true },
   }, { upsert: true });
 
-  return { students: users.length, enrolments: 3, ccavenuePayments: 3, upiQrPayments: 2, questions: 3, forms: 3, hackathons: sample.length, courses: [c1, c2, c3].map((c) => c.id + ' ' + c.title) };
+  return { students: users.length, enrolments: 3, ccavenuePayments: 4, questions: 3, forms: 3, hackathons: sample.length, courses: [c1, c2, c3].map((c) => c.id + ' ' + c.title) };
 }
 
 const { client } = await connect(process.env.MONGODB_URI, config.dbName);

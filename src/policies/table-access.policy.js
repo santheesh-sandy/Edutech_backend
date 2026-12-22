@@ -7,12 +7,18 @@
 //   remove(ctx)        → true when deleting is allowed (rows are still limited by read())
 // ctx: { uid, email, role: 'anon' | 'authenticated', isStaff() }
 // Column names: models/tables.js.
-import { Course, PORTAL_COURSE } from '../models/course.model.js';
-import { randomUUID } from 'node:crypto';
-import { newId } from '../utils/ids.js';
+import { PORTAL_COURSE } from '../models/course.model.js';
+import { STUDENT_STATUSES, nextStudentCode, useStudentCode } from '../models/student-record.model.js';
+import { COLLEGE_STATUSES } from '../models/college-registration.model.js';
+import { BATCH_STATUSES } from '../models/course-batch.model.js';
+import { nextNumber } from '../models/index.js';
+import { okEmail } from '../utils/helpers.js';
 import { ApiError } from '../utils/api-error.js';
 
 const NONE = null;
+const STUDENT_COLS = ['fullName', 'email', 'phone', 'college', 'city', 'origin', 'courses', 'coursePayments', 'batchName', 'status', 'notes'];
+const COLLEGE_COLS = ['collegeName', 'collegeEmail', 'contactPersonName', 'mobileNumber', 'institutionType', 'studentCount', 'trainingInterest', 'status', 'location', 'designation', 'departments', 'studyYear', 'webinarDate', 'notes'];
+const BATCH_COLS = ['batchName', 'courseTitle', 'trainerName', 'startsOn', 'timeZone', 'capacity', 'status', 'notes'];
 const own = (key) => (ctx) => (ctx.uid ? { [key]: ctx.uid } : NONE);
 const deny = (m = 'Not allowed') => { throw new ApiError(403, m, '42501'); };
 const str = (v, max, name, { required = false } = {}) => {
@@ -28,6 +34,29 @@ async function staffOrOwn(ctx, key) {
   return ctx.uid ? { [key]: ctx.uid } : NONE;
 }
 async function staffOnly(ctx) { return (await ctx.isStaff()) ? {} : NONE; }
+
+// lists that staff keep (students, colleges, batches): staff add, change and delete; the server stamps who and when
+function staffList({ cols, defaults, check, derive, newKey, read = staffOnly }) {
+  return {
+    read,
+    insert: async (ctx, r) => {
+      if (!(await ctx.isStaff())) deny();
+      const row = clean(r, { ...defaults, createdAt: now(), updatedAt: now(), updatedBy: ctx.uid }, [...cols, 'createdAt'], (x) => check(x, true));
+      Object.assign(row, await newKey(r));
+      return row;
+    },
+    update: async (ctx) => ((await ctx.isStaff()) ? cols : NONE),
+    stamp: (ctx, set) => { set.updatedBy = ctx.uid; },
+    writeFilter: staffOnly,
+    check: (r) => check(r, false),
+    derive,
+    touch: true,
+    remove: (ctx) => ctx.isStaff(),
+  };
+}
+const lowerEmail = (k) => (row) => { if (row[k] !== undefined) row[k] = String(row[k] || '').trim().toLowerCase() || undefined; };
+// a key typed by staff (imported codes too), else the next number
+const keyOr = (k, next) => async (r) => ({ [k]: str(r[k], 40, k) || (await next()) });
 
 export const POLICIES = {
   staff: {
@@ -93,52 +122,22 @@ export const POLICIES = {
     remove: (ctx) => ctx.isStaff(),
   },
 
-  payment_requests: {
-    read: (ctx) => staffOrOwn(ctx, 'userId'),
-    // the learner sends the course, the amount, the UTR and the billing address; the server adds who, which title and when
-    insert: async (ctx, r) => {
-      if (!ctx.uid || (r.userId ?? ctx.uid) !== ctx.uid) deny();
-      if ((r.status && r.status !== 'pending') || r.decidedAt || r.decidedBy || r.decisionNote) deny();
-      const row = clean(r, { id: String(newId()), userId: ctx.uid, email: ctx.email, status: 'pending', billing: {}, submittedAt: now() }, ['courseNumber', 'amount', 'upiReference', 'billing'], null);
-      if (!Number.isInteger(+row.courseNumber) || +row.courseNumber < 1 || +row.courseNumber > 10000) throw new ApiError(400, 'courseNumber is not valid', '23514');
-      row.courseNumber = +row.courseNumber;
-      if (!(+row.amount > 0 && +row.amount < 1e6)) throw new ApiError(400, 'amount is not valid', '23514');
-      row.amount = Math.round(+row.amount * 100) / 100;
-      if (!/^[0-9]{12}$/.test(String(row.upiReference))) throw new ApiError(400, 'UTR must be 12 digits', '23514');
-      size(row.billing, 4000, 'billing');
-      const course = await Course.findOne({ courseNumber: row.courseNumber, isDeleted: { $ne: true }, ...PORTAL_COURSE }, { title: 1 }).lean();
-      if (!course) throw new ApiError(400, 'This course is not available.', '23514');
-      row.courseTitle = String(course.title || '').slice(0, 200);
-      return row;
-    },
-    update: async (ctx) => ((await ctx.isStaff()) ? ['status', 'decisionNote'] : NONE),
-    stamp: (ctx, set) => { if (set.status !== undefined) Object.assign(set, { decidedAt: now(), decidedBy: ctx.uid }); },
-    writeFilter: staffOnly,
-    check: (r) => {
-      if (r.status !== undefined && !['pending', 'approved', 'rejected'].includes(r.status)) throw new ApiError(400, 'status is not valid', '23514');
-      str(r.decisionNote, 500, 'decisionNote');
-    },
-    remove: () => false,
-  },
-
-  hub_records: {
-    read: async (ctx) => {
-      if (await ctx.isStaff()) return {};
-      return ctx.uid && ctx.email ? { recordType: 'student', isDeleted: false, email: ctx.email } : NONE;
-    },
-    insert: async (ctx, r) => {
-      const staff = await ctx.isStaff();
-      if (!staff && !(['registration', 'college', 'readiness'].includes(r.recordType) && (r.status ?? 'pending') === 'pending' && !r.isDeleted)) deny();
-      return clean(r, { recordId: randomUUID(), status: 'pending', isDeleted: false, details: {}, createdAt: now(), updatedAt: now() }, ['recordId', 'recordType', 'status', 'isDeleted', 'details', 'createdAt'], hubCheck);
-    },
-    update: async (ctx) => ((await ctx.isStaff()) ? ['recordType', 'status', 'isDeleted', 'details'] : NONE),
-    writeFilter: staffOnly,
-    check: hubCheck,
-    touch: true,
-    // the "email" column is always the email in details
-    derive: (row) => { if (row.details !== undefined) row.email = String((row.details && row.details.email) || '').trim().toLowerCase() || null; },
-    remove: (ctx) => ctx.isStaff(),
-  },
+  // Admin → Learners; a student reads their own record (the courses staff or a payment gave them)
+  student_records: staffList({
+    read: async (ctx) => ((await ctx.isStaff()) ? {} : ctx.uid && ctx.email ? { email: ctx.email } : NONE),
+    cols: STUDENT_COLS, defaults: { status: 'active', courses: [], coursePayments: [] }, check: studentCheck, derive: lowerEmail('email'),
+    newKey: async (r) => { const code = str(r.studentCode, 40, 'studentCode'); if (code) await useStudentCode(code); return { studentCode: code || (await nextStudentCode()) }; },
+  }),
+  // Admin → College registrations; a college itself registers with POST /api/college-registrations
+  college_registrations: staffList({
+    cols: COLLEGE_COLS, defaults: { status: 'new' }, check: collegeCheck, derive: lowerEmail('collegeEmail'),
+    newKey: keyOr('registrationNumber', async () => `CR-${now().getFullYear()}-${String(await nextNumber('collegeRegistration')).padStart(5, '0')}`),
+  }),
+  // Admin → Batches
+  course_batches: staffList({
+    cols: BATCH_COLS, defaults: { status: 'open' }, check: batchCheck,
+    newKey: keyOr('batchCode', async () => 'BAT-' + String(await nextNumber('courseBatch')).padStart(5, '0')),
+  }),
 };
 
 // keep only allowed columns, add defaults
@@ -159,10 +158,31 @@ export function profileCheck(r) {
   if (r.resumeDetails != null) size(r.resumeDetails, 50000, 'resume');
 }
 function stateCheck(r) { size({ a: r.enrollments, b: r.lmsData }, 500000, 'learner_state'); }
-const KINDS = ['registration', 'college', 'student', 'user', 'batch', 'readiness']; // programs are in site_courses
-function hubCheck(r) {
-  if (r.recordType !== undefined && !KINDS.includes(r.recordType)) throw new ApiError(400, 'recordType is not valid', '23514');
-  if (r.status !== undefined && (typeof r.status !== 'string' || !r.status.length || r.status.length > 40)) throw new ApiError(400, 'status is not valid', '23514');
-  if (r.details !== undefined && (typeof r.details !== 'object' || Array.isArray(r.details) || r.details === null)) throw new ApiError(400, 'details must be an object', '23514');
-  if (r.details !== undefined) size(r.details, 32000, 'record');
+const oneOf = (list, v, name) => { if (v !== undefined && !list.includes(v)) throw new ApiError(400, name + ' is not valid', '23514'); };
+const texts = (r, max, names) => names.forEach((k) => str(r[k], max, k));
+function studentCheck(r, isNew) {
+  if (isNew || r.fullName !== undefined) str(r.fullName, 200, 'fullName', { required: true });
+  if (isNew || r.email !== undefined) { str(r.email, 320, 'email', { required: true }); if (!okEmail(String(r.email).trim())) throw new ApiError(400, 'email is not valid', '23514'); }
+  texts(r, 200, ['phone', 'college', 'city', 'origin', 'batchName']); str(r.notes, 4000, 'notes');
+  oneOf(STUDENT_STATUSES, r.status, 'status');
+  if (r.courses !== undefined && !(Array.isArray(r.courses) && r.courses.length <= 100 && r.courses.every((x) => typeof x === 'string' && x.length <= 200))) throw new ApiError(400, 'courses must be a list of course names', '23514');
+  if (r.coursePayments !== undefined) {
+    if (!Array.isArray(r.coursePayments) || r.coursePayments.length > 200) throw new ApiError(400, 'coursePayments must be a list', '23514');
+    r.coursePayments = r.coursePayments.map((p) => ({ courseTitle: str(p && p.courseTitle, 200, 'courseTitle'), amount: +(p && p.amount) || 0,
+      ...(p.orderNumber ? { orderNumber: str(p.orderNumber, 60, 'orderNumber') } : {}), ...(p.paidAt && !Number.isNaN(Date.parse(p.paidAt)) ? { paidAt: new Date(p.paidAt) } : {}) }));
+  }
+}
+function collegeCheck(r, isNew) {
+  if (isNew || r.collegeName !== undefined) str(r.collegeName, 200, 'collegeName', { required: true });
+  if (isNew || r.collegeEmail !== undefined) str(r.collegeEmail, 320, 'collegeEmail', { required: true });
+  if (isNew || r.contactPersonName !== undefined) str(r.contactPersonName, 200, 'contactPersonName', { required: true });
+  texts(r, 300, ['mobileNumber', 'institutionType', 'studentCount', 'trainingInterest', 'location', 'designation', 'departments', 'studyYear', 'webinarDate']); str(r.notes, 4000, 'notes');
+  oneOf(COLLEGE_STATUSES, r.status, 'status');
+}
+function batchCheck(r, isNew) {
+  if (isNew || r.batchName !== undefined) str(r.batchName, 200, 'batchName', { required: true });
+  if (isNew || r.courseTitle !== undefined) str(r.courseTitle, 200, 'courseTitle', { required: true });
+  texts(r, 200, ['trainerName', 'startsOn', 'timeZone']); str(r.notes, 4000, 'notes');
+  if (r.capacity != null && r.capacity !== '' && !(+r.capacity >= 0 && +r.capacity <= 100000)) throw new ApiError(400, 'capacity is not valid', '23514');
+  oneOf(BATCH_STATUSES, r.status, 'status');
 }

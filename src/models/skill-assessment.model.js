@@ -6,7 +6,7 @@
 //   skillAssessmentAttempts the adaptive round in progress: which questions were served and how each was answered
 //                           (the server picks the next one from it); marked done when the report is saved
 import mongoose from 'mongoose';
-import { opts, model, ObjectId } from './model-base.js';
+import { opts, model, Mixed, ObjectId } from './model-base.js';
 
 const skillAssessmentSchema = new mongoose.Schema({
   userId: { type: ObjectId, unique: true },     // one assessment per learner
@@ -46,6 +46,7 @@ const skillAssessmentSchema = new mongoose.Schema({
   overallLevel: String,           // Beginner | Intermediate | Advanced
   recommendedCourseNumbers: [Number],
   recommendedPackage: String,     // bronze … diamond
+  attemptId: Mixed,               // → skillAssessmentAttempts._id (adaptive)
   createdAt: Date,
 }, opts('skillAssessments'));
 

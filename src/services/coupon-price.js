@@ -1,5 +1,5 @@
 // What a learner pays with a discount code. Used by every payment the Fee Payment form makes (a course online, a package
-// online or by Scan QR) and by the portal's course checkout, so the price is always worked out the same way:
+// online) and by the portal's course checkout, so the price is always worked out the same way:
 //   an Admin coupon (₹ off or a fixed price, collection discountCoupons) or a % code of PAYMENT_COUPONS (.env).
 // courseNumber: the course the code is for; packageCode: the package (a code limited to others is refused).
 // The result never goes below minFee (or the amount itself when that is lower), nor above the amount.

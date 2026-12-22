@@ -64,7 +64,7 @@ You should see:
 
 - `✔ Connected. Indexes created for 14 collections.`
 - `✔ Courses: 25 added`
-- A list of collections: `site_courses 25`, `hub_records 5`, and so on.
+- A list of collections: `courses 25`, `studentRecords 5`, and so on.
 
 If you see a ✖ instead:
 

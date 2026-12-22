@@ -1,9 +1,8 @@
 // College Registration form (POST /api/college-registrations, public): every field is checked here, the answer is
-// saved in "collegeRegistrations", a Career Hub record (recordType college) is added so Admin → College registrations
-// shows it, and staff get an email (FORM_NOTIFY_EMAIL). The same college sending the same form again within 10 minutes
+// saved in "collegeRegistrations" (Admin → College registrations lists it) and staff get an email (FORM_NOTIFY_EMAIL). The same college sending the same form again within 10 minutes
 // (a double click, a reload) gets its first registration back instead of a second one.
-import { createHash, randomUUID } from 'node:crypto';
-import { CareerHubRecord, RateLimit, nextNumber } from '../models/index.js';
+import { createHash } from 'node:crypto';
+import { RateLimit, nextNumber } from '../models/index.js';
 import { CollegeRegistration, INSTITUTION_TYPES, STUDENT_COUNTS, TRAINING_INTERESTS } from '../models/college-registration.model.js';
 import { ApiError } from '../utils/api-error.js';
 import { okEmail } from '../utils/helpers.js';
@@ -54,12 +53,7 @@ export function createCollegeRegistrationService({ config, mailer }) {
     if (again) return { ...view(again), repeated: true };
     const now = new Date();
     const registrationNumber = `CR-${now.getFullYear()}-${String(await nextNumber('collegeRegistration')).padStart(5, '0')}`;
-    const recordId = randomUUID();
-    const d = await CollegeRegistration.create({ ...f, registrationNumber, termsAcceptedAt: now, careerHubRecordId: recordId, pageUrl: text(pageUrl, 300), createdAt: now, updatedAt: now });
-    // Admin → College registrations (the fields that list shows)
-    await CareerHubRecord.create({ recordId, recordType: 'college', status: 'pending', email: f.collegeEmail, isDeleted: false, createdAt: now, updatedAt: now,
-      details: { college: f.collegeName, rep: f.contactPersonName, email: f.collegeEmail, phone: f.mobileNumber, institutionType: f.institutionType, students: f.studentCount,
-        interest: f.trainingInterest, registrationNumber, source: 'College registration form', submittedAt: now.toISOString() } });
+    const d = await CollegeRegistration.create({ ...f, registrationNumber, termsAcceptedAt: now, status: 'new', pageUrl: text(pageUrl, 300), createdAt: now, updatedAt: now });
     if (config.formNotifyTo && mailer) {
       mailer.send({ to: config.formNotifyTo, replyTo: f.collegeEmail, subject: `[Website] College registration ${registrationNumber}: ${f.collegeName}`,
         text: [`College: ${f.collegeName}`, `Type: ${f.institutionType}`, `Contact: ${f.contactPersonName}`, `Email: ${f.collegeEmail}`, `Mobile: ${f.mobileNumber}`,

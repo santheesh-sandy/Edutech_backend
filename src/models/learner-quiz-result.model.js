@@ -9,6 +9,7 @@ const learnerQuizResultSchema = new mongoose.Schema({
   quizKey: String,          // course1_module3_quiz, course6_module2_quiz … (or the portal's own id for other quizzes)
   courseNumber: Number,     // from quizKey, when it has one
   moduleNumber: Number,
+  isFinished: Boolean,      // false: restarted and not finished again
   score: Number,            // right answers in the last finished try (no score = restarted, not finished again)
   answers: [Mixed],         // the option picked for each question
   attempts: Number,         // times the learner restarted the quiz

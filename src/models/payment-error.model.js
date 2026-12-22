@@ -1,5 +1,5 @@
 // PaymentError → collection "paymentErrors": server only; every payment problem, for the team to look into.
-//   source  server (CCAvenue answer, order checks) or browser (checkout, Scan QR, a portal page that failed to draw)
+//   source  server (CCAvenue answer, order checks) or browser (checkout, a portal page that failed to draw)
 //   stage   where it happened: order, response, pay-page, checkout, qr-submit, page:learn …
 //   orderNumber / courseNumber / userId / email / amount: whatever is known; gateway: what CCAvenue said
 // Kept for a year (expiresAt), then MongoDB removes them.
