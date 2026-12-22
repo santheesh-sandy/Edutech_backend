@@ -147,7 +147,8 @@ export function createPaymentService({ config, skillPlans }) {
   // a page on this server that sends them on to CCAvenue (a form post the website's own page could not make)
   async function createProgramOrder(r) {
     const reg = { name: clip(r.name, 120), email: clip(r.email, 320).toLowerCase(), phone: clip(r.phone, 20), college: clip(r.college, 200), course: clip(r.program, 200), submission: r.submission };
-    const { fee } = await feeByTitle(reg.course);
+    const { fee, course } = await feeByTitle(reg.course);
+    if (course && course.fee === 0) return null; // a free program: registered, nothing to pay
     const o = { orderNumber: newId(), purpose: 'program', userId: null, email: reg.email, courseNumber: null, courseTitle: reg.course, amount: fee || config.programFee, ...toFlat('registration', reg), status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return { orderId: o.orderNumber, amount: o.amount, payUrl: paymentBase() + '/api/payments/ccavenue/pay/' + o.orderNumber };

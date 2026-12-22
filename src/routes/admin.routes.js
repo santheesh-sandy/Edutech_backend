@@ -9,6 +9,7 @@ export function adminRoutes(r, { services }) {
   r.get('/api/admin/learner-detail', requireStaff, A.learnerDetail);   // ?email=
   // Admin → Courses → Edit → "Upload video": the file goes to Amazon S3 under <course>/Module NN/videos|documents/
   const json = express.json({ limit: '20kb' });
+  r.patch('/api/admin/learner-status', requireStaff, json, A.learnerStatus); // { email, jobIndex, status } or { email, taskStatus: 'Reviewed' }
   r.get('/api/admin/media', requireStaff, A.mediaList);                 // ?courseNumber=
   r.post('/api/admin/media', requireStaff, json, A.mediaStart);         // { courseNumber, moduleNumber, lessonNumber, part, fileName, size } → { id, uploadUrl }
   r.put('/api/admin/media/:id/file', requireStaff, A.mediaFile);        // the file itself, when the browser cannot PUT to S3 directly

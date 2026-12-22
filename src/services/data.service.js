@@ -15,6 +15,7 @@ import { ObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { checkPageAddress, newCoursePage } from './course-page.js';
 import { guardEnrollments } from './enrollment-guard.js';
+import { guardProgress } from './progress-guard.js';
 import { createCoursePurge } from './course-purge.js';
 import { eraseAccounts } from './account-erase.js';
 import { openWaitingRegistrations } from './registration-access.js';
@@ -164,6 +165,11 @@ export function createDataService({ courses, s3 }) {
       const filterId = (Array.isArray(b.filters) ? b.filters : []).find((f) => Array.isArray(f) && f[0] === T.pk && f[1] === 'eq');
       // "isDeleted" with no content only marks the course: its lessons, quizzes and page stay, so it can be restored
       b.values = Array.isArray(b.values) ? b.values.map(keepContent) : keepContent(b.values);
+      // the fee: 0 is a free course; a wrong one is refused, not saved
+      for (const v of [].concat(b.values)) {
+        const f = v && v.content && v.content.fee;
+        if (f != null && !(typeof f === 'number' && Number.isFinite(f) && f >= 0)) throw new ApiError(400, 'The course fee must be 0 (free) or more.', '23514');
+      }
       for (const v of [].concat(b.values)) await checkPageAddress(v, v && v.courseNumber != null ? v.courseNumber : filterId && filterId[2]);
     }
     let rows = null;
@@ -203,6 +209,7 @@ export function createDataService({ courses, s3 }) {
           if (pol.derive) pol.derive(set);
           if (pol.stamp) pol.stamp(ctx, set);
           if (table === 'learner_state' && set.enrollments !== undefined) set.enrollments = await guardEnrollments(ctx, set.enrollments);
+          if (table === 'learner_state' && set.lmsData !== undefined) set.lmsData = await guardProgress(ctx, set.lmsData);
           if (pol.touch) set.updatedAt = new Date().toISOString();
           await applySet(Model, table, [existing._id], set);
           done.push(existing._id);
@@ -211,6 +218,7 @@ export function createDataService({ courses, s3 }) {
           if (table === 'site_courses') await newCoursePage(row);
           if (pol.derive) pol.derive(row);
           if (table === 'learner_state') row.enrollments = await guardEnrollments(ctx, row.enrollments);
+          if (table === 'learner_state' && row.lmsData !== undefined) row.lmsData = await guardProgress(ctx, row.lmsData);
           if (table === 'doubts' && row.questionNumber == null) row.questionNumber = await nextNumber('questionNumber');
           try {
             let doc = toDoc(table, row), parts = null, progressParts = null;
@@ -244,6 +252,7 @@ export function createDataService({ courses, s3 }) {
         if (pol.stamp) pol.stamp(ctx, set);
         if (pol.touch) set.updatedAt = new Date().toISOString();
         if (table === 'learner_state' && set.enrollments !== undefined) set.enrollments = await guardEnrollments(ctx, set.enrollments);
+        if (table === 'learner_state' && set.lmsData !== undefined) set.lmsData = await guardProgress(ctx, set.lmsData);
         const ids = (await Model.find(all([readF, wf, ...userF]), { _id: 1 }).lean()).map((d) => d._id);
         await applySet(Model, table, ids, set);
         if (b.returning) rows = await fetchIds(ids);

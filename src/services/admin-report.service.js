@@ -2,16 +2,36 @@
 //   paymentErrors()      payment problems (collection paymentErrors), newest first
 //   learnerDetail(email) one learner's details (contact, college, education, package, what they paid on the Fee Payment form),
 //                        enrolments with module progress, MCQ answers and certificates
+//   setLearnerStatus()   Admin → Applications (status of one application) and Admin → Practical tasks (Mark reviewed)
 import { ObjectId } from '../utils/ids.js';
 import { User, PaymentError, LearnerEnrollment, LearnerModuleProgress, LearnerQuizResult, LearnerCertificate,
-  LearnerProfile, SkillAssessment, StudentRecord, OnlinePayment, LearnerSubscription } from '../models/index.js';
+  LearnerProfile, LearnerProgress, LearnerJobApplication, SkillAssessment, StudentRecord, OnlinePayment, LearnerSubscription } from '../models/index.js';
 import { enrollmentDocsOf } from '../models/learner-enrollments.js';
 import { fromFlat } from '../models/flat-fields.js';
 import { ApiError } from '../utils/api-error.js';
 
 const pick = (d, keys) => Object.fromEntries(keys.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
 
+export const APPLICATION_STATUS = ['Applied', 'Shortlisted', 'Interview', 'Selected', 'Not selected'];
+
 export function createAdminReportService() {
+  // { email, jobIndex, status } or { email, taskStatus: 'Reviewed' }
+  async function setLearnerStatus(b = {}) {
+    const user = await User.collection.findOne({ email: String(b.email || '').trim().toLowerCase() }, { projection: { _id: 1 } });
+    if (!user) throw new ApiError(404, 'No learner with this email', 'not_found');
+    const userId = user._id, updatedAt = new Date();
+    if (b.taskStatus !== undefined) {
+      if (b.taskStatus !== 'Reviewed') throw new ApiError(400, 'Unknown task status', 'bad_request');
+      const r = await LearnerProgress.collection.updateOne({ userId, 'lmsData.practicalTask': { $type: 'object' } }, { $set: { 'lmsData.practicalTask.status': 'Reviewed', updatedAt } });
+      if (!r.matchedCount) throw new ApiError(404, 'This learner has not submitted a practical task', 'not_found');
+      return { ok: true };
+    }
+    if (!APPLICATION_STATUS.includes(b.status) || !Number.isInteger(b.jobIndex)) throw new ApiError(400, 'Choose the application and its status', 'bad_request');
+    const r = await LearnerJobApplication.collection.updateOne({ userId, jobIndex: b.jobIndex, isApplied: { $ne: false } }, { $set: { status: b.status, updatedAt } });
+    if (!r.matchedCount) throw new ApiError(404, 'This application is no longer there', 'not_found');
+    return { ok: true };
+  }
+
   async function paymentErrors({ days, limit, source } = {}) {
     const n = Math.min(500, Math.max(1, parseInt(limit, 10) || 200));
     const since = new Date(Date.now() - Math.min(366, Math.max(1, parseInt(days, 10) || 90)) * 864e5);
@@ -95,5 +115,5 @@ export function createAdminReportService() {
       certificates: certificates.map((c) => ({ ...pick(c, ['courseNumber', 'courseTitle', 'startedAt', 'completedAt', 'issuedOn']), enrollmentId: c.enrollmentId ? String(c.enrollmentId) : null })),
     };
   }
-  return { paymentErrors, learnerDetail };
+  return { setLearnerStatus, paymentErrors, learnerDetail };
 }

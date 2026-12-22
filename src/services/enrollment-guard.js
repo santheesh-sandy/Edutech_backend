@@ -3,11 +3,12 @@
 //   - every course already on their account, with its payment details unchanged; only progress is taken from the
 //     browser: completedLessons and capstoneCode (the chosen capstone project)
 //   - a new course only when the server has proof for it:
-//       a paid online (CCAvenue) order, or their student record (Admin → Learners) listing the course
+//       a paid online (CCAvenue) order, a course whose fee in MongoDB is 0 (free: anyone may join), or their student
+//       record (Admin → Learners) listing the course
 // Anything else the browser sends is dropped. Staff are not limited (Admin tools).
 import { Course, OnlinePayment, StudentRecord } from '../models/index.js';
 import { enrollmentListOf } from '../models/learner-enrollments.js';
-import { PORTAL_COURSE } from '../models/course.model.js';
+import { PORTAL_COURSE, flagsOff } from '../models/course.model.js';
 import { toObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { nextInvoiceNumber } from './invoice-number.js';
@@ -43,6 +44,10 @@ async function provenCourses(uid, email, wanted) {
   const proof = new Map();
   if (!userId || !nums.length) return proof;
   for (const p of await OnlinePayment.find({ userId, courseNumber: { $in: nums }, purpose: 'course', status: 'paid' }, { courseNumber: 1, amount: 1, paymentMode: 1 }).lean()) proof.set(p.courseNumber, { amountPaid: p.amount, paymentMethod: 'CCAvenue' + (p.paymentMode ? ' · ' + p.paymentMode : '') });
+  // a free course (fee 0 in Admin → Courses), open for enrolment
+  for (const c of await Course.find({ courseNumber: { $in: nums.filter((n) => !proof.has(n)) }, fee: 0, isDeleted: { $ne: true }, ...flagsOff('isHidden', 'comingSoon'), ...PORTAL_COURSE }, { courseNumber: 1 }).lean()) {
+    proof.set(c.courseNumber, { isFree: true, amountPaid: 0, listPrice: 0, paymentMethod: 'Free course', enrolledOn: new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) });
+  }
   const left = nums.filter((n) => !proof.has(n));
   if (left.length && email) {
     const student = await StudentRecord.findOne({ email: lc(email), status: { $ne: 'inactive' } }, { courses: 1 }).lean();
@@ -68,6 +73,11 @@ export async function guardEnrollments(ctx, sent) {
   for (const courseNumber of fresh) {
     const p = proof.get(courseNumber), e = incoming.get(courseNumber);
     if (!p) continue; // no payment or registration on the server: not enrolled
+    if (p.isFree) { // nothing was paid: no invoice, and no payment details from the browser
+      const { isFree, ...free } = p;
+      out.push({ courseNumber, completedLessons: [], ...free, ...progressOf(e) });
+      continue;
+    }
     // a paid course gets its invoice number from the server's series, never the browser's
     const invoice = p.amountPaid != null ? { invoiceNumber: await nextInvoiceNumber() } : {};
     out.push({ courseNumber, completedLessons: [], ...detailsOf(e), ...p, ...invoice, ...progressOf(e) });

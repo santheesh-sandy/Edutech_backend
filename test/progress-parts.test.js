@@ -62,6 +62,10 @@ test('the API saves the parts in their own collections and gives the whole lmsDa
   const s = await call('/rest/v1/learning-progress', { method: 'PUT', token: t, body: { enrollments: [{ courseNumber: 1, completedLessons: [] }], lmsData: LMS } });
   assert.equal(s.status, 200, JSON.stringify(s.body));
   const me = await db.collection('users').findOne({ email: 'parts@x.test' });
+  // the status of an application is set by Admin only: what the learner's browser sent is not kept
+  assert.equal(await db.collection('learnerJobApplications').countDocuments({ userId: me._id, status: { $exists: true } }), 0);
+  await db.collection('learnerJobApplications').updateOne({ userId: me._id, jobIndex: 4 }, { $set: { status: 'Shortlisted' } });
+  await db.collection('learnerJobApplications').insertOne({ userId: me._id, jobIndex: 7, isApplied: false, status: 'Rejected' });
   const stored = await db.collection('learnerProgress').findOne({ userId: me._id });
   assert.deepEqual(stored.lmsData, { interviewPreparation: LMS.interviewPreparation, hasJoinedAlumni: 1 });
   assert.equal(await db.collection('learnerQuizResults').countDocuments({ userId: me._id }), 3);
@@ -74,7 +78,7 @@ test('the API saves the parts in their own collections and gives the whole lmsDa
   assert.deepEqual(plain(dash.body.data.progress.lmsData), plain(LMS));
 
   // a new save replaces the parts (a restarted quiz, a withdrawn application, a cleared resume)
-  const next = { ...LMS, lessonQuizResults: { course6_module2_quiz: { score: 2, answers: [0, 0] } }, jobApplications: [4], applicationStatus: { 4: 'Shortlisted' } };
+  const next = { ...LMS, lessonQuizResults: { course6_module2_quiz: { score: 2, answers: [0, 0] } }, jobApplications: [4] };
   delete next.resume;
   await call('/rest/v1/learning-progress', { method: 'PUT', token: t, body: { lmsData: next } });
   assert.deepEqual(plain((await call('/rest/v1/learning-progress?mine=true', { method: 'GET', token: t })).body.data[0].lmsData), plain(next));

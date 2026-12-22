@@ -80,7 +80,7 @@ export function createFormService({ config, mailer, payments }) {
     // program registration: start a CCAvenue payment when online payments are set up
     if (c.formType === 'program_registration' && payments.ready() && config.programFee > 0) {
       pay = await payments.createProgramOrder({ submission: id, name: c.name, email: c.email, phone: c.phone, program: pick(c.answers, /^program$/i) || c.subject, college: pick(c.answers, /college|institution/i) });
-      Object.assign(d, { paymentOrderNumber: pay.orderId, paymentAmount: pay.amount, paymentStatus: 'initiated' });
+      if (pay) Object.assign(d, { paymentOrderNumber: pay.orderId, paymentAmount: pay.amount, paymentStatus: 'initiated' });
     }
     await WebsiteForm.collection.insertOne(d);
     notify(d, file);

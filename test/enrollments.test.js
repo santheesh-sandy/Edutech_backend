@@ -207,3 +207,40 @@ test('Admin reports: payment errors and a learner\'s details, for staff only', a
   const mp = await db.collection('learnerModuleProgress').findOne({ userId: me, moduleNumber: 1 });
   assert.ok(mp.moduleId.equals(before[0]._id)); assert.equal(mp.moduleTitle, 'Basics (new name)');
 });
+
+test('a free course (fee 0): the learner joins without paying; a course with a fee, hidden or coming soon is not opened that way', async () => {
+  await db.collection('courses').insertMany([
+    { courseNumber: 60, title: 'Free one', courseType: 'portal', fee: 0 }, { courseNumber: 61, title: 'Paid one', courseType: 'portal', fee: 499 },
+    { courseNumber: 62, title: 'Free, soon', courseType: 'portal', fee: 0, comingSoon: 1 }, { courseNumber: 63, title: 'Free, hidden', courseType: 'portal', fee: 0, isHidden: true }, { courseNumber: 64, title: 'No fee set', courseType: 'portal' }]);
+  await call('/auth/v1/signup', { body: { email: 'free@x.test', password: 'Passw0rd1', details: { fullName: 'F' } } });
+  const t = (await call('/auth/v1/login', { body: { email: 'free@x.test', password: 'Passw0rd1' } })).token, uid = (await db.collection('users').findOne({ email: 'free@x.test' }))._id;
+  const put = (body) => call('/rest/v1/learning-progress', { method: 'PUT', token: t, body });
+  assert.equal((await put({ enrollments: [60, 61, 62, 63, 64].map((courseNumber) => ({ courseNumber, completedLessons: [], invoiceNumber: 'X', transactionId: 'X', amountPaid: 9 })) })).status, 200);
+  const got = await db.collection('learnerEnrollments').find({ userId: uid }).toArray();
+  assert.deepEqual(got.map((e) => [e.courseNumber, e.amountPaid, e.paymentMethod, e.invoiceNumber, e.transactionId]), [[60, 0, 'Free course', undefined, undefined]]);
+  // the fee is put back later: whoever joined keeps the course
+  await db.collection('courses').updateOne({ courseNumber: 60 }, { $set: { fee: 999 } });
+  await put({ enrollments: [] });
+  assert.equal(await db.collection('learnerEnrollments').countDocuments({ userId: uid, courseNumber: 60 }), 1);
+});
+
+test('Admin: application status and a reviewed task are saved in MongoDB, and an old browser of the learner cannot undo them', async () => {
+  const staff = (await call('/auth/v1/login', { body: { email: 'boss@x.test', password: 'Passw0rd1' } })).token;
+  const t = (await call('/auth/v1/login', { body: { email: 'free@x.test', password: 'Passw0rd1' } })).token;
+  const put = (lmsData) => call('/rest/v1/learning-progress', { method: 'PUT', token: t, body: { lmsData } });
+  const lms = async () => (await call('/rest/v1/learning-progress?mine=true', { method: 'GET', token: t })).body.data[0].lmsData;
+  const set = (body, who = staff) => call('/api/admin/learner-status', { method: 'PATCH', token: who, body: { email: 'free@x.test', ...body } });
+  const task = { name: 'lab.pkt', size: 10, note: 'v1', submittedOn: '22/12/2026', status: 'Submitted' };
+  assert.equal((await put({ jobApplications: [0, 3], practicalTask: task })).status, 200);
+  assert.equal((await set({ jobIndex: 3, status: 'Selected' }, t)).status, 403, 'staff only');
+  assert.equal((await set({ jobIndex: 3, status: 'Hired!' })).status, 400);
+  assert.equal((await set({ jobIndex: 9, status: 'Selected' })).status, 404);
+  assert.equal((await set({ jobIndex: 3, status: 'Selected' })).status, 200);
+  assert.equal((await set({ taskStatus: 'Reviewed' })).status, 200);
+  assert.deepEqual([(await lms()).applicationStatus, (await lms()).practicalTask.status], [{ 3: 'Selected' }, 'Reviewed']);
+  await put({ jobApplications: [0, 3], applicationStatus: { 0: 'Selected', 3: 'Applied' }, practicalTask: task });
+  assert.deepEqual([(await lms()).applicationStatus, (await lms()).practicalTask.status], [{ 3: 'Selected' }, 'Reviewed']);
+  await put({ jobApplications: [0, 3], practicalTask: { ...task, note: 'v2', status: 'Reviewed' } });
+  assert.equal((await lms()).practicalTask.status, 'Submitted', 'new work is reviewed again');
+  assert.equal((await call('/rest/v1/course-catalog', { method: 'PUT', token: staff, body: { courseNumber: 60, content: { title: 'Free one', fee: -5 } } })).status, 400, 'a wrong fee is refused');
+});
