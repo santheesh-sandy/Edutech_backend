@@ -3939,7 +3939,7 @@
     "courseDays": "5 days",
     "pageImage": "/assets/courses/gcp-gce.jpg",
     "isHighDemand": true,
-    "fee": 499,
+    "fee": 2499,
     "originalPrice": 2499,
     "hero": {
       "badges": [
@@ -4323,7 +4323,7 @@
     "courseDays": "5 days",
     "pageImage": "/assets/courses/gcp-gccf.jpg",
     "isHighDemand": true,
-    "fee": 499,
+    "fee": 2499,
     "originalPrice": 2499,
     "hero": {
       "badges": [
@@ -4705,7 +4705,7 @@
     "courseDays": "5 days",
     "pageImage": "/assets/courses/gcp-genai.jpg",
     "isHighDemand": true,
-    "fee": 499,
+    "fee": 2499,
     "originalPrice": 2499,
     "hero": {
       "badges": [
@@ -5088,7 +5088,7 @@
     "courseDays": "5 days",
     "pageImage": "/assets/courses/gcp-cyber.jpg",
     "isHighDemand": false,
-    "fee": 499,
+    "fee": 2499,
     "originalPrice": 2499,
     "hero": {
       "badges": [
@@ -5473,7 +5473,7 @@
     "courseDays": "5 days",
     "pageImage": "/assets/courses/gcp-data.jpg",
     "isHighDemand": false,
-    "fee": 499,
+    "fee": 2499,
     "originalPrice": 2499,
     "hero": {
       "badges": [

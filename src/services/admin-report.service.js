@@ -6,6 +6,7 @@ import { ObjectId } from '../utils/ids.js';
 import { User, PaymentError, LearnerEnrollment, LearnerModuleProgress, LearnerQuizResult, LearnerCertificate,
   LearnerProfile, SkillAssessment, StudentRecord, OnlinePayment, LearnerSubscription } from '../models/index.js';
 import { enrollmentDocsOf } from '../models/learner-enrollments.js';
+import { fromFlat } from '../models/flat-fields.js';
 import { ApiError } from '../utils/api-error.js';
 
 const pick = (d, keys) => Object.fromEntries(keys.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
@@ -38,25 +39,32 @@ export function createAdminReportService() {
     const isMoved = await LearnerEnrollment.exists({ userId });
     // the details the learner gave anywhere: profile, skill assessment, Fee Payment / registration forms 
     const [profile, assessment, orders, subs] = await Promise.all([
-      LearnerProfile.collection.findOne({ userId }, { projection: { resumeDetails: 0, profilePhoto: 0 } }),
+      LearnerProfile.collection.findOne({ userId }, { projection: { resumeDetails: 0 } }),
       SkillAssessment.collection.findOne({ $or: [{ userId }, { email: e }] }, { sort: { createdAt: -1 } }),
       OnlinePayment.find({ email: e, purpose: 'registration', status: 'paid' }).sort({ createdAt: -1 }).limit(20).lean(),
       LearnerSubscription.collection.find({ $or: [{ userId }, { email: e }] }).sort({ createdAt: -1 }).limit(10).toArray(),
     ]);
-    const P = profile || {}, A = assessment || {}, R = orders.map((o) => o.registration || {}), S = student || {}, U = user || {};
+    const P = profile || {}, A = assessment || {}, R = orders.map((o) => fromFlat('registration', o)), S = student || {}, U = user || {};
     const first = (...v) => { for (const x of v) if (x != null && String(x).trim() !== '') return String(x).trim(); return ''; };
     const fromForms = (k) => first(...R.map((r) => r[k]));
     return {
       learner: { userId: user ? String(userId) : null, email: e, fullName: U.fullName || S.fullName || '', studentCode: S.studentCode || null },
       profile: {
-        fullName: first(U.fullName, P.fullName, S.fullName, A.fullName, fromForms('name')),
-        phone: first(U.phone, P.phone, S.phone, A.phone, fromForms('phone')),
+        // what the learner saved on Profile comes first: it is the newest
+        photo: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(P.profilePhoto || '') ? P.profilePhoto : null,
+        fullName: first(P.fullName, U.fullName, S.fullName, A.fullName, fromForms('name')),
+        phone: first(P.phone, U.phone, S.phone, A.phone, fromForms('phone')),
         college: first(P.college, A.institution, S.college, fromForms('college')),
         qualification: first(A.qualification, P.education),
         passingYear: first(A.passingYear),
         stage: first(A.stage, P.currentSituation),
         goal: first(A.goal, P.careerGoal),
         gender: first(A.gender),
+        education: first(P.education),
+        currentSituation: first(P.currentSituation),
+        hoursPerWeek: first(P.hoursPerWeek),
+        resumeFileName: first(P.resumeFileName),
+        updatedAt: P.updatedAt || null,
         address: first(P.address),
         city: first(P.city, A.city, S.city),
         state: first(P.state, A.state),
@@ -66,15 +74,15 @@ export function createAdminReportService() {
         lastSignInAt: U.lastSignInAt || null,
         mirpInterest: first(A.mirpInterest),
       },
-      packages: subs.map((s) => pick(s, ['packageName', 'packageCode', 'status', 'amountPaid', 'paymentMethod', 'chosenCourses', 'startsOn', 'endsOn', 'createdAt'])),
+      packages: subs.map((s) => pick(s, ['packageName', 'packageCode', 'status', 'price', 'amountPaid', 'creditApplied', 'couponCode', 'couponDiscount', 'invoiceNumber', 'paymentReference', 'orderNumber', 'paymentMethod', 'coursesUnlocked', 'chosenCourses', 'startsOn', 'endsOn', 'createdAt'])),
       // paid on the Fee Payment form, as they filled it in
       forms: orders.map((o) => ({ createdAt: o.completedAt || o.createdAt || null, isOpened: !!o.accessOpenedAt,
-        details: { ...pick(o.registration || {}, ['name', 'phone', 'college', 'course', 'coupon']), amount: o.amount, transactionId: o.trackingId || '', paymentMethod: o.paymentMode || '', orderNumber: o.orderNumber } })),
+        details: { ...pick(fromFlat('registration', o), ['name', 'phone', 'college', 'course', 'coupon']), amount: o.amount, transactionId: o.trackingId || '', paymentMethod: o.paymentMode || '', orderNumber: o.orderNumber } })),
       // false: enrolments are still in learnerProgress (npm run setup not run yet): no module progress worked out
       isLinked: !!isMoved,
       enrollments: enrolled.map((x) => ({
         enrollmentId: x._id ? String(x._id) : null,
-        ...pick(x, ['courseNumber', 'courseTitle', 'status', 'progressPercent', 'enrolledOn', 'startedAt', 'completedAt', 'invoiceNumber', 'amountPaid', 'paymentMethod', 'createdAt', 'updatedAt']),
+        ...pick(x, ['courseNumber', 'courseTitle', 'status', 'progressPercent', 'enrolledOn', 'startedAt', 'completedAt', 'invoiceNumber', 'amountPaid', 'listPrice', 'couponCode', 'packageCode', 'packageName', 'transactionId', 'paymentMethod', 'createdAt', 'updatedAt']),
         lessonsCompleted: (x.completedLessons || []).length,
         modules: modules.filter((m) => x._id && String(m.enrollmentId) === String(x._id))
           .map((m) => pick(m, ['moduleNumber', 'moduleTitle', 'lessonsDone', 'lessonsTotal', 'hasQuiz', 'quizPassed', 'progressPercent', 'updatedAt'])),

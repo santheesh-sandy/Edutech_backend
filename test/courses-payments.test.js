@@ -6,6 +6,7 @@ import { connect } from '../src/config/database.js';
 import { readConfig } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
+import { fromFlat } from '../src/models/flat-fields.js';
 import { encrypt, decrypt, gatewayUrl, createPaymentService } from '../src/services/payment.service.js';
 import { seedCourses } from '../scripts/seed-courses.js';
 import { seedWebsite } from '../scripts/seed-website.js';
@@ -258,6 +259,12 @@ test('CCAvenue: the kit\'s AES-256 version: own address, a changed answer is ref
   assert.match(await pay.handleResponse({ encResp: answer('aes-128') }), /payment-failed/, 'the other version is not accepted');
   assert.match(await pay.handleResponse({ encResp: answer('aes-256') }), /payment-success/);
   await OnlinePayment.deleteOne({ orderNumber: o.orderId });
+
+  // a program that is in the database is charged its own fee, not PROGRAM_FEE
+  await Course.create({ courseNumber: 900998, courseType: 'google', title: 'Fee Program', programTitle: 'Fee Program Page', slug: 'fee-program', fee: 2499 });
+  const f = await pay.createProgramOrder({ name: 'A', email: 'a@example.test', phone: '9876543210', college: 'C', program: 'Fee Program Page' });
+  assert.equal(f.amount, 2499);
+  await Course.deleteOne({ courseNumber: 900998 }); await OnlinePayment.deleteOne({ orderNumber: f.orderId });
 });
 
 test('CCAvenue: encryption matches the kit (AES-128-CBC, MD5 key, fixed IV)', () => {
@@ -360,19 +367,19 @@ test('CCAvenue: Registration & payment form (no sign-in): price from the program
   const o = await call('/api/payments/ccavenue/order', { body: { registration: { name: 'Ravi', email: 'Ravi@Example.test', phone: '9876543210', college: 'ABC College', course: 'Google Generative AI Program' }, amount: 1 } });
   assert.equal(o.status, 200);
   const req = Object.fromEntries(new URLSearchParams(decrypt(o.body.encryptedRequest, WK)));
-  assert.equal(req.amount, '499.00', 'program price from the server (every Google program is ₹499)');
+  assert.equal(req.amount, '2499.00', 'program price from the server (every Google program is ₹2499)');
   // the Fee Payment form's choice (sent next to the registration) opens CCAvenue on that tab too
   const od = await call('/api/payments/ccavenue/order', { body: { registration: { name: 'Ravi', email: 'ravi@example.test', phone: '9876543210', college: 'ABC College', course: 'Google Generative AI Program' }, paymentMethod: 'debit' } });
   assert.equal(Object.fromEntries(new URLSearchParams(decrypt(od.body.encryptedRequest, WK))).payment_option, 'OPTDBCRD');
   assert.equal(req.payment_option, undefined, 'no choice: every option');
   assert.equal(req.billing_email, 'ravi@example.test');
-  const r = await call('/api/payments/ccavenue/response', { form: { encResp: encrypt(new URLSearchParams({ order_id: o.body.orderId, order_status: 'Success', amount: '499.00', currency: 'INR', tracking_id: '1100000009', bank_ref_no: 'UTR123', payment_mode: 'Net Banking' }).toString(), WK) } });
+  const r = await call('/api/payments/ccavenue/response', { form: { encResp: encrypt(new URLSearchParams({ order_id: o.body.orderId, order_status: 'Success', amount: '2499.00', currency: 'INR', tracking_id: '1100000009', bank_ref_no: 'UTR123', payment_mode: 'Net Banking' }).toString(), WK) } });
   assert.match(r.headers.get('location'), /payment-success\?order_id=ING.+&kind=registration/);
   // a Google program: on the student record (the learner's My programs), with what was paid
   const reg = await StudentRecord.findOne({ email: 'ravi@example.test' }).lean();
   assert.match(reg.studentCode, /^ING-\d{6}$/);
   assert.deepEqual([reg.fullName, reg.college, reg.origin, reg.courses, reg.coursePayments.map((p) => [p.courseTitle, p.amount, p.orderNumber])],
-    ['Ravi', 'ABC College', 'Fee payment', ['Google Generative AI Program'], [['Google Generative AI Program', 499, o.body.orderId]]]);
+    ['Ravi', 'ABC College', 'Fee payment', ['Google Generative AI Program'], [['Google Generative AI Program', 2499, o.body.orderId]]]);
   assert.ok((await OnlinePayment.findOne({ orderNumber: o.body.orderId }).lean()).accessOpenedAt);
 });
 
@@ -394,7 +401,8 @@ test('Fee Payment form, portal course: opens at once for the payer; before an ac
   const e = await LearnerEnrollment.find({ userId: toObjectId(a.user.id) }).lean();
   assert.deepEqual(e.map((x) => [x.courseNumber, x.amountPaid, x.orderNumber, x.paymentMethod]), [[8, o2.body.amount, o2.body.orderId, 'CCAvenue · UPI']], 'once, even when CCAvenue answers twice');
   assert.match(e[0].invoiceNumber, /^ING\//);
-  assert.deepEqual(e[0].billing, { name: 'Fee Payer', phone: '9876543210', address: '1 Main Street', city: 'Chennai', state: 'Tamil Nadu', pinCode: '600001', companyName: 'ABC Pvt Ltd', gstNumber: '33ABCDE1234F1Z5' }, 'the billing address and GST details of the form are on the invoice; the college is optional');
+  assert.equal('billing' in e[0], false, 'one flat line in MongoDB');
+  assert.deepEqual(fromFlat('billing', e[0]), { name: 'Fee Payer', phone: '9876543210', address: '1 Main Street', city: 'Chennai', state: 'Tamil Nadu', pinCode: '600001', companyName: 'ABC Pvt Ltd', gstNumber: '33ABCDE1234F1Z5' }, 'the billing address and GST details of the form are on the invoice; the college is optional');
   assert.equal((await StudentRecord.findOne({ email: 'fee1@example.test' }).lean()).coursePayments.length, 1);
   assert.equal((await form('fee1@example.test', a.access_token)).status, 409, 'signed in and already has it: not charged again');
 
@@ -473,11 +481,11 @@ test('payment errors are kept in MongoDB (paymentErrors): CCAvenue problems and 
   assert.match(rows[0].message, /could not be read/);
   assert.equal(rows[1].orderNumber, 'INGNOPE123456');
   assert.equal(rows[2].orderNumber, o.orderNumber); assert.match(rows[2].message, /cancelled: User cancelled/);
-  assert.equal(rows[2].gateway.orderStatus, 'Aborted'); assert.equal(JSON.stringify(rows[2]).includes('4111'), false, 'no card number kept');
+  assert.equal(rows[2].gatewayOrderStatus, 'Aborted'); assert.equal(JSON.stringify(rows[2]).includes('4111'), false, 'no card number kept');
   assert.ok(rows[2].expiresAt > new Date(Date.now() + 300 * 864e5), 'kept about a year');
   // the browser reports what the learner saw; bad reports are refused
   assert.equal((await call('/api/payments/errors', { body: { stage: 'checkout', message: 'Bank page closed', courseNumber: 2, details: { utr: '123', $where: 'x', password: 'p' } } })).status, 201);
   assert.equal((await call('/api/payments/errors', { body: { stage: 'bad stage!', message: 'x' } })).status, 400);
   const b = await PaymentError.findOne({ source: 'browser' }).lean();
-  assert.equal(b.stage, 'checkout'); assert.equal(b.courseNumber, 2); assert.deepEqual(b.details, { utr: '123' });
+  assert.equal(b.stage, 'checkout'); assert.equal(b.courseNumber, 2); assert.equal(b.detailUtr, '123'); assert.deepEqual(Object.keys(b).filter((k) => /^detail/.test(k)), ['detailUtr']);
 });

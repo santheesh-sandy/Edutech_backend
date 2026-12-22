@@ -159,7 +159,7 @@ test('packages: paid online, a year starts at once (nobody approves); courses op
   assert.equal((await call('/api/packages/unlock', { body: { courseNumber: 6 }, token: learner })).status, 409, 'already open');
   assert.equal((await call('/api/packages/unlock', { body: { courseNumber: 1 }, token: learner })).status, 409, 'Bronze is full');
   const en = await db.collection('learnerEnrollments').findOne({ courseNumber: 6 });
-  assert.deepEqual([en.paymentMethod, en.amountPaid, en.packageCode], ['Package · Bronze', 0, 'bronze']);
+  assert.deepEqual([en.paymentMethod, en.amountPaid, en.listPrice, en.packageCode, en.packageName], ['Package · Bronze', 2499, 2499, 'bronze', 'Bronze'], 'the package\'s own invoice, never ₹0');
   // the course stays when the learner's browser saves progress; a course nobody paid for is not added
   const put = await call('/rest/v1/learning-progress', { method: 'PUT', body: { enrollments: [{ courseNumber: 6, completedLessons: ['m1s1'] }, { courseNumber: 1 }] }, token: learner });
   assert.equal(put.status, 200);
@@ -238,6 +238,9 @@ test('packages: CCAvenue order keeps the chosen courses; the paid answer starts 
   assert.match(await pay.handleResponse({ encResp: answer }), /payment-success/);
   const s = await db.collection('learnerSubscriptions').findOne({ email: 'cc@x.test' });
   assert.deepEqual([s.status, s.packageCode, s.coursesUnlocked, s.price, s.amountPaid, s.skillCredit, s.creditApplied], ['active', 'bronze', [6], 2499, 2499, 500, 0]);
+  // the course it opened shows the same invoice, with the amount paid
+  const pe = await db.collection('learnerEnrollments').findOne({ orderNumber: o.orderId, courseNumber: 6 });
+  assert.deepEqual([pe.amountPaid, pe.listPrice, pe.invoiceNumber, pe.transactionId], [2499, 2499, s.invoiceNumber, 'TR1']);
   assert.ok(await db.collection('learnerEnrollments').findOne({ userId: s.userId, courseNumber: 6 }));
 
   // Bronze bought (paid) → ₹500 off Silver at once, no need to complete it; paid online: the credit is used once
@@ -482,7 +485,7 @@ test('Fee Payment coupon: packages and courses take it; the code and discount ar
   const r = await pay.createOrder(ctx, { registration: { ...reg, coupon: 'pkg300' } });
   assert.equal(r.amount, 2699, 'Network Essentials ₹2,999 − ₹300');
   const ro = await db.collection('ccavenuePayments').findOne({ orderNumber: r.orderId });
-  assert.deepEqual([ro.amount, ro.listPrice, ro.couponCode, ro.registration.coupon, ro.registration.discount], [2699, 2999, 'PKG300', 'PKG300', 300]);
+  assert.deepEqual([ro.amount, ro.listPrice, ro.couponCode, ro.registrationCoupon, ro.registrationDiscount], [2699, 2999, 'PKG300', 'PKG300', 300]);
   assert.equal((await pay.createOrder(ctx, { registration: reg })).amount, 2999, 'no code: the course fee');
 });
 

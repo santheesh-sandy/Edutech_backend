@@ -77,7 +77,7 @@ export function createFormService({ config, mailer, payments }) {
     const file = await saveFile(id, body.attachment);
     const d = { _id, ...c, ...(file ? file.saved : {}), status: 'new', createdAt: now, updatedAt: now, userId: toObjectId(ctx.uid) };
     let pay = null;
-    // ₹499 program registration: start a CCAvenue payment when online payments are set up
+    // program registration: start a CCAvenue payment when online payments are set up
     if (c.formType === 'program_registration' && payments.ready() && config.programFee > 0) {
       pay = await payments.createProgramOrder({ submission: id, name: c.name, email: c.email, phone: c.phone, program: pick(c.answers, /^program$/i) || c.subject, college: pick(c.answers, /college|institution/i) });
       Object.assign(d, { paymentOrderNumber: pay.orderId, paymentAmount: pay.amount, paymentStatus: 'initiated' });

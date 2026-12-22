@@ -2,7 +2,7 @@
 // Its _id is the enrollmentId that learnerModuleProgress, learnerQuizResults and learnerCertificates point to.
 // Saved through models/learner-enrollments.js; the website still reads them as learner_state.enrollments.
 import mongoose from 'mongoose';
-import { opts, model, Mixed, ObjectId } from './model-base.js';
+import { opts, model, ObjectId } from './model-base.js';
 
 const learnerEnrollmentSchema = new mongoose.Schema({
   userId: ObjectId,             // → users._id
@@ -21,7 +21,18 @@ const learnerEnrollmentSchema = new mongoose.Schema({
   listPrice: Number,
   couponCode: String,
   paymentMethod: String,
-  billing: Mixed,
+  packageCode: String,          // opened with a package: amountPaid, listPrice, coupon and invoice are the package's
+  packageName: String,
+  packageEndsOn: Date,
+  creditApplied: Number,
+  billingName: String,          // flat (models/flat-fields.js)
+  billingPhone: String,
+  billingAddress: String,
+  billingCity: String,
+  billingState: String,
+  billingPinCode: String,
+  billingCompanyName: String,   // GST invoice
+  billingGstNumber: String,
   enrolledOn: String,           // dd/mm/yyyy as shown to the learner
   startedAt: Date,              // when the course was started (enrolment)
   completedAt: Date,            // when every module reached 100 %

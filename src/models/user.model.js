@@ -9,7 +9,9 @@ const userSchema = new mongoose.Schema({
   fullName: String,
   phone: String,
   signInMethod: { type: String, default: 'email' },    // email | google
-  linkedAccounts: { type: [Mixed], default: [] },      // [{ provider, providerUserId, linkedAt }]
+  linkedAccounts: { type: [Mixed], default: [] },      // ways to sign in: 'email', 'google'
+  googleAccountId: String,
+  googleLinkedAt: Date,
   emailConfirmedAt: Date,
   lastSignInAt: Date,
   createdAt: Date,

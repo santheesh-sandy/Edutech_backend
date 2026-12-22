@@ -1,5 +1,6 @@
 // Saves payment problems in MongoDB (paymentErrors). Never throws: a failed log must not break a payment.
 import { PaymentError } from '../models/index.js';
+import { toFlat } from '../models/flat-fields.js';
 import { toObjectId } from '../utils/ids.js';
 
 const clip = (v, n) => (v == null ? undefined : String(v).slice(0, n));
@@ -20,7 +21,7 @@ export async function logPaymentError(e) {
     await PaymentError.collection.insertOne(Object.fromEntries(Object.entries({
       source: clip(e.source, 20) || 'server', stage: clip(e.stage, 60), message: clip(e.message, 1000), status: num(e.status),
       orderNumber: clip(e.orderNumber, 60), courseNumber: num(e.courseNumber), userId: e.userId ? toObjectId(String(e.userId)) || undefined : undefined,
-      email: clip(e.email, 320), amount: num(e.amount), gateway: e.gateway ? plain(e.gateway) : undefined, details: e.details ? plain(e.details) : undefined,
+      email: clip(e.email, 320), amount: num(e.amount), ...toFlat('gateway', plain(e.gateway)), ...toFlat('detail', plain(e.details)),
       page: clip(e.page, 300), userAgent: clip(e.userAgent, 300), createdAt: now, expiresAt: new Date(now.getTime() + 365 * 864e5),
     }).filter(([, v]) => v !== undefined)));
   } catch { /* the log is best effort */ }

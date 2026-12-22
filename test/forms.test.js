@@ -91,10 +91,10 @@ test('apply form with a CV: saved, and staff get the file in the email', async (
   assert.equal((await call('/storage/v1/object/sign/form-files/' + r.body.id + '/Ravi%20CV.pdf', { body: { expiresIn: 60 }, token: learner.access_token })).status, 404, 'not reachable through the storage API');
 });
 
-test('program registration: saved, ₹499 CCAvenue order, pay page posts to CCAvenue, success marks it paid', async () => {
+test('program registration: saved, ₹2499 CCAvenue order, pay page posts to CCAvenue, success marks it paid', async () => {
   const r = await call('/api/forms', { body: { type: 'program_registration', subject: 'Program Registration – Google Data Analytics Program – Meena', fields: { Program: 'Google Data Analytics Program', 'Full name': 'Meena', Email: 'meena@example.test', 'WhatsApp number': '9876501234', 'College / Institution': 'ABC College' } } });
   assert.equal(r.status, 201);
-  assert.equal(r.body.payment.amount, 499);
+  assert.equal(r.body.payment.amount, 2499);
   assert.equal(new URL(r.body.payment.payUrl).origin, 'https://site.test');
   assert.match(r.body.payment.payUrl, /\/api\/payments\/ccavenue\/pay\/ING/);
   const page = await call(new URL(r.body.payment.payUrl).pathname, { method: 'GET' });
@@ -106,7 +106,7 @@ test('program registration: saved, ₹499 CCAvenue order, pay page posts to CCAv
   assert.equal(fields.get('redirect_url'), 'https://site.test/api/payments/ccavenue/response');
   assert.equal(fields.get('cancel_url'), fields.get('redirect_url'));
   assert.match(page.headers.get('content-security-policy'), /form-action https:\/\/\*\.ccavenue\.com/);
-  const enc = encrypt(new URLSearchParams({ order_id: r.body.payment.orderId, order_status: 'Success', amount: '499.00', currency: 'INR', tracking_id: '3130001', payment_mode: 'UPI' }).toString(), WK);
+  const enc = encrypt(new URLSearchParams({ order_id: r.body.payment.orderId, order_status: 'Success', amount: '2499.00', currency: 'INR', tracking_id: '3130001', payment_mode: 'UPI' }).toString(), WK);
   const back = await call('/api/payments/ccavenue/response', { form: { encResp: enc } });
   assert.equal(back.status, 303);
   assert.match(back.headers.get('location'), /^https:\/\/site\.test\/payment-success\?order_id=ING\w+&kind=program$/);

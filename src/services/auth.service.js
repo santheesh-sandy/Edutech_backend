@@ -40,11 +40,13 @@ function profileFields(meta) {
   return out;
 }
 
+// ways this account signs in: 'email', 'google' (accounts saved before kept { provider, … })
+const providerOf = (a) => (typeof a === 'string' ? a : a && a.provider);
 // what the browser sees of an account (never the password hash)
 export function publicUser(u) {
   if (!u) return null;
   const linked = u.linkedAccounts || [];
-  const providers = [...new Set(linked.map((a) => a.provider))];
+  const providers = [...new Set(linked.map(providerOf))];
   // only what the site uses: no provider account ids, sign-in times or confirmation dates
   return {
     id: String(u._id), email: u.email,
@@ -134,7 +136,7 @@ export function createAuthService({ config, mailer }) {
     const answers = profileFields(meta);
     const u = {
       _id: newId(), email, passwordHash: password ? await hashPassword(password) : null, ...metadataFields(meta),
-      signInMethod: provider, linkedAccounts: [{ provider, providerUserId: email, linkedAt: now() }],
+      signInMethod: provider, linkedAccounts: [provider],
       emailConfirmedAt: confirmed ? now() : null, lastSignInAt: null, createdAt: now(),
     };
     await User.collection.insertOne(u);
@@ -209,11 +211,11 @@ export function createAuthService({ config, mailer }) {
     let u = await findUser({ email });
     if (u) {
       const set = { emailConfirmedAt: u.emailConfirmedAt || now() };
-      if (!(u.linkedAccounts || []).some((a) => a.provider === 'google')) await User.updateOne({ _id: u._id }, { $set: set, $push: { linkedAccounts: { provider: 'google', providerUserId: info.sub, linkedAt: now() } } });
+      if (!(u.linkedAccounts || []).some((a) => providerOf(a) === 'google')) await User.updateOne({ _id: u._id }, { $set: { ...set, googleAccountId: info.sub, googleLinkedAt: now() }, $push: { linkedAccounts: 'google' } });
       else await User.updateOne({ _id: u._id }, { $set: set });
     } else {
       u = await newUser(email, { meta: { fullName: info.name || '' }, provider: 'google', confirmed: true });
-      await User.updateOne({ _id: u._id }, { $set: { linkedAccounts: [{ provider: 'google', providerUserId: info.sub, linkedAt: now() }] } });
+      await User.updateOne({ _id: u._id }, { $set: { googleAccountId: info.sub, googleLinkedAt: now() } });
     }
     return session(await findUser({ _id: u._id }));
   }

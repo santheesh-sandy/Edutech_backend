@@ -4,7 +4,7 @@
 //   orderNumber / courseNumber / userId / email / amount: whatever is known; gateway: what CCAvenue said
 // Kept for a year (expiresAt), then MongoDB removes them.
 import mongoose from 'mongoose';
-import { opts, model, Mixed, ObjectId } from './model-base.js';
+import { opts, model, ObjectId } from './model-base.js';
 
 const paymentErrorSchema = new mongoose.Schema({
   source: String,
@@ -16,8 +16,7 @@ const paymentErrorSchema = new mongoose.Schema({
   userId: ObjectId,
   email: String,
   amount: Number,
-  gateway: Mixed,
-  details: Mixed,
+  // gatewayOrderStatus, gatewayStatusMessage … and detailCode, detailPurpose … (flat: models/flat-fields.js)
   page: String,
   userAgent: String,
   createdAt: Date,

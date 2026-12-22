@@ -9,6 +9,7 @@
 import { Course, User, StaffMember, OnlinePayment, LearnerProgress, StudentRecord, nextStudentCode } from '../models/index.js';
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
+import { fromFlat } from '../models/flat-fields.js';
 import { nextInvoiceNumber } from './invoice-number.js';
 import { logPaymentError } from './payment-errors.js';
 
@@ -29,7 +30,7 @@ async function ownerOf(order) {
 }
 
 async function saveStudent(order, email) {
-  const r = order.registration || {}, now = new Date(), title = order.courseTitle;
+  const r = fromFlat('registration', order), now = new Date(), title = order.courseTitle;
   const paid = { courseTitle: title, amount: order.amount, orderNumber: order.orderNumber, paidAt: order.completedAt || now };
   const add = () => StudentRecord.updateOne({ email, 'coursePayments.orderNumber': { $ne: order.orderNumber } },
     { $addToSet: { courses: title }, $push: { coursePayments: paid }, $set: { updatedAt: now } });
@@ -63,14 +64,14 @@ export async function openPaidRegistration(order) {
     await LearnerProgress.updateOne({ userId: owner._id }, { $set: { updatedAt: now }, $setOnInsert: { lmsData: {} } }, { upsert: true });
     await addEnrollment(owner._id, { courseNumber: course.courseNumber, courseTitle: course.title || mine.courseTitle, transactionId: mine.trackingId || mine.orderNumber, invoiceNumber: await nextInvoiceNumber(),
       orderNumber: mine.orderNumber, enrolledOn: new Date(mine.completedAt || now).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }), completedLessons: [], amountPaid: mine.amount, listPrice: mine.listPrice,
-      couponCode: mine.couponCode || '', paymentMethod: 'CCAvenue' + (mine.paymentMode ? ' · ' + mine.paymentMode : ''), billing: mine.billing || billingOf(mine.registration) });
+      couponCode: mine.couponCode || '', paymentMethod: 'CCAvenue' + (mine.paymentMode ? ' · ' + mine.paymentMode : ''), billing: billingOf(mine) });
     return 'opened';
   } catch (e) {
     await release();
     throw e;
   }
 }
-const billingOf = (r) => (r ? { name: r.name || '', phone: r.phone || '' } : {});
+const billingOf = (o) => { const b = fromFlat('billing', o), r = fromFlat('registration', o); return Object.keys(b).length ? b : { name: r.name || '', phone: r.phone || '' }; };
 
 // paid registrations of this learner whose course is not open yet (paid before the account was made)
 export async function openWaitingRegistrations(ctx) {

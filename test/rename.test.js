@@ -108,13 +108,21 @@ test('tidy:db: a dry run changes nothing; --apply gives full names, removes left
   await c('courseModules').insertOne({ courseId: course, courseNumber: 6, moduleNumber: 1, exercise: 'About', pmk: 70, shq: 1 });
   await c('learnerProfiles').insertMany([{ userId: live, email: 'live@x.test' }, { userId: gone, email: 'gone@x.test' }]);
   await c('learnerQuizResults').insertOne({ userId: gone, quizKey: 'course6_module1_quiz' });
+  // module progress of a course the learner left: its enrolment is gone
+  await c('learnerModuleProgress').deleteMany({}); await c('learnerModuleProgress').insertOne({ userId: live, enrollmentId: gone, moduleId: gone, courseNumber: 6, moduleNumber: 1 });
   await c('ccavenuePayments').insertOne({ orderNumber: 'P1', userId: gone, email: 'gone@x.test', createdAt: at });
-  await c('paymentErrors').insertOne({ userId: gone, email: 'gone@x.test', createdAt: at });
+  await c('paymentErrors').insertOne({ userId: gone, email: 'gone@x.test', createdAt: at, gateway: { orderStatus: 'Aborted' }, details: { code: 'card_off', activeOptions: ['OPTUPI'] } });
+  // a package course saved with ₹0, its nested billing, and a Google account
+  await c('users').updateOne({ _id: live }, { $set: { linkedAccounts: [{ provider: 'google', providerUserId: 'g1', linkedAt: at }] } });
+  await c('learnerSubscriptions').deleteMany({}); await c('learnerEnrollments').deleteMany({});
+  await c('ccavenuePayments').insertOne({ orderNumber: 'P2', userId: live, email: 'live@x.test', status: 'paid', createdAt: at, billing: { name: 'Live L', city: 'Madurai', state: 'Tamil Nadu', pinCode: '625008' }, registration: { course: 'X' } });
+  await c('learnerSubscriptions').insertOne({ userId: live, packageCode: 'silver', packageName: 'Silver', price: 4999, amountPaid: 2499, couponCode: 'MIRP', orderNumber: 'P2', coursesUnlocked: [6], status: 'active' });
+  await c('learnerEnrollments').insertOne({ userId: live, courseNumber: 6, courseTitle: 'Cyber', packageCode: 'silver', orderNumber: 'P2', invoiceNumber: 'I1', amountPaid: 0, listPrice: 4999, couponCode: '', billing: {}, completedLessons: [] });
   await c('upiQrPayments').deleteMany({}); await c('upiQrPayments').insertOne({ a: 1 }); await c('upiQrPayments').deleteMany({});
   await c('skillAssessments').dropIndexes(); await c('skillAssessments').createIndex({ userId: 1 });
   const snap = async () => JSON.stringify([await c('courses').find().toArray(), await c('courseModules').find().toArray(), await c('learnerProfiles').countDocuments(), await c('skillAssessments').indexes()]);
   const was = await snap(), plan = await tidyDb(db);
-  assert.ok(plan.removed >= 2 && plan.renamed === 5 && plan.indexes > 0 && plan.dropped === 1, JSON.stringify(plan));
+  assert.ok(plan.removed >= 3 && plan.links === 0 && plan.renamed === 5 && plan.indexes > 0 && plan.dropped === 1, JSON.stringify(plan));
   assert.equal(await snap(), was, 'a dry run writes nothing');
   await tidyDb(db, { apply: true });
   const k = await c('courses').findOne({ courseNumber: 6 }), m = await c('courseModules').findOne({ courseNumber: 6 });
@@ -122,7 +130,14 @@ test('tidy:db: a dry run changes nothing; --apply gives full names, removes left
   assert.deepEqual([m.explanation, m.passMarkPercent, m.shuffleQuestions, 'pmk' in m], ['About', 70, 1, false]);
   assert.deepEqual((await c('learnerProfiles').find().toArray()).map((p) => p.email), ['live@x.test']);
   assert.equal(await c('learnerQuizResults').countDocuments(), 0);
-  assert.deepEqual([await c('ccavenuePayments').countDocuments(), await c('paymentErrors').countDocuments()], [1, 1], 'payments always stay');
+  assert.equal(await c('learnerModuleProgress').countDocuments({ enrollmentId: gone }), 0);
+  assert.deepEqual([await c('ccavenuePayments').countDocuments(), await c('paymentErrors').countDocuments()], [2, 1], 'payments always stay');
+  const e = await c('learnerEnrollments').findOne(), o = await c('ccavenuePayments').findOne({ orderNumber: 'P2' }), er = await c('paymentErrors').findOne(), u = await c('users').findOne({ _id: live }), pr = await c('learnerProfiles').findOne({ userId: live });
+  assert.deepEqual([e.amountPaid, e.listPrice, e.couponCode, e.invoiceNumber, e.billingName, e.billingCity, 'billing' in e], [2499, 4999, 'MIRP', 'I1', 'Live L', 'Madurai', false]);
+  assert.deepEqual([o.billingPinCode, o.registrationCourse, 'billing' in o, 'registration' in o], ['625008', 'X', false, false]);
+  assert.deepEqual([er.gatewayOrderStatus, er.detailCode, er.detailActiveOptions, 'gateway' in er, 'details' in er], ['Aborted', 'card_off', ['OPTUPI'], false, false]);
+  assert.deepEqual([u.linkedAccounts, u.googleAccountId], [['google'], 'g1']);
+  assert.deepEqual([pr.fullName, pr.city, pr.pinCode], ['Live L', 'Madurai', '625008'], 'the profile gets the address of the payment');
   assert.ok((await c('skillAssessments').indexes()).some((i) => i.key.userId && i.unique));
   assert.equal((await tidyDb(db, { apply: true })).changed, 0, 'safe to run again');
 });

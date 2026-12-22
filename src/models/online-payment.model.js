@@ -1,6 +1,6 @@
 // OnlinePayment → collection "ccavenuePayments": CCAvenue payments (cards, UPI, net banking, wallets).
 import mongoose from 'mongoose';
-import { opts, model, Mixed, ObjectId } from './model-base.js';
+import { opts, model, ObjectId } from './model-base.js';
 
 const onlinePaymentSchema = new mongoose.Schema({
   orderNumber: { type: String, unique: true },     // the order id sent to CCAvenue
@@ -22,8 +22,17 @@ const onlinePaymentSchema = new mongoose.Schema({
   bankReference: String,
   paymentMode: String,
   gatewayMessage: String,
-  billing: Mixed,                                  // billing address, and the company + GSTIN of a GST invoice
-  registration: Mixed,                             // the form's details (registration / program orders)
+  billingName: String,            // billing address, and the company + GSTIN of a GST invoice (flat: models/flat-fields.js)
+  billingPhone: String,
+  billingAddress: String,
+  billingCity: String,
+  billingState: String,
+  billingPinCode: String,
+  billingCompanyName: String,
+  billingGstNumber: String,
+  registrationName: String,       // the form's details (registration / program orders): registrationName, registrationEmail,
+  registrationPhone: String,      // registrationCourse, registrationCoupon, registrationSubmission (→ websiteForms) …
+  registrationCollege: String,
   accessOpenedAt: Date,                            // purpose "registration": when the paid course was opened (registration-access.js)
   createdAt: Date,
   completedAt: Date,

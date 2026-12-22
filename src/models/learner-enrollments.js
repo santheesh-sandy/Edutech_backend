@@ -18,6 +18,7 @@ import { CourseLesson } from './course-lesson.model.js';
 import { CourseQuizQuestion } from './course-quiz-question.model.js';
 import { BuiltInQuizQuestion } from './built-in-quiz-question.model.js';
 import { User } from './user.model.js';
+import { toFlat, fromFlat, withoutFlat } from './flat-fields.js';
 import { quizOrder, savedOrder, portalQuizId } from './quiz-order.js';
 
 // fields the server adds: never sent to the website as part of an enrolment
@@ -40,7 +41,12 @@ function dateOf(v) {
 const madeAt = (d) => (d.createdAt ? {} : { createdAt: d._id && d._id.getTimestamp ? d._id.getTimestamp() : new Date() });
 
 /* ---------- read ---------- */
-export const toApiEnrollment = (d) => without(d, ENROLLMENT_META);
+// (the billing address is flat in MongoDB: billingName, billingCity …)
+export const toApiEnrollment = (d) => {
+  const billing = fromFlat('billing', d);
+  return { ...withoutFlat('billing', without(d, ENROLLMENT_META)), ...(Object.keys(billing).length ? { billing } : {}) };
+};
+const toStored = (e) => ({ ...withoutFlat('billing', e), ...toFlat('billing', fromFlat('billing', e)) });
 
 // userIds → Map(userId text → [enrolment as the website knows it])
 export async function enrollmentsOf(userIds) {
@@ -106,13 +112,13 @@ async function putEnrollment(userId, e, old) {
   const extra = { courseId: course ? course._id : null, courseTitle: e.courseTitle || (course && course.title) || null };
   if (!old) {
     const startedAt = dateOf(e.enrolledOn) || now;
-    await LearnerEnrollment.collection.insertOne({ userId, ...e, ...extra, status: 'active', progressPercent: 0, startedAt, completedAt: null, createdAt: now, updatedAt: now });
+    await LearnerEnrollment.collection.insertOne({ userId, ...toStored(e), ...extra, status: 'active', progressPercent: 0, startedAt, completedAt: null, createdAt: now, updatedAt: now });
     return;
   }
   // unchanged: nothing written (updatedAt shows the last real change)
   if (stable(toApiEnrollment(old)) === stable(without(e, ENROLLMENT_META)) && idText(old.courseId) === idText(extra.courseId)) return;
   await LearnerEnrollment.collection.replaceOne({ _id: old._id }, {
-    userId, ...e, ...extra, status: old.status || 'active', progressPercent: old.progressPercent || 0,
+    userId, ...toStored(e), ...extra, status: old.status || 'active', progressPercent: old.progressPercent || 0,
     startedAt: old.startedAt || dateOf(e.enrolledOn) || old.createdAt || now, completedAt: old.completedAt || null,
     createdAt: old.createdAt || now, updatedAt: now,
   });

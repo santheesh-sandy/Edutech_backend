@@ -6,6 +6,7 @@
 // A package is paid through CCAvenue (payment.service calls activate, which starts the year). The learner picks the package's courses before paying (recommended ones first); they open
 // when the payment is confirmed, and any places left are filled later one by one (unlock). Each course becomes an enrolment
 // like a paid course, paymentMethod "Package · Gold", until the package's course limit is reached.
+import { packageInvoice } from './package-invoice.js';
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId, ObjectId } from '../utils/ids.js';
 import { availableCredits, creditFor, creditReady, quote, holdCredit } from './package-credit.js';
@@ -482,8 +483,8 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     try {
       await LearnerProgress.updateOne({ userId: uid }, { $set: { updatedAt: now }, $setOnInsert: { lmsData: {} } }, { upsert: true });
       await addEnrollment(uid, { courseNumber: n, courseTitle: c.title || '', transactionId: s.paymentReference || String(s._id), invoiceNumber: s.invoiceNumber || '',
-        orderNumber: s.orderNumber || '', enrolledOn: now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }), completedLessons: [], amountPaid: 0,
-        listPrice: c.fee, couponCode: '', paymentMethod: 'Package · ' + s.packageName, packageCode: s.packageCode, packageEndsOn: s.endsOn, billing: {} });
+        orderNumber: s.orderNumber || '', enrolledOn: now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }), completedLessons: [], ...(await packageInvoice(s)),
+        paymentMethod: 'Package · ' + s.packageName, packageCode: s.packageCode, packageEndsOn: s.endsOn });
     } catch (e) {
       await LearnerSubscription.updateOne({ _id: s._id }, { $pull: { coursesUnlocked: n } });
       throw e;

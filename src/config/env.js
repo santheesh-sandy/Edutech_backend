@@ -52,7 +52,7 @@ export function readConfig(env = process.env) {
     // website forms: who gets an email for each new submission (comma-separated; not set = the company inbox,
     // info@ingageedutech.com; "none" = no emails), program registration fee
     formNotifyTo: /^none$/i.test(String(env.FORM_NOTIFY_EMAIL || '').trim()) ? '' : String(env.FORM_NOTIFY_EMAIL || '').trim() || 'info@ingageedutech.com',
-    programFee: +(env.PROGRAM_FEE || 499),
+    programFee: +(env.PROGRAM_FEE || 2499),
     formRateLimit: +(env.FORM_RATE_LIMIT || 30),
     ccavenue: {
       merchantId: String(env.CCAVENUE_MERCHANT_ID || '').trim(),

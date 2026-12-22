@@ -3,13 +3,14 @@
 // Field names are full camelCase names, the same as the MongoDB fields (models/tables.js). An unknown name is refused.
 // Inside the server every request becomes one query for runQuery():
 //   { action, columns, filters: [[column, op, value]], order: [[column, ascending]], limit, offset, values, returning, single }
-import { TABLES, nextNumber, User, OnlinePayment, LearnerEnrollment } from '../models/index.js';
+import { TABLES, nextNumber, User, OnlinePayment, LearnerEnrollment, LearnerSubscription } from '../models/index.js';
 import { toDoc, toRow, columnOf, dbValue, dbFilter, pkFilter, validKey } from '../models/tables.js';
 import { POLICIES } from '../policies/table-access.policy.js';
 import { COURSE_RECORD_FIELDS, COURSE_PAGE_FIELDS, PORTAL_COURSE } from '../models/course.model.js';
 import { splitParts, saveParts, withParts } from '../models/course-parts.js';
 import { splitProgress, saveProgressParts, removeProgressParts, withProgressParts } from '../models/learner-progress-parts.js';
 import { saveEnrollments, removeEnrollments, withEnrollments, relinkCourse } from '../models/learner-enrollments.js';
+import { fromFlat } from '../models/flat-fields.js';
 import { ObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { checkPageAddress, newCoursePage } from './course-page.js';
@@ -344,12 +345,16 @@ export function createDataService({ courses, s3 }) {
     return { profile, progress, student: students[0] || null };
   }
 
-  // paid on the Fee Payment form without an enrolment of its own: Google programs, and payers who have no account yet
+  // paid, without an enrolment that shows it: Fee Payment form (Google programs, payers who have no account yet) and
+  // packages whose courses are not opened yet
   async function formPayments() {
     const list = await OnlinePayment.find({ purpose: 'registration', status: 'paid' }).sort({ completedAt: -1 }).limit(1000).lean();
     const enrolled = new Set((await LearnerEnrollment.find({ orderNumber: { $in: list.map((o) => o.orderNumber) } }, { orderNumber: 1 }).lean()).map((e) => e.orderNumber));
-    return list.filter((o) => !enrolled.has(o.orderNumber)).map((o) => ({ orderNumber: o.orderNumber, email: o.email, fullName: (o.registration || {}).name || '', phone: (o.registration || {}).phone || '',
-      courseTitle: o.courseTitle, amount: o.amount, couponCode: o.couponCode || '', trackingId: o.trackingId || '', paymentMode: o.paymentMode || '', paidAt: o.completedAt || o.createdAt, isWaiting: !o.accessOpenedAt }));
+    const subs = await LearnerSubscription.find({ amountPaid: { $gt: 0 }, $or: [{ coursesUnlocked: { $exists: false } }, { coursesUnlocked: { $size: 0 } }] }).sort({ createdAt: -1 }).limit(1000).lean();
+    const packs = subs.map((s) => ({ orderNumber: s.orderNumber || '', email: s.email, fullName: '', phone: '', courseTitle: (s.packageName || s.packageCode) + ' package', amount: s.amountPaid, couponCode: s.couponCode || '',
+      trackingId: s.paymentReference || '', paymentMethod: s.paymentMethod || '', invoiceNumber: s.invoiceNumber || '', paidAt: s.startsOn || s.createdAt, isWaiting: false, isPackage: true }));
+    return packs.concat(list.filter((o) => !enrolled.has(o.orderNumber)).map((o) => ({ ...o, registration: fromFlat('registration', o) })).map((o) => ({ orderNumber: o.orderNumber, email: o.email, fullName: (o.registration || {}).name || '', phone: (o.registration || {}).phone || '',
+      courseTitle: o.courseTitle, amount: o.amount, couponCode: o.couponCode || '', trackingId: o.trackingId || '', paymentMode: o.paymentMode || '', paidAt: o.completedAt || o.createdAt, isWaiting: !o.accessOpenedAt })));
   }
 
   // The overview, the learners and the payments use the same enrollments, questions and student records.
