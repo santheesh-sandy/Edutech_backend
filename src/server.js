@@ -16,6 +16,7 @@ const server = app.listen(config.port, config.host, () => {
   }
   console.log(`Allowed sites: ${config.allowedOrigins.join(', ') || '(none)'}`);
   if (!config.smtpUrl) console.log('SMTP_URL is not set: account emails are printed here instead of being sent.');
+  services.mailer.check().then((why) => { if (why) console.error(`WARNING: the mail server refused SMTP_URL (${why}): password-reset and other emails are NOT sent. With Gmail (EAUTH 535), create a new app password and put it in .env.`); });
   if (!config.googleClientId) console.log('GOOGLE_CLIENT_ID is not set: "Continue with Google" is switched off.');
   if (!services.s3.configured) console.log('AWS keys are not set: course files open from their public S3 address.');
   if (!services.payments.ready()) console.log('CCAvenue keys are not set: online payment is off.');

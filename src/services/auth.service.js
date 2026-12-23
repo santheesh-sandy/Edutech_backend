@@ -148,11 +148,19 @@ export function createAuthService({ config, mailer }) {
   }
 
   async function emailLink(u, type, redirectTo, subjectLine, intro) {
-    const token = randomBytes(32).toString('base64url');
-    await EmailLink.create({ userId: u._id, purpose: PURPOSE[type] || type, tokenHash: sha256(token), redirectTo: safeRedirect(redirectTo), expiresAt: new Date(Date.now() + 24 * 3600e3) });
+    const token = randomBytes(32).toString('base64url'), tokenHash = sha256(token);
+    await EmailLink.create({ userId: u._id, purpose: PURPOSE[type] || type, tokenHash, redirectTo: safeRedirect(redirectTo), expiresAt: new Date(Date.now() + 24 * 3600e3) });
     const link = `${config.publicUrl}/auth/v1/verify?token=${token}&type=${type}`;
-    await mailer.send({ to: u.email, subject: subjectLine, text: `${intro}\n\n${link}\n\nThis link works once and expires in 24 hours. If you did not ask for it, ignore this email.`,
+    try {
+      await mailer.send({ to: u.email, subject: subjectLine, text: `${intro}\n\n${link}\n\nThis link works once and expires in 24 hours. If you did not ask for it, ignore this email.`,
       html: `<p>${intro}</p><p><a href="${link}">${subjectLine}</a></p><p style="color:#666;font-size:13px">This link works once and expires in 24 hours. If you did not ask for it, ignore this email.</p>` });
+    } catch (e) {
+      // the mail server refused it: say so (not "on its way"), and let the person try again at once
+      console.error(`Email not sent (${type}): ${e.code || ''} ${e.responseCode || ''} ${e.message}`);
+      await EmailLink.deleteOne({ tokenHash });
+      await RateLimit.deleteMany({ key: { $in: ['recover:' + u.email, 'otp:' + u.email] } });
+      throw new ApiError(500, 'We could not send the email right now. Please try again later or contact us.', 'email_not_sent');
+    }
   }
 
   function loginOptions() {
@@ -246,10 +254,10 @@ export function createAuthService({ config, mailer }) {
   }
 
   // the link in the email: signs the person in once; returns the address to send them back to (session in the #hash)
-  async function verifyLink({ token, redirect_to }) {
+  async function verifyLink({ token, redirect_to, type }) {
     const doc = await EmailLink.findOneAndDelete({ tokenHash: sha256(token || '') }).lean();
     const back = (doc && doc.redirectTo) || safeRedirect(redirect_to);
-    if (!doc || doc.expiresAt < now()) return back + '#error=access_denied&error_code=otp_expired&error_description=' + encodeURIComponent('Email link is invalid or has expired');
+    if (!doc || doc.expiresAt < now()) return back + '#error=access_denied&error_code=otp_expired&error_description=' + encodeURIComponent('Email link is invalid or has expired') + (type === 'recovery' ? '&type=recovery' : '');
     await User.updateOne({ _id: doc.userId, emailConfirmedAt: null }, { $set: { emailConfirmedAt: now() } });
     const u = await findUser({ _id: doc.userId });
     if (!u) return back + '#error=access_denied&error_description=' + encodeURIComponent('Account not found');

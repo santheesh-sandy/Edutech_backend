@@ -372,6 +372,19 @@ test('email links: invite (new account), sign in once, set password; password re
   const back = (await fetch(rl, { redirect: 'manual' })).headers.get('location');
   assert.ok(back.startsWith(ORIGIN), 'never redirects to a site that is not allowed: ' + back);
   assert.match(back, /type=recovery/);
+  assert.match((await fetch(rl, { redirect: 'manual' })).headers.get('location'), /#error=access_denied.*&type=recovery/, 'a used reset link is known as one');
+});
+
+test('password reset: when the mail server refuses, the person is told and can try again at once', async () => {
+  await signup('mailfail@example.test', 'Passw0rd1');
+  const send = mailer.send, ask = () => call('/auth/v1/recover', { body: { email: 'mailfail@example.test', redirectTo: ORIGIN + '/set-password' } });
+  mailer.send = async () => { throw Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 }); };
+  const bad = await ask().finally(() => { mailer.send = send; });
+  assert.deepEqual([bad.status, bad.body.code], [500, 'email_not_sent']);
+  assert.match(bad.body.message, /could not send the email/i);
+  assert.equal((await ask()).status, 200, 'no 60-second wait after a failed email');
+  const link = mailer.sent.at(-1).text.match(/https?:\/\/\S+/)[0];
+  assert.ok((await fetch(link, { redirect: 'manual' })).headers.get('location').startsWith(ORIGIN + '/set-password#signed_in=1'));
 });
 
 test('settings, CORS and unknown tables', async () => {
