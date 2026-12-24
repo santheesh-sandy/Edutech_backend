@@ -1,4 +1,4 @@
-// The 6 PM report: who enrolled, what they paid, who got a course free; sent once a day.
+// The 9 PM report: who enrolled, what they paid, who got a course free; sent once a day.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -10,7 +10,7 @@ import { User, StaffMember, LearnerProfile, LearnerEnrollment, LearnerSubscripti
 let mongo, client, sent = [], fail = false, reports;
 const mailer = { send: async (m) => { if (fail) throw new Error('mail server down'); sent.push(m); } };
 const at = (s) => new Date(s + '+05:30'); // India time
-const FROM = at('2026-12-23T18:00:00'), TO = at('2026-12-24T18:00:00'), IN = at('2026-12-24T11:00:00'), OLD = at('2026-12-20T11:00:00');
+const FROM = at('2026-12-23T21:00:00'), TO = at('2026-12-24T21:00:00'), IN = at('2026-12-24T11:00:00'), OLD = at('2026-12-20T11:00:00');
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
@@ -41,9 +41,9 @@ before(async () => {
 });
 after(async () => { client && (await client.close()); mongo && (await mongo.stop()); });
 
-test('the last 6 PM in India', () => {
-  assert.equal(+lastDue(at('2026-12-24T18:00:00')), +TO);
-  assert.equal(+lastDue(at('2026-12-24T17:59:59')), +FROM);
+test('the last 9 PM in India', () => {
+  assert.equal(+lastDue(at('2026-12-24T21:00:00')), +TO);
+  assert.equal(+lastDue(at('2026-12-24T20:59:59')), +FROM);
   assert.equal(+lastDue(at('2026-12-25T00:30:00')), +TO);
 });
 
@@ -59,7 +59,7 @@ test('the report: totals, highest payment first, every detail, free and register
   assert.doesNotMatch(r.text, /boss|₹111|₹222/);
   assert.match(r.text, /dev: Registered only[\s\S]*Joined through: Prof P \(faculty ambassador\)/);
   assert.match(r.html, /Asha &lt;Kumar&gt;/); assert.doesNotMatch(r.html, /<Kumar>/);
-  assert.match((await reports.build(at('2025-01-01T18:00:00'), at('2025-01-02T18:00:00'))).text, /No enrolments, payments or new registrations/);
+  assert.match((await reports.build(at('2025-01-01T21:00:00'), at('2025-01-02T21:00:00'))).text, /No enrolments, payments or new registrations/);
 });
 
 test('total enrolled so far, and who referred the new students', async (t) => {
@@ -80,23 +80,23 @@ test('an account deleted after paying: its payment and course are still one stud
   await OnlinePayment.create({ orderNumber: 'O9', purpose: 'course', status: 'paid', userId: gone, email: 'gone@example.test', courseTitle: 'VR', amount: 10, completedAt: day });
   await LearnerEnrollment.create({ userId: gone, courseNumber: 3, courseTitle: 'VR', amountPaid: 10, createdAt: day });
   await User.deleteOne({ _id: gone });
-  const r = await reports.build(at('2026-11-04T18:00:00'), at('2026-11-05T18:00:00'));
+  const r = await reports.build(at('2026-11-04T21:00:00'), at('2026-11-05T21:00:00'));
   assert.deepEqual([r.counts.enrolled, r.counts.course, r.counts.total], [1, 1, 10]);
   assert.match(r.text, /gone@example\.test/);
 });
 
-test('sent once at 6 PM; a failed or missed day is sent later', async () => {
+test('sent once at 9 PM; a failed or missed day is sent later', async () => {
   assert.equal(await reports.runIfDue(at('2026-12-24T10:00:00')), 'first');
-  assert.equal(await reports.runIfDue(at('2026-12-24T17:59:00')), 'not-due');
+  assert.equal(await reports.runIfDue(at('2026-12-24T20:59:00')), 'not-due');
   assert.equal(sent.length, 0);
-  fail = true; await assert.rejects(reports.runIfDue(at('2026-12-24T18:00:10')), /mail server down/); fail = false;
-  const both = await Promise.all([reports.runIfDue(at('2026-12-24T18:05:00')), reports.runIfDue(at('2026-12-24T18:05:00'))]);
+  fail = true; await assert.rejects(reports.runIfDue(at('2026-12-24T21:00:10')), /mail server down/); fail = false;
+  const both = await Promise.all([reports.runIfDue(at('2026-12-24T21:05:00')), reports.runIfDue(at('2026-12-24T21:05:00'))]);
   assert.equal(both.filter((x) => x === 'sent').length, 1, 'two servers: one email');
   assert.equal(await reports.runIfDue(at('2026-12-24T22:00:00')), 'not-due');
   assert.equal(sent.length, 1); assert.equal(sent[0].to, 'boss@example.test'); assert.match(sent[0].subject, /5 enrolled/);
   // off on the 25th: the next one covers both days
-  assert.equal(await reports.runIfDue(at('2026-12-26T18:01:00')), 'sent');
-  assert.match(sent[1].text, /24 Dec, 6:00 pm to 26 Dec, 6:00 pm/); assert.match(sent[1].text, /₹111/);
+  assert.equal(await reports.runIfDue(at('2026-12-26T21:01:00')), 'sent');
+  assert.match(sent[1].text, /24 Dec, 9:00 pm to 26 Dec, 9:00 pm/); assert.match(sent[1].text, /₹111/);
 });
 
 test('who gets it', () => {

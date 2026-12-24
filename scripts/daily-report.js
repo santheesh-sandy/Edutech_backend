@@ -1,6 +1,6 @@
-// The daily report by hand (it goes out by itself every day at 6 PM, see src/services/daily-report.service.js).
+// The daily report by hand (it goes out by itself every day at 9 PM, see src/services/daily-report.service.js).
 //   npm run daily-report             show it here for the last 24 hours; nothing is sent
-//   npm run daily-report -- --send   email it to DAILY_REPORT_EMAIL now (the 6 PM one still comes)
+//   npm run daily-report -- --send   email it to DAILY_REPORT_EMAIL now (the 9 PM one still comes)
 import { loadDotEnv, readConfig } from '../src/config/env.js';
 import { connect } from '../src/config/database.js';
 import { createMailer } from '../src/services/mail.service.js';

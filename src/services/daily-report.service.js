@@ -1,16 +1,16 @@
-// The daily report: every day at 6 PM (India time) the admin gets one email with who enrolled, what each student paid
+// The daily report: every day at 9 PM (India time) the admin gets one email with who enrolled, what each student paid
 // (package, course or Fee Payment form), who got a course free, who registered without a course, how many students are
 // enrolled in all, and which ambassador referred each one.
 //   build(from, to)   the report of a period → { subject, text, html, counts }; reads only, sends nothing
-//   runIfDue(now)     sends the report when 6 PM has passed and it was not sent yet
+//   runIfDue(now)     sends the report when 9 PM has passed and it was not sent yet
 //   start()           checks every minute (server.js)
-// Each report covers 6 PM → 6 PM. numberCounters "dailyReportSentUpTo" keeps the 6 PM the last report ended at: a restart
+// Each report covers 9 PM → 9 PM. numberCounters "dailyReportSentUpTo" keeps the 9 PM the last report ended at: a restart
 // or a second server never sends it twice, and a report missed while the server was off is sent when it is back.
 // Who gets it: DAILY_REPORT_EMAIL (.env, config/env.js). "none" turns it off.
 import { Counter, Ambassador, User, StaffMember, LearnerProfile, LearnerEnrollment, LearnerProgress, LearnerSubscription, OnlinePayment, StudentRecord, SkillAssessment } from '../models/index.js';
 import { fromFlat } from '../models/flat-fields.js';
 
-const NAME = 'dailyReportSentUpTo', HOUR = 18, DAY = 864e5, IST = 5.5 * 36e5; // India has no summer time
+const NAME = 'dailyReportSentUpTo', HOUR = 21, DAY = 864e5, IST = 5.5 * 36e5; // India has no summer time
 const lc = (s) => String(s || '').trim().toLowerCase();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -19,7 +19,7 @@ const when = (d) => (d ? show(d, { day: 'numeric', month: 'short', hour: 'numeri
 const first = (...v) => { for (const x of v) if (x != null && String(x).trim() !== '') return String(x).trim(); return ''; };
 const uniq = (a) => [...new Set(a.filter(Boolean))];
 
-// the last 6 PM (India) that has passed
+// the last 9 PM (India) that has passed
 export function lastDue(now = new Date()) {
   const t = +now + IST, today = Math.floor(t / DAY) * DAY + HOUR * 36e5;
   return new Date((t >= today ? today : today - DAY) - IST);
@@ -147,7 +147,7 @@ export function createDailyReportService({ config, mailer }) {
     return counts;
   }
 
-  // → 'sent' | 'first' (nothing sent before: the next 6 PM is the first report) | 'not-due' | 'taken' (another server sends it)
+  // → 'sent' | 'first' (nothing sent before: the next 9 PM is the first report) | 'not-due' | 'taken' (another server sends it)
   async function runIfDue(now = new Date()) {
     const due = lastDue(now), last = await Counter.findOne({ name: NAME }).lean();
     if (!last) {
