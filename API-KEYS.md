@@ -79,7 +79,7 @@ a test learner, a few form submissions and unpaid CCAvenue orders: delete them a
 | `REQUIRE_EMAIL_CONFIRM` | `false` | `true` = new accounts confirm their email before logging in (needs `SMTP_URL`) |
 | `ACCESS_TOKEN_TTL` | `3600` | Seconds a sign-in token lasts (the site renews it) |
 | `REFRESH_TOKEN_DAYS` | `30` | Days a learner stays logged in |
-| `PAYMENT_COUPONS` | `INGAGE10:10,WELCOME5:5,LAUNCH50:50` | Course checkout discount codes (keep in step with `COUPONS` in the portal) |
+| `PAYMENT_COUPONS` | `INGAGE10:10,WELCOME5:5` | Course checkout discount codes (keep in step with `COUPONS` in the portal) |
 | `PAYMENT_MIN_FEE` | `499` | Lowest course fee after a discount (the portal's `MINP`) |
 | `S3_SIGNED_URL_SECONDS` | `3600` | How long a signed S3 link works |
 | `MEDIA_LINK_HOURS` | `6` | How long a learner's video links last (the page fetches new ones every 5 minutes) |

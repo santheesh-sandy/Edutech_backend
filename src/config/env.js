@@ -46,7 +46,7 @@ export function readConfig(env = process.env) {
       maxUploadMB: Math.min(5120, +(env.MEDIA_UPLOAD_MAX_MB || 4096)),
     },
     // course checkout discount codes (same as the portal's): CODE:percent,…  and the lowest fee after a discount
-    coupons: Object.fromEntries(String(env.PAYMENT_COUPONS ?? 'INGAGE10:10,WELCOME5:5,LAUNCH50:50').split(',').map((s) => s.trim().split(':')).filter((p) => p[0] && +p[1] > 0 && +p[1] < 100).map((p) => [p[0].toUpperCase(), +p[1]])),
+    coupons: Object.fromEntries(String(env.PAYMENT_COUPONS ?? 'INGAGE10:10,WELCOME5:5').split(',').map((s) => s.trim().split(':')).filter((p) => p[0] && +p[1] > 0 && +p[1] < 100).map((p) => [p[0].toUpperCase(), +p[1]])),
     minFee: +(env.PAYMENT_MIN_FEE || 499),
     mediaLinkHours: +(env.MEDIA_LINK_HOURS || 6),
     // website forms: who gets an email for each new submission (comma-separated; not set = the company inbox,
