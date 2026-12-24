@@ -65,7 +65,7 @@ a test learner, a few form submissions and unpaid CCAvenue orders: delete them a
 | Setting | What it is | Where to get it |
 |---|---|---|
 | `SMTP_URL` | Sends account emails (invites, sign-in links, password reset) | Any SMTP service. Gmail: turn on 2-step verification → **App passwords** → `smtps://you%40gmail.com:app-password@smtp.gmail.com:465`. Or Amazon SES / Brevo / Zoho SMTP. Without it emails are only printed in the server log. |
-| `MAIL_FROM` | Sender shown on those emails | e.g. `InGage EduTech <no-reply@ingageedutech.com>` (must be allowed by your SMTP service) |
+| `MAIL_FROM` | Sender shown on those emails | e.g. `InGage EduTech <noreply@ingageedutech.com>` (must be allowed by your SMTP service) |
 | `AI_API_KEY` | AI chatbot key | Gemini (default): **Google AI Studio → Get API key**. Any OpenAI-compatible API also works with `AI_BASE_URL` + `AI_MODEL`. (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` work too.) |
 | `GOOGLE_CLIENT_ID` | "Continue with Google" | Google Cloud Console → **APIs & Services → Credentials → Create OAuth client ID → Web application**; add your site addresses under *Authorised JavaScript origins*. Only the client ID is needed (no secret). |
 

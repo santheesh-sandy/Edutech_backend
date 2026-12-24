@@ -32,7 +32,7 @@ export function readConfig(env = process.env) {
     requireEmailConfirm: env.REQUIRE_EMAIL_CONFIRM === 'true',
     googleClientId: env.GOOGLE_CLIENT_ID || '',
     smtpUrl: env.SMTP_URL || '',
-    mailFrom: env.MAIL_FROM || 'InGage EduTech <no-reply@ingageedutech.com>',
+    mailFrom: env.MAIL_FROM || 'InGage EduTech <noreply@ingageedutech.com>',
     siteName: env.SITE_NAME || 'InGage EduTech',
     aws: {
       region: env.AWS_REGION || 'ap-south-1',
