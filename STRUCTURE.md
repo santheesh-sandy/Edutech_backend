@@ -47,6 +47,7 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 | OnlinePayment | online-payment.model.js | `ccavenuePayments` | `orderNumber` | CCAvenue online payments |
 | StudentRecord | student-record.model.js | `studentRecords` | `studentCode`, `email` | one record per student: contact, courses, payments |
 | CollegeRegistration | college-registration.model.js | `collegeRegistrations` | `registrationNumber` | College Registration form and the follow-up by staff |
+| Ambassador | ambassador.model.js | `ambassadors` | `referralCode` | Student and Faculty Ambassadors: their login and link; `users.referredBy` points here |
 | CourseBatch | course-batch.model.js | `courseBatches` | `batchCode` | batches of a course |
 | WebsiteForm | website-form.model.js | `websiteFormSubmissions` | `_id` | website forms |
 | JobOpening | job-opening.model.js | `jobOpenings` | `listingType` + `jobCode` | roles on Careers and Apply |

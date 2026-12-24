@@ -85,6 +85,7 @@ a test learner, a few form submissions and unpaid CCAvenue orders: delete them a
 | `MEDIA_LINK_HOURS` | `6` | How long a learner's video links last (the page fetches new ones every 5 minutes) |
 | `SITE_NAME` | `InGage EduTech` | Name in emails |
 | `FORM_NOTIFY_EMAIL` | – | Who gets an email for every website form (comma separated). Not set: `info@ingageedutech.com`; `none`: no emails. Needs `SMTP_URL` |
+| `DAILY_REPORT_EMAIL` | – | Who gets the daily report at 6 PM India time: enrolments, payments and student details (comma separated). Not set: `santheesh@myingage.com`; `none`: no report. Needs `SMTP_URL`. See it without sending: `npm run daily-report` |
 | `PROGRAM_FEE` | `2499` | Fee of a Google program registration when the program is not in the database; the others are charged their own fee (Admin → Courses) |
 | `FORM_RATE_LIMIT` | `30` | Website form submissions per 10 minutes from one internet address |
 | `DNS_SERVERS` | `1.1.1.1,8.8.8.8` | Only if MongoDB Atlas fails with "querySrv ECONNREFUSED": DNS servers for the `mongodb+srv` lookup (used automatically) |

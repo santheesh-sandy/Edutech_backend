@@ -71,7 +71,7 @@ Passwords: 8–72 characters with a letter and a number. Log-in is limited to 10
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| GET | `/api/courses` | anyone | the header's COURSES menu: `{ data: [{ courseNumber, title, category, comingSoon? }] }` |
+| GET | `/api/courses` | anyone | the header's COURSES menu: `{ data: [{ courseNumber, title, category, comingSoon?, learningStartsOn? }] }` (`learningStartsOn`: on sale, lessons open that day) |
 | GET | `/rest/v1/course-catalog` | anyone | every course in full (what the portal loads): `courseNumber`, `isDeleted`, `content`. **Video / slide links and quiz questions only for enrolled learners and staff** (others get the number of questions) |
 | GET | `/api/media/:token/<S3 key>` | link holder | opens one lesson file: checks the token, then **302** to the file on S3 (a signed S3 link when AWS keys are set) |
 
@@ -241,6 +241,31 @@ What each page calls (About, Contact, Center of Excellence, Webinar and the poli
 | `POST /api/admin/media/:id/finish` | checks the file is in S3 with the right size → `{ status: "uploaded", fileUrl }`; 409 when it is not |
 
 Signed out: 401. Not staff: 403. A wrong file type: 400. Larger than `MEDIA_UPLOAD_MAX_MB`: 413. S3 not set up: 503 `s3_off`.
+
+| Method · path | What it gives |
+|---|---|
+| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors) |
+| `PATCH /api/admin/ambassadors/:id` | `{ status: active\|paused, pageUrl }`; the first approval sends the ambassador an email |
+| `GET /api/admin/ambassadors/:id/members` | the same as `GET /api/ambassador/members` |
+
+## 7e. Student and Faculty Ambassadors (`/api/ambassador`)
+
+They log in with a password, with Google, or with the learner account they already have. The login is a cookie of its own, `ig_amb` (HttpOnly, 7 days, sent only to `/api/ambassador`), so learning and the ambassador page can be open together; logging out of the learner account ends it too. Answers are `{ data }`.
+
+| Method · path | Body → answer |
+|---|---|
+| `POST /api/ambassador/join` | `{ ambassadorType: student\|faculty, fullName, email, phone, college, department, password }` → 201, logged in with `status: pending`; 409 when the email has an ambassador account |
+| `POST /api/ambassador/login` | `{ email, password, ambassadorType }`; 403 `other_type` on the other kind's page |
+| `POST /api/ambassador/google-login` | `{ accessToken, ambassadorType }` from Google's popup → logged in; no account yet: `{ data: { join: { email, fullName, joinToken } } }`, and `join` takes `joinToken` (1 hour) in place of `email` and `password` |
+| `POST /api/ambassador/learner-login` | `{ ambassadorType }` with the learner login → the same answers (`join` also has `phone` and `college`); 403 `email_not_proven` when the email has an ambassador account and the learner never confirmed it |
+| `POST /api/ambassador/logout` | ends the login in this browser |
+| `GET /api/ambassador/me` | the ambassador; `referralCode` only while `active`; 401 when signed out |
+| `GET /api/ambassador/members` | `{ totals: { members, learning, completed, averageProgress }, members: [{ fullName, joinedOn, lastSignInAt, status, progressPercent, courses: [{ courseTitle, progressPercent, isCompleted }] }] }`; no email, phone or payment; 403 `not_active` |
+| `GET /api/ambassador/referral/:code` | checkout: `{ referralCode, fullName, ambassadorType }`; 400 `invalid_referral`, `own_referral` or `already_referred` |
+| `POST /api/ambassador/forgot-password` | `{ email, pageUrl }` → the same answer whether or not the account exists |
+| `POST /api/ambassador/reset-password` | `{ token, password }`; the link works once, for 24 hours |
+
+The link `https://ingageedutech.com/courses?ref=SA-XXXXXX` keeps the code in the cookie `ig_ref` for 30 days. `/auth/v1/signup` and the first `/auth/v1/google-login` save the active ambassador as `users.referredBy`. `POST /api/payments/ccavenue/order` also takes `referralCode` (course, package and Fee Payment form): the price stays the same, and the buyer becomes the ambassador's member once it is paid, unless the account already has an ambassador.
 
 ## 8. AI chat
 

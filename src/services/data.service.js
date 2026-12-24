@@ -380,6 +380,9 @@ export function createDataService({ courses, s3 }) {
     // the emails of the staff: the portal keeps them out of its learner lists, also without a learner profile
     const mails = new Map((await User.find({ _id: { $in: staff.map((s) => s.userId) } }, { email: 1 }).lean()).map((u) => [String(u._id), u.email]));
     staff.forEach((s) => { s.email = mails.get(String(s.userId)) || null; });
+    // when each learner registered: Admin → Learners shows the newest first
+    const joined = new Map((await User.find({ _id: { $in: profiles.map((p) => p.userId) } }, { createdAt: 1 }).lean()).map((u) => [String(u._id), u.createdAt]));
+    profiles.forEach((p) => { p.registeredAt = joined.get(String(p.userId)) || null; });
     return { questions, profiles, progress, staff, students, payments, avatar: ownProfile?.profilePhoto || null };
   }
 

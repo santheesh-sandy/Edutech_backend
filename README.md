@@ -15,7 +15,7 @@ files and the chatbot. Node.js + Express + MongoDB (Mongoose). The website is a 
 | `npm run dev` / `npm start` | backend with / without auto-restart |
 | `npm run setup:local` | fill the MongoDB on this PC (127.0.0.1:27017): indexes, courses, website content. Ignores the database in `.env` |
 | `npm run dev:local` | backend using the MongoDB on this PC |
-| `npm run tidy:db` | puts an existing database in order: runs `split:records`, gives old short field names their full names, removes leftovers of deleted accounts (payments always stay), fixes indexes, drops empty unused collections and works out broken links again. Shows what it would do; `-- --apply` does it. Safe to run again |
+| `npm run tidy:db` | puts an existing database in order: runs `split:records`, gives old short field names their full names, counts leftovers of deleted accounts and keeps them (`--remove-leftovers` deletes them; payments always stay), fixes indexes, drops empty unused collections and works out broken links again. Shows what it would do; `-- --apply` does it. Safe to run again |
 | `npm run split:records` | once: move the old mixed `registrationsAndStudents` collection into `studentRecords`, `collegeRegistrations` and `courseBatches`. Shows what it would do; `-- --apply` copies (the old collection stays as a backup). `npm run setup` does this too |
 | `npm run seed:website` | add missing website content to the database in `.env` (`-- --force` overwrites edits) |
 | `npm test` | API tests (temporary in-memory MongoDB) |

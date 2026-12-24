@@ -1,14 +1,15 @@
 // Puts an existing database in order, in one go:
 //   1. the old mixed "registrationsAndStudents" records → studentRecords, courseBatches, collegeRegistrations (split-records.js)
 //   2. old short field names → the full names (rename-fields.js)
-//   3. leftovers of accounts that no longer exist (sign-ins, profiles, progress, results …) are removed.
+//   3. leftovers of accounts that no longer exist (sign-ins, profiles, progress, results …) are counted and KEPT.
+//      Only with --remove-leftovers are they deleted, for good.
 //      Payments and payment errors are the business's accounts: they always stay.
 //   4. nested blocks (billing, registration, gateway, details, linked accounts) → plain fields of the same record;
 //      courses opened with a package show the package's invoice (not ₹0); addresses given with a payment fill empty profiles
 //   5. indexes as the models declare them; empty collections nothing uses any more are dropped
 //   6. links of module progress, quiz results and certificates worked out again
 //   npm run tidy:db               shows what would change, changes nothing
-//   npm run tidy:db -- --apply    does it. Safe to run again.
+//   npm run tidy:db -- --apply    does it, deletes no record. Safe to run again.
 import { pathToFileURL } from 'node:url';
 import {
   ALL_MODELS, User, LoginSession, EmailLink, LearnerProfile, LearnerProgress, LearnerQuestion, LearnerQuizResult, LearnerResume, LearnerJobApplication,
@@ -26,26 +27,28 @@ const OWNED = [LoginSession, EmailLink, LearnerProfile, LearnerProgress, Learner
   LearnerEnrollment, LearnerModuleProgress, LearnerSubscription, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt];
 const NOT_USED = ['upiQrPayments', 'courseMediaFiles'];
 
-export async function removeLeftovers({ apply = false, log = () => {} } = {}) {
+export async function removeLeftovers({ apply = false, remove = false, log = () => {} } = {}) {
   const have = new Set((await User.collection.distinct('_id')).map(String));
   if (!have.size) { log('no accounts at all: nothing removed (is this the right database?)'); return 0; }
+  const word = remove ? 'remove  ' : 'kept    ';
+  apply = apply && remove;
   let n = 0;
   for (const M of OWNED) {
     const gone = (await M.collection.distinct('userId')).filter((id) => id != null && !have.has(String(id)));
     if (!gone.length) continue;
     const count = await M.collection.countDocuments({ userId: { $in: gone } });
-    n += count; log(`remove   ${count} from ${M.collection.collectionName} (${gone.length} deleted account${gone.length > 1 ? 's' : ''})`);
+    n += count; log(`${word} ${count} from ${M.collection.collectionName} (${gone.length} deleted account${gone.length > 1 ? 's' : ''})`);
     if (apply) await M.collection.deleteMany({ userId: { $in: gone } });
   }
   // module progress of a course the learner is no longer enrolled in
   const enrolled = new Set((await LearnerEnrollment.collection.distinct('_id')).map(String));
   const orphans = (await LearnerModuleProgress.collection.find({ enrollmentId: { $ne: null } }, { projection: { userId: 1, enrollmentId: 1 } }).toArray())
     .filter((p) => have.has(String(p.userId)) && !enrolled.has(String(p.enrollmentId))).map((p) => p._id);
-  if (orphans.length) { n += orphans.length; log(`remove   ${orphans.length} from learnerModuleProgress (no longer enrolled in the course)`); }
+  if (orphans.length) { n += orphans.length; log(`${word} ${orphans.length} from learnerModuleProgress (no longer enrolled in the course)`); }
   if (apply && orphans.length) await LearnerModuleProgress.collection.deleteMany({ _id: { $in: orphans } });
   // resume files are "<userId>/resume.<ext>"
   const files = (await bucket('resumes').find({}).toArray()).filter((f) => /^[0-9a-f]{24}\//.test(f.filename) && !have.has(f.filename.slice(0, 24)));
-  if (files.length) { n += files.length; log(`remove   ${files.length} resume file(s) of deleted accounts`); }
+  if (files.length) { n += files.length; log(`${word} ${files.length} resume file(s) of deleted accounts`); }
   if (apply) for (const f of files) await bucket('resumes').delete(f._id);
   return n;
 }
@@ -121,11 +124,11 @@ export async function fixIndexes({ apply = false, log = () => {} } = {}) {
   return n;
 }
 
-export async function tidyDb(db, { apply = false, log = () => {} } = {}) {
+export async function tidyDb(db, { apply = false, remove = false, log = () => {} } = {}) {
   const o = { apply, log };
   const split = (await splitRecords(db, o)).changed;
   const renamed = await renameCourseFields(o);
-  const removed = await removeLeftovers(o);
+  const removed = await removeLeftovers({ ...o, remove });
   const flat = await flattenRecords(o), invoices = await fixPackageInvoices(o), profiles = await fillProfiles(o);
   const indexes = await fixIndexes(o);
   let dropped = 0;
@@ -140,18 +143,18 @@ export async function tidyDb(db, { apply = false, log = () => {} } = {}) {
   const links = await dead();
   if (links) log(`links    ${links} module progress record(s) point to an old copy of their module`);
   if (apply) await relinkAll();
-  return { split, renamed, removed, flat, invoices, profiles, indexes, dropped, links, changed: split + renamed + removed + flat + invoices + profiles + indexes + dropped + links };
+  return { split, renamed, removed, flat, invoices, profiles, indexes, dropped, links, changed: split + renamed + (remove ? removed : 0) + flat + invoices + profiles + indexes + dropped + links };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { loadDotEnv, readConfig } = await import('../src/config/env.js');
   const { connect } = await import('../src/config/database.js');
   loadDotEnv();
-  const config = readConfig(), apply = process.argv.includes('--apply');
+  const config = readConfig(), apply = process.argv.includes('--apply'), remove = process.argv.includes('--remove-leftovers');
   const { client, db } = await connect(config.mongoUri, config.dbName);
   console.log(`Database: ${config.dbName}\n`);
   try {
-    const r = await tidyDb(db, { apply, log: (m) => console.log('  ' + m) });
+    const r = await tidyDb(db, { apply, remove, log: (m) => console.log('  ' + m) });
     console.log(!r.changed ? '  Everything is in order.' : apply ? '\nDone.' : '\nNothing changed. To do it: npm run tidy:db -- --apply');
   } finally { await client.close(); }
 }

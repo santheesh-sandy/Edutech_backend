@@ -35,6 +35,7 @@ const courseSchema = new mongoose.Schema({
   packageCodes: { type: [String], default: undefined },  // the packages that can open it (MIRP: silver, gold, platinum); empty = all
   noCapstones: Boolean,         // a course without capstone projects (MIRP: practical days instead)
   comingSoon: Boolean,
+  learningStartsOn: String,     // yyyy-mm-dd: on sale now, lessons open that day (services/course-start.js); empty = open
   isHidden: Boolean,
   skills: { type: [Mixed], default: undefined },
   learningOutcomes: { type: [Mixed], default: undefined },

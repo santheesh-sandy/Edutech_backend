@@ -114,7 +114,7 @@ Four parts of `lmsData` have their own collections (the API still sends one `lms
 
 **courses**: `_id` · `courseNumber` (1–25 and from 101; from 900001 = Google and job role pages; 999999 = job listings, 999998 = hackathons) · `isDeleted` · `isBuiltIn` ·
 `updatedAt` · `updatedBy` · `title` · `category`, `icon`, `coverImage`, `summary`, `durationHours`, `fee`,
-`deliveryMode`, `comingSoon`, `isHidden`, `skills`, `learningOutcomes`, `projectOutcomes`, `jobRoles`, `industries`,
+`deliveryMode`, `comingSoon`, `learningStartsOn` (yyyy-mm-dd, lessons open that day), `isHidden`, `skills`, `learningOutcomes`, `projectOutcomes`, `jobRoles`, `industries`,
 `prerequisites`, `salaryRanges` [{ jobRole, minLakhs, maxLakhs }], `jobIndexes`, `mediaBaseUrl`, `moduleCount`, `capstoneCount`
 (all top-level fields; job listings / hackathons rows have `kind` with `jobs` / `list`)
 
@@ -128,13 +128,16 @@ Four parts of `lmsData` have their own collections (the API still sends one `lms
 
 **studentRecords** (one per student, also before they have an account): `_id` · `studentCode` (ING-000001) · `fullName` · `email` (one record per email) · `phone` · `college` · `city` · `origin` · `courses` [title] · `coursePayments` [{ courseTitle, amount, orderNumber, paidAt }] · `batchName` · `status` (active / inactive) · `loginMethod` · `passwordSetAt` · `notes` · `updatedBy` · `createdAt` · `updatedAt`
 
+**ambassadors**: `_id` · `ambassadorType` (student | faculty) · `status` (pending | active | paused) · `referralCode` (SA-XXXXXX | FA-XXXXXX, unique) · `email` (unique) · `passwordHash` (none: Google or learner login) · `googleAccountId` · `learnerUserId` (→ `users._id`, the learner account that may open it) · `emailVerifiedAt` · `fullName` · `phone` · `college` · `department` · `approvedAt` · `lastSignInAt` · `createdAt`. A learner who signed up with the link has `users.referredBy` → `ambassadors._id`.
+
 **collegeRegistrations**: `_id` · `registrationNumber` (CR-2026-00001) · `collegeName` · `collegeEmail` · `contactPersonName` · `mobileNumber` · `institutionType` · `studentCount` · `trainingInterest` · staff: `status` (new / contacted / scheduled / done) · `location` · `designation` · `departments` · `studyYear` · `webinarDate` · `notes` · `updatedBy` · `createdAt` · `updatedAt`
+
 
 **courseBatches**: `_id` · `batchCode` (BAT-00001) · `batchName` · `courseTitle` · `trainerName` · `startsOn` · `timeZone` · `capacity` · `status` (open / running / completed / closed) · `notes` · `updatedBy` · `createdAt` · `updatedAt`
 
 The old mixed `registrationsAndStudents` collection is copied into these with `npm run split:records` (shows what it would do; `-- --apply` writes; `npm run setup` does it too) and stays as a backup. `upiQrPayments` is not used any more.
 
-`npm run tidy:db` checks the whole database and shows what is out of order (old field names, leftovers of deleted accounts, indexes, empty old collections, broken links); `-- --apply` fixes it. It includes `split:records`. Payments are never removed.
+`npm run tidy:db` checks the whole database and shows what is out of order (old field names, leftovers of deleted accounts, indexes, empty old collections, broken links); `-- --apply` fixes it and deletes no record: leftovers of deleted accounts are only counted (`--remove-leftovers` with `--apply` deletes them for good). It includes `split:records`. Payments are never removed.
 
 **ccavenuePayments**: `_id` · `orderNumber` (sent to CCAvenue) · `purpose` (course / registration / program) · `userId` ·
 `email` · `courseNumber` · `courseTitle` · `amount` · `status` (initiated / paid / failed / cancelled) ·

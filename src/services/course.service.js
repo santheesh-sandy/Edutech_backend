@@ -15,6 +15,7 @@ import { withParts } from '../models/course-parts.js';
 import { toObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { keyOf } from './s3.service.js';
+import { startDay, hasStarted } from './course-start.js';
 
 const MEDIA_KEYS = new Set(['fileUrl', 'alternateUrl', 'url', 'pdf', 'video', 'src']);
 const isImage = (s) => s.startsWith('data:image/') || /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(s);
@@ -100,7 +101,7 @@ export function createCourseService({ config, s3 }) {
   async function viewRow(row, can, ctx) {
     if (!row || !row.content || typeof row.content !== 'object' || (!row.content.curriculum && !row.content.mediaBaseUrl)) return row;
     const content = { ...row.content };
-    if (canWatch(can, row.courseNumber)) {
+    if (canWatch(can, row.courseNumber) && (can === 'all' || hasStarted(row.courseNumber, content.learningStartsOn))) {
       const dirs = folders([content.curriculum, content.mediaBaseUrl]);
       if (!dirs.size) return row;
       const paths = keyPaths(content.curriculum);
@@ -124,7 +125,8 @@ export function createCourseService({ config, s3 }) {
     const [can, map] = await Promise.all([watchable(ctx), coverMap()]);
     // the public page's fields are for Admin → Courses; the portal itself does not show them
     const own = (r) => (can === 'all' || !r || !r.content ? r : { ...r, content: Object.fromEntries(Object.entries(r.content).filter(([k]) => !COURSE_PAGE_FIELDS.includes(k))) });
-    return Promise.all(rows.map(async (r) => viewRow(await imageLink(own(r), map), can, ctx)));
+    const dated = (r) => { const day = r && r.content && startDay(r.courseNumber, r.content.learningStartsOn); return day ? { ...r, content: { ...r.content, learningStartsOn: day } } : r; };
+    return Promise.all(rows.map(async (r) => viewRow(await imageLink(dated(own(r)), map), can, ctx)));
   }
 
   // Course pictures, in this order:
@@ -236,8 +238,9 @@ export function createCourseService({ config, s3 }) {
   // the portal's courses for the website's COURSES menu
   async function list() {
     const rows = await Course.find({ isDeleted: { $ne: true }, ...flagsOff('isHidden'), category: { $ne: 'Test' }, courseNumber: { $lt: 999000 }, ...PORTAL_COURSE },
-      { _id: 0, courseNumber: 1, title: 1, category: 1, comingSoon: 1 }).sort({ courseNumber: 1 }).lean();
-    return rows.map(({ comingSoon, ...c }) => (comingSoon ? { ...c, comingSoon: true } : c));
+      { _id: 0, courseNumber: 1, title: 1, category: 1, comingSoon: 1, learningStartsOn: 1 }).sort({ courseNumber: 1 }).lean();
+    return rows.map(({ comingSoon, learningStartsOn, ...c }) => ({ ...c, ...(comingSoon ? { comingSoon: true } : {}),
+      ...(hasStarted(c.courseNumber, learningStartsOn) ? {} : { learningStartsOn: startDay(c.courseNumber, learningStartsOn) }) }));
   }
 
   // GET /api/media/<token>/<file>: where to send the browser (throws when the token or file is not allowed)

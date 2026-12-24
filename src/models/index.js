@@ -35,16 +35,17 @@ import { CourseMediaFile } from './course-media-file.model.js';
 import { LearnerEnrollment } from './learner-enrollment.model.js';
 import { LearnerModuleProgress } from './learner-module-progress.model.js';
 import { CollegeRegistration } from './college-registration.model.js';
+import { Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES } from './ambassador.model.js';
 import { TABLES } from './tables.js';
 
 export {
-  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
+  Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
   OnlinePayment, StudentRecord, nextStudentCode, useStudentCode, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone, TABLES,
   JobOpening, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 };
 
 export const ALL_MODELS = [
-  User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
+  Ambassador, User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
   OnlinePayment, StudentRecord, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone,
   JobOpening, Hackathon, SearchEntry, Coupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 ];

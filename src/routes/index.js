@@ -11,11 +11,12 @@ import { formRoutes } from './form.routes.js';
 import { chatRoutes } from './chat.routes.js';
 import { websiteRoutes } from './website.routes.js';
 import { adminRoutes } from './admin.routes.js';
+import { ambassadorRoutes } from './ambassador.routes.js';
 import { skillPlansRoutes } from './skill-plans.routes.js';
 
 export function buildRoutes({ services, config }) {
   const r = express.Router();
   const ctx = { services, config, json: express.json({ limit: '10mb' }) };
-  for (const add of [healthRoutes, authRoutes, dataRoutes, storageRoutes, courseRoutes, paymentRoutes, formRoutes, chatRoutes, websiteRoutes, adminRoutes, skillPlansRoutes]) add(r, ctx);
+  for (const add of [healthRoutes, authRoutes, dataRoutes, storageRoutes, courseRoutes, paymentRoutes, formRoutes, chatRoutes, websiteRoutes, adminRoutes, skillPlansRoutes, ambassadorRoutes]) add(r, ctx);
   return r;
 }

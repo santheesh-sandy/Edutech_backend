@@ -121,10 +121,15 @@ test('tidy:db: a dry run changes nothing; --apply gives full names, removes left
   await c('upiQrPayments').deleteMany({}); await c('upiQrPayments').insertOne({ a: 1 }); await c('upiQrPayments').deleteMany({});
   await c('skillAssessments').dropIndexes(); await c('skillAssessments').createIndex({ userId: 1 });
   const snap = async () => JSON.stringify([await c('courses').find().toArray(), await c('courseModules').find().toArray(), await c('learnerProfiles').countDocuments(), await c('skillAssessments').indexes()]);
-  const was = await snap(), plan = await tidyDb(db);
+  const was = await snap(), plan = await tidyDb(db, { remove: true });
   assert.ok(plan.removed >= 3 && plan.links === 0 && plan.renamed === 5 && plan.indexes > 0 && plan.dropped === 1, JSON.stringify(plan));
   assert.equal(await snap(), was, 'a dry run writes nothing');
+  const counts = async () => Object.fromEntries(await Promise.all(ALL_MODELS.map(async (M) => [M.collection.collectionName, await M.collection.countDocuments()])));
+  const before_ = await counts();
   await tidyDb(db, { apply: true });
+  for (const [name, n] of Object.entries(await counts())) assert.ok(n >= before_[name], name + ': no record is deleted unless asked for');
+  assert.equal((await tidyDb(db, { apply: true })).changed, 0);
+  await tidyDb(db, { apply: true, remove: true });
   const k = await c('courses').findOne({ courseNumber: 6 }), m = await c('courseModules').findOne({ courseNumber: 6 });
   assert.deepEqual([k.introVideoUrl, k.businessUse, 'iv' in k, 'biz' in k], ['v.mp4', 'new text', false, false]);
   assert.deepEqual([m.explanation, m.passMarkPercent, m.shuffleQuestions, 'pmk' in m], ['About', 70, 1, false]);
@@ -139,5 +144,5 @@ test('tidy:db: a dry run changes nothing; --apply gives full names, removes left
   assert.deepEqual([u.linkedAccounts, u.googleAccountId], [['google'], 'g1']);
   assert.deepEqual([pr.fullName, pr.city, pr.pinCode], ['Live L', 'Madurai', '625008'], 'the profile gets the address of the payment');
   assert.ok((await c('skillAssessments').indexes()).some((i) => i.key.userId && i.unique));
-  assert.equal((await tidyDb(db, { apply: true })).changed, 0, 'safe to run again');
+  assert.equal((await tidyDb(db, { apply: true, remove: true })).changed, 0, 'safe to run again');
 });

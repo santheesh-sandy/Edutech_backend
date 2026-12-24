@@ -10,6 +10,7 @@ import { PORTAL_COURSE } from '../models/course.model.js';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Course, OnlinePayment, LearnerProgress, WebsiteForm, RateLimit } from '../models/index.js';
 import { withCoupon } from './coupon-price.js';
+import { referralFor, linkBuyer } from './ambassador.service.js';
 import { nextInvoiceNumber } from './invoice-number.js';
 import { logPaymentError } from './payment-errors.js';
 import { toFlat, fromFlat } from '../models/flat-fields.js';
@@ -125,6 +126,13 @@ export function createPaymentService({ config, skillPlans }) {
     return { orderId: o.orderNumber, amount: o.amount, popup: p.integration_type === 'iframe_normal', gatewayUrl: gatewayUrl(cc), encryptedRequest: encrypt(plain, cc.workingKey, cc.encryption), accessCode: cc.accessCode };
   }
 
+  // an ambassador's code typed at checkout → what the order keeps ({} without one)
+  async function referralOf(ctx, code, email) {
+    if (!String(code || '').trim()) return {};
+    const a = await referralFor(code, { uid: ctx.uid, email });
+    return { referralCode: a.referralCode, referredBy: a._id };
+  }
+
   // Registration & payment form: { registration: { name, email, phone, college?, course (title) }, billing: { address, city, state, pinCode, companyName?, gstNumber? } }
   async function createRegistrationOrder(ctx, r, bill) {
     const reg = { name: clip(r.name, 120), email: clip(r.email, 320).toLowerCase(), phone: clip(r.phone, 20), college: clip(r.college, 200), course: clip(r.course, 200) };
@@ -137,7 +145,7 @@ export function createPaymentService({ config, skillPlans }) {
     // a coupon typed on the Fee Payment form
     const cp = await withCoupon(r.coupon, fee, { courseNumber: portal ? course.courseNumber : -1, percentCodes: config.coupons, minFee: config.minFee });
     if (cp.couponCode) Object.assign(reg, { coupon: cp.couponCode, discount: cp.discount, listPrice: fee });
-    const o = { orderNumber: newId(), purpose: 'registration', userId: toObjectId(ctx.uid), email: reg.email, courseNumber: course.courseNumber, courseTitle: reg.course, amount: cp.amount, listPrice: fee, couponCode: cp.couponCode, ...toFlat('registration', reg), ...toFlat('billing', billing), status: 'initiated', createdAt: new Date() };
+    const o = { orderNumber: newId(), purpose: 'registration', userId: toObjectId(ctx.uid), email: reg.email, courseNumber: course.courseNumber, courseTitle: reg.course, amount: cp.amount, listPrice: fee, couponCode: cp.couponCode, ...(await referralOf(ctx, r.referralCode, reg.email)), ...toFlat('registration', reg), ...toFlat('billing', billing), status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...billing, email: reg.email }, { merchant_param1: 'registration', merchant_param3: reg.college.slice(0, 100), payment_option: payOption(r.paymentMethod) });
   }
@@ -180,7 +188,7 @@ export function createPaymentService({ config, skillPlans }) {
   }
   async function makeOrder(ctx, body = {}) {
     if (!ready()) throw new ApiError(503, 'Online payment is not set up yet. Please WhatsApp 99416 56492 and we will help you.', 'payments_off');
-    if (body.registration && typeof body.registration === 'object') return createRegistrationOrder(ctx, { ...body.registration, paymentMethod: body.registration.paymentMethod || body.paymentMethod }, body.billing);
+    if (body.registration && typeof body.registration === 'object') return createRegistrationOrder(ctx, { ...body.registration, referralCode: body.referralCode, paymentMethod: body.registration.paymentMethod || body.paymentMethod }, body.billing);
     if (body.packageCode) return createPackageOrder(ctx, body);
     const { courseNumber } = body, billing = cleanBilling(body.billing);
     if (!ctx.uid) throw new ApiError(401, 'Please log in to pay', 'no_session');
@@ -195,7 +203,7 @@ export function createPaymentService({ config, skillPlans }) {
     const fee = cp.amount, code = cp.couponCode;
     const already = await hasEnrollment(toObjectId(ctx.uid), id);
     if (already) throw new ApiError(409, 'You are already enrolled in this course.', 'already_enrolled');
-    const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, ...toFlat('billing', billing), status: 'initiated', createdAt: new Date() };
+    const o = { orderNumber: newId(), purpose: 'course', userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: id, courseTitle: d.title || '', amount: fee, listPrice: list, couponCode: code || null, ...(await referralOf(ctx, body.referralCode, ctx.email)), paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, ...toFlat('billing', billing), status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...billing, email: ctx.email }, { merchant_param1: String(id), merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
       // the portal shows CCAvenue in a popup on the same page (CCAvenue iframe checkout)
@@ -214,7 +222,7 @@ export function createPaymentService({ config, skillPlans }) {
     const cp = await withCoupon(body.couponCode, q.amount, { packageCode: p.packageCode, percentCodes: config.coupons, minFee: config.minFee });
     const billing = cleanBilling(body.billing);
     const o = { orderNumber: newId(), purpose: 'package', packageCode: p.packageCode, creditApplied: q.creditApplied, creditFrom: q.creditFrom, packageCourses: courses, userId: toObjectId(ctx.uid), email: ctx.email, courseNumber: null, courseTitle: p.name + ' package',
-      amount: cp.amount, listPrice: p.price, couponCode: cp.couponCode, couponDiscount: cp.discount || undefined, paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, ...toFlat('billing', billing), status: 'initiated', createdAt: new Date() };
+      amount: cp.amount, listPrice: p.price, couponCode: cp.couponCode, couponDiscount: cp.discount || undefined, ...(await referralOf(ctx, body.referralCode, ctx.email)), paymentMethod: payOption(body.paymentMethod) ? String(body.paymentMethod).toLowerCase() : null, ...toFlat('billing', billing), status: 'initiated', createdAt: new Date() };
     await OnlinePayment.create(o);
     return request(o, { ...billing, email: ctx.email }, { merchant_param1: 'package', merchant_param2: ctx.uid, payment_option: payOption(body.paymentMethod),
       integration_type: body.frame && cc.popup ? 'iframe_normal' : undefined });
@@ -247,6 +255,7 @@ export function createPaymentService({ config, skillPlans }) {
     } else if (!won && o.status !== 'paid') {
       await logPaymentError({ ...about, stage: 'response', message: 'A paid answer came for an order already marked ' + o.status });
     }
+    if (won && ok) await linkBuyer(o).catch((e) => console.error('referral not saved for order ' + o.orderNumber + ':', e.message));
     if (won && ok) await fillProfile(o).catch(() => {}); // the address typed at checkout, for Profile and Admin
     try {
     if (won && o.purpose === 'program') {

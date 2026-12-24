@@ -303,6 +303,7 @@ test('staff dashboard checks current membership and keeps learner avatars privat
   assert.ok(data.staff.some((p) => p.userId === admin.user.id && p.email === 'admin@example.test'), 'the portal keeps staff emails out of Learners');
   assert.ok(data.profiles.some((p) => p.userId === alice.user.id));
   assert.ok(data.profiles.every((p) => !('profilePhoto' in p)));
+  assert.ok(Date.parse(data.profiles.find((p) => p.userId === alice.user.id).registeredAt) > 0, 'Learners is sorted by the registration date');
   // The earlier mentor test deleted its question. Compare with the current staff view.
   const questions = await get('mentor-questions?fields=questionNumber', admin.access_token);
   assert.deepEqual(data.questions.map((x) => x.questionNumber).sort(), questions.body.data.map((x) => x.questionNumber).sort());

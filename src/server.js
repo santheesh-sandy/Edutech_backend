@@ -9,6 +9,8 @@ await connect(config.mongoUri, config.dbName);
 const { app, services } = createApp({ config });
 // courses with "add new S3 files automatically" on (Admin → Courses → Sync from S3) get them every 10 minutes
 services.courseSync.startAuto(+(process.env.S3_SYNC_MINUTES || 10));
+// every day at 6 PM (India time): the day's enrolments and payments, by email to the admin
+services.dailyReport.start();
 const server = app.listen(config.port, config.host, () => {
   console.log(`InGage backend → ${config.publicUrl}  (MongoDB database "${config.dbName}")`);
   if (/localhost|127\.0\.0\.1/.test(config.publicUrl) && process.env.NODE_ENV === 'production') {

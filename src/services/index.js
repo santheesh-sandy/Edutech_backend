@@ -13,6 +13,8 @@ import { createWebsiteService } from './website.service.js';
 import { createCourseSyncService } from './course-sync.service.js';
 import { createWebsiteAdminService } from './website-admin.service.js';
 import { createAdminReportService } from './admin-report.service.js';
+import { createDailyReportService } from './daily-report.service.js';
+import { createAmbassadorService } from './ambassador.service.js';
 import { createCourseMediaService } from './course-media.service.js';
 import { createSkillPlansService } from './skill-plans.service.js';
 import { createCollegeRegistrationService } from './college-registration.service.js';
@@ -37,6 +39,8 @@ export function createServices({ config, mailer = createMailer(config) }) {
     website: createWebsiteService({ auth, config, courseService: courses }),
     websiteAdmin: createWebsiteAdminService(),
     adminReports: createAdminReportService(),
+    ambassadors: createAmbassadorService({ config, auth, mailer }),
+    dailyReport: createDailyReportService({ config, mailer }),
     courseMedia: createCourseMediaService({ config, s3, courses }),
   };
 }

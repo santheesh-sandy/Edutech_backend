@@ -12,6 +12,7 @@ import { seedCourses } from '../scripts/seed-courses.js';
 import { seedWebsite } from '../scripts/seed-website.js';
 import { LearnerProgress, StaffMember, OnlinePayment, Course, StudentRecord, PaymentError, LearnerEnrollment, Coupon } from '../src/models/index.js';
 import { toObjectId } from '../src/utils/ids.js';
+import { startDay, hasStarted } from '../src/services/course-start.js';
 import jwt from 'jsonwebtoken';
 import { financialYear, nextInvoiceNumber } from '../src/services/invoice-number.js';
 
@@ -30,7 +31,7 @@ test('CCAvenue local test checkout uses the Vite proxy and preserves explicit an
   assert.throws(() => readConfig({ ...env, CCAVENUE_ENV: 'live', CCAVENUE_PUBLIC_URL: ORIGIN }), /CCAVENUE_PUBLIC_URL/);
 });
 const WK = 'ABCDEF0123456789ABCDEF0123456789'; // test working key
-let mongo, client, server, base, config;
+let mongo, client, server, base, config, services;
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
@@ -40,7 +41,8 @@ before(async () => {
     CCAVENUE_MERCHANT_ID: '123456', CCAVENUE_ACCESS_CODE: 'AVTEST00AA00AA', CCAVENUE_WORKING_KEY: WK, CCAVENUE_POPUP: 'on',
     AWS_ACCESS_KEY_ID: 'AKIATESTTESTTESTTEST', AWS_SECRET_ACCESS_KEY: 'testsecret/testsecret/testsecret12345678', AWS_S3_BUCKET: 'ingage-lms', AWS_REGION: 'ap-south-1',
   });
-  const { app, services } = createApp({ config, mailer: createMailer(config, () => {}), log: () => {} });
+  const made = createApp({ config, mailer: createMailer(config, () => {}), log: () => {} }), app = made.app;
+  services = made.services;
   services.s3.list = async () => []; // the test AWS keys are fake: no S3 course-image/ files
   server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -89,7 +91,7 @@ test('seed: every course is in MongoDB, seeding again keeps edits', async () => 
   assert.equal(again.added, 0, 'second seed adds nothing');
   const list = await call('/api/courses', { method: 'GET' });
   assert.equal(list.status, 200);
-  assert.ok(list.body.data.every((c) => Object.keys(c).every((k) => ['courseNumber', 'title', 'category', 'comingSoon'].includes(k))), 'only what the menu shows');
+  assert.ok(list.body.data.every((c) => Object.keys(c).every((k) => ['courseNumber', 'title', 'category', 'comingSoon', 'learningStartsOn'].includes(k))), 'only what the menu shows');
   assert.ok(list.body.data.length >= 20);
   const pcb = list.body.data.find((c) => c.courseNumber === 2);
   assert.match(pcb.title, /PCB/);
@@ -152,6 +154,28 @@ test('videos: an enrolled learner gets signed S3 links (straight to AWS); the ol
   assert.ok([400, 403].includes((await call(`/api/media/${token}/PCB+Design/%E0%A4%A/x.mp4`, { method: 'GET' })).status), 'bad encoding refused');
 });
 
+test('a course on sale before it starts: can be bought, lessons and questions open on the day (India time), staff see them', async () => {
+  assert.equal(startDay(27, undefined), '2027-01-02', 'MIRP'); assert.equal(startDay(27, ''), ''); assert.equal(startDay(2, undefined), ''); assert.equal(startDay(2, 'soon'), '');
+  for (const n of [1, 2, 4, 6, 7, 8, 10, 11, 13, 14, 16, 20, 105, 106, 107, 108]) assert.ok(hasStarted(n, undefined, 0), n + ' is open now');
+  for (const n of [3, 5, 9, 12, 15, 17, 18, 19, 21, 22, 23, 24, 25, 103, 104]) assert.equal(startDay(n, undefined), '2027-01-10', 'course ' + n);
+  assert.equal(startDay(5, ''), '', 'cleared in Admin: open'); assert.equal(startDay(5, '2027-02-01'), '2027-02-01', 'the date from Admin counts');
+  assert.equal(startDay(999998, undefined), '', 'site settings and website pages have no start');
+  assert.equal(hasStarted(27, undefined, Date.parse('2027-01-01T18:29:59Z')), false); assert.equal(hasStarted(27, undefined, Date.parse('2027-01-01T18:30:00Z')), true);
+  const see = async (who) => (await call('/rest/v1/course-catalog', { method: 'GET', token: who.access_token })).body.find((r) => r.courseNumber === 2).content;
+  const questions = (c) => c.curriculum.flatMap((m) => m.quiz || []).filter((x) => x.question).length;
+  const from = async (day) => { await Course.updateOne({ courseNumber: 2 }, { $set: { learningStartsOn: day } }); services.data.forgetCourses(); };
+  const day = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  await from(day);
+  const mine = await see(learner);
+  assert.deepEqual([mine.learningStartsOn, mediaLinks(mine).length, questions(mine)], [day, 0, 0]);
+  assert.ok(mine.curriculum[0].lessons[0].title);
+  assert.ok(questions(await see(staff)) > 0);
+  assert.equal((await call('/api/courses', { method: 'GET' })).body.data.find((c) => c.courseNumber === 2).learningStartsOn, day);
+  assert.equal((await call('/api/payments/ccavenue/order', { body: { courseNumber: 2 }, token: other.access_token })).status, 200, 'on sale'); await OnlinePayment.deleteMany({ courseNumber: 2 });
+  for (const open of ['2026-01-01', '']) { await from(open); const c = await see(learner); assert.ok(questions(c) > 0 && mediaLinks(c).length > 10, open); }
+  await Course.updateOne({ courseNumber: 2 }, { $unset: { learningStartsOn: 1 } }); services.data.forgetCourses();
+});
+
 test('videos: staff get links for every course (Admin)', async () => {
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: staff.access_token });
   assert.ok(mediaLinks(rows.body.find((r) => r.courseNumber === 8)).length > 0);
@@ -163,12 +187,12 @@ test('videos: staff get links for every course (Admin)', async () => {
 test('Admin saving a course keeps the permanent S3 addresses', async () => {
   const rows = await call('/rest/v1/course-catalog', { method: 'GET', token: staff.access_token });
   const pcb = rows.body.find((r) => r.courseNumber === 2);
-  pcb.content.title = 'PCB Design & Testing (edited)';
+  pcb.content.title = 'PCB Design & Testing (edited)';  pcb.content.learningStartsOn = '';
   const up = await call('/rest/v1/course-catalog', { method: 'PUT', body: { courseNumber: 2, content: pcb.content, isDeleted: false }, token: staff.access_token });
   assert.equal(up.status, 200);
   const { Course } = await import('../src/models/index.js');
   const saved = await Course.findOne({ courseNumber: 2 }).lean();
-  assert.equal(saved.title, 'PCB Design & Testing (edited)');
+  assert.equal(saved.title, 'PCB Design & Testing (edited)');  assert.equal(saved.learningStartsOn, '', 'an emptied start date stays empty');
   assert.equal(saved.content, undefined, 'flat: no wrapper object');
   assert.equal(saved.curriculum, undefined, 'modules are in their own collection');
   const { CourseModule, CourseLesson } = await import('../src/models/index.js');

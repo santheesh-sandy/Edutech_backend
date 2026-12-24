@@ -6,13 +6,15 @@ import { ACCESS, readCookie } from '../utils/cookies.js';
 // Passwords: bcrypt, a new random 16-byte salt for every hash (stored inside the hash), 2^12 rounds.
 // Older hashes with 10 rounds still verify.
 const BCRYPT_ROUNDS = 12;
-const hashPassword = (pw) => bcrypt.hash(String(pw), BCRYPT_ROUNDS);
+export const hashPassword = (pw) => bcrypt.hash(String(pw), BCRYPT_ROUNDS);
+export const passwordMatches = async (pw, hash) => !!hash && bcrypt.compare(String(pw || ''), hash);
 import jwt from 'jsonwebtoken';
 import { randomBytes } from 'node:crypto';
 import { User, LoginSession, EmailLink, StaffMember, LearnerProfile, RateLimit } from '../models/index.js';
 import { toObjectId, newId } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
 import { sha256, now, normEmail, okEmail, pwOk } from '../utils/helpers.js';
+import { referrerOf, paidReferral } from './ambassador.service.js';
 import { profileCheck } from '../policies/table-access.policy.js';
 
 export const PASSWORD_RULE = 'Password must be 8–72 characters with at least one letter and one number.';
@@ -132,12 +134,13 @@ export function createAuthService({ config, mailer }) {
     return home;
   }
 
-  async function newUser(email, { password, meta = {}, provider = 'email', confirmed = false } = {}) {
-    const answers = profileFields(meta);
+  async function newUser(email, { password, meta = {}, provider = 'email', confirmed = false, referralCode } = {}) {
+    const answers = profileFields(meta), referredBy = (await referrerOf(referralCode)) || (await paidReferral(email));
     const u = {
       _id: newId(), email, passwordHash: password ? await hashPassword(password) : null, ...metadataFields(meta),
       signInMethod: provider, linkedAccounts: [provider],
       emailConfirmedAt: confirmed ? now() : null, lastSignInAt: null, createdAt: now(),
+      ...(referredBy ? { referredBy, referredAt: now() } : {}), // joined with an ambassador's link, or paid with the code before signing up
     };
     await User.collection.insertOne(u);
     // every account has a learner profile
@@ -168,14 +171,14 @@ export function createAuthService({ config, mailer }) {
   }
 
   // opts.anyPassword: only the server-side setup script (npm run setup -- --admin) uses it; the website never can
-  async function signup({ email, password, details, redirectTo }, ip, opts = {}) {
+  async function signup({ email, password, details, redirectTo }, ip, opts = {}) { // opts.referralCode: an ambassador's code
     email = normEmail(email);
     if (!okEmail(email)) throw new ApiError(400, 'Please enter a valid email address.');
     const pwAllowed = opts.anyPassword ? typeof password === 'string' && password.length >= 8 && password.length <= 72 : pwOk(password);
     if (!pwAllowed) throw new ApiError(400, opts.anyPassword ? 'Password must be 8–72 characters.' : PASSWORD_RULE);
     if (!(await limit('signup:' + (ip || ''), 20, 3600))) throw new ApiError(429, 'Too many sign-ups from this network. Try again later.');
     if (await User.exists({ email })) throw new ApiError(400, 'User already registered', 'user_already_exists');
-    const u = await newUser(email, { password, meta: cleanMeta(details || {}), confirmed: !config.requireEmailConfirm });
+    const u = await newUser(email, { password, meta: cleanMeta(details || {}), confirmed: !config.requireEmailConfirm, referralCode: opts.referralCode });
     if (config.requireEmailConfirm) {
       await emailLink(u, 'signup', redirectTo, `Confirm your ${config.siteName} account`, 'Welcome! Confirm your email to start learning:');
       return { user: publicUser(u), session: null };
@@ -188,7 +191,7 @@ export function createAuthService({ config, mailer }) {
     if (!(await limit('login:' + email, 10, 300))) throw new ApiError(429, 'Too many attempts. Wait a few minutes and try again.');
     if (ip && !(await limit('loginip:' + ip, 60, 300))) throw new ApiError(429, 'Too many attempts from this network. Wait a few minutes and try again.');
     const u = await findUser({ email });
-    if (!u || !u.passwordHash || !(await bcrypt.compare(String(password || ''), u.passwordHash))) throw new ApiError(400, 'Invalid login credentials', 'invalid_credentials');
+    if (!u || !(await passwordMatches(password, u.passwordHash))) throw new ApiError(400, 'Invalid login credentials', 'invalid_credentials');
     if (config.requireEmailConfirm && !u.emailConfirmedAt) throw new ApiError(400, 'Email not confirmed', 'email_not_confirmed');
     return session(u);
   }
@@ -201,8 +204,8 @@ export function createAuthService({ config, mailer }) {
     return session(u);
   }
 
-  // Google: an ID token (One Tap) or an access token (popup). An account with the same email is linked.
-  async function google(body) {
+  // who signed in at Google: an ID token (One Tap) or an access token (popup) → the verified email (learners and ambassadors)
+  async function googleIdentity(body) {
     if (!config.googleClientId) throw new ApiError(400, 'Google sign-in is not switched on.');
     let info;
     if (body.idToken) {
@@ -216,14 +219,20 @@ export function createAuthService({ config, mailer }) {
     } else throw new ApiError(400, 'Missing Google token.');
     const email = normEmail(info.email);
     if (!okEmail(email) || !(info.email_verified === true || info.email_verified === 'true')) throw new ApiError(401, 'This Google account email is not verified.');
+    return { email, fullName: String(info.name || ''), googleAccountId: info.sub };
+  }
+
+  // An account with the same email is linked.
+  async function google(body, { referralCode } = {}) {
+    const { email, fullName, googleAccountId } = await googleIdentity(body);
     let u = await findUser({ email });
     if (u) {
       const set = { emailConfirmedAt: u.emailConfirmedAt || now() };
-      if (!(u.linkedAccounts || []).some((a) => providerOf(a) === 'google')) await User.updateOne({ _id: u._id }, { $set: { ...set, googleAccountId: info.sub, googleLinkedAt: now() }, $push: { linkedAccounts: 'google' } });
+      if (!(u.linkedAccounts || []).some((a) => providerOf(a) === 'google')) await User.updateOne({ _id: u._id }, { $set: { ...set, googleAccountId, googleLinkedAt: now() }, $push: { linkedAccounts: 'google' } });
       else await User.updateOne({ _id: u._id }, { $set: set });
     } else {
-      u = await newUser(email, { meta: { fullName: info.name || '' }, provider: 'google', confirmed: true });
-      await User.updateOne({ _id: u._id }, { $set: { googleAccountId: info.sub, googleLinkedAt: now() } });
+      u = await newUser(email, { meta: { fullName }, provider: 'google', confirmed: true, referralCode });
+      await User.updateOne({ _id: u._id }, { $set: { googleAccountId, googleLinkedAt: now() } });
     }
     return session(await findUser({ _id: u._id }));
   }
@@ -293,5 +302,5 @@ export function createAuthService({ config, mailer }) {
     if (ctx.uid && scope === 'global') await LoginSession.deleteMany({ userId: toObjectId(ctx.uid) });
   }
 
-  return { context, limit, loginOptions, signup, passwordLogin, refresh, google, otp, recover, verifyLink, getUser, updateUser, logout };
+  return { context, limit, safeRedirect, loginOptions, signup, passwordLogin, refresh, google, googleIdentity, otp, recover, verifyLink, getUser, updateUser, logout };
 }

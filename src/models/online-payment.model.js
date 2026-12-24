@@ -12,6 +12,8 @@ const onlinePaymentSchema = new mongoose.Schema({
   amount: Number,
   listPrice: Number,
   couponCode: String,
+  referralCode: String,           // an ambassador's code typed at checkout; no effect on the price
+  referredBy: ObjectId,           // → ambassadors._id: the buyer becomes this ambassador's member when it is paid
   packageCode: String,            // purpose "package": bronze … platinum
   creditApplied: Number,          // purpose "package": ₹ credit of a package bought before, taken off (amount = listPrice − creditApplied)
   creditFrom: ObjectId,           // purpose "package": → the earlier subscription whose credit is used

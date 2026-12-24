@@ -29,7 +29,7 @@ cat > "$MAP" <<'PAGES'
 # Written by ingage-backend/deploy/nginx-update.sh
 map $uri $ingage_page {
   default /__not_found;
-  "~*^/(login|center-of-excellence|careers|internships?|hackathons?|webinars?|workshop|mirp|manufacturing-industry-readiness-program|courses?|google-courses|college-registration|fee-payment|set-password|admin|about(-us)?|contact(-us)?|apply|privacy(-policy)?|terms(-conditions|-and-conditions)?|(cancellation-and-refund|refund|cancellation|shipping-and-delivery|shipping|delivery)-policy|refunds|payment-(success|failed))/?$" /index.html;
+  "~*^/(login|center-of-excellence|careers|internships?|hackathons?|webinars?|workshop|mirp|manufacturing-industry-readiness-program|courses?|google-courses|(student|faculty)-ambassador|college-registration|fee-payment|set-password|admin|about(-us)?|contact(-us)?|apply|privacy(-policy)?|terms(-conditions|-and-conditions)?|(cancellation-and-refund|refund|cancellation|shipping-and-delivery|shipping|delivery)-policy|refunds|payment-(success|failed))/?$" /index.html;
   "~*^/courses/." /index.html;
 }
 PAGES
