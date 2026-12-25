@@ -50,8 +50,8 @@ export function readConfig(env = process.env) {
     minFee: +(env.PAYMENT_MIN_FEE || 499),
     mediaLinkHours: +(env.MEDIA_LINK_HOURS || 6),
     // website forms: who gets an email for each new submission (comma-separated; not set = the company inbox,
-    // info@ingageedutech.com; "none" = no emails), program registration fee
-    formNotifyTo: /^none$/i.test(String(env.FORM_NOTIFY_EMAIL || '').trim()) ? '' : String(env.FORM_NOTIFY_EMAIL || '').trim() || 'info@ingageedutech.com',
+    // noreply@ingageedutech.com; "none" = no emails), program registration fee
+    formNotifyTo: /^none$/i.test(String(env.FORM_NOTIFY_EMAIL || '').trim()) ? '' : String(env.FORM_NOTIFY_EMAIL || '').trim() || 'noreply@ingageedutech.com',
     // who gets the daily report at 9 PM (comma-separated; "none" = no report)
     dailyReportTo: /^none$/i.test(String(env.DAILY_REPORT_EMAIL || '').trim()) ? '' : String(env.DAILY_REPORT_EMAIL || '').trim() || 'santheesh@myingage.com',
     programFee: +(env.PROGRAM_FEE || 2499),

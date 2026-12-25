@@ -84,7 +84,7 @@ a test learner, a few form submissions and unpaid CCAvenue orders: delete them a
 | `S3_SIGNED_URL_SECONDS` | `3600` | How long a signed S3 link works |
 | `MEDIA_LINK_HOURS` | `6` | How long a learner's video links last (the page fetches new ones every 5 minutes) |
 | `SITE_NAME` | `InGage EduTech` | Name in emails |
-| `FORM_NOTIFY_EMAIL` | – | Who gets an email for every website form (comma separated). Not set: `info@ingageedutech.com`; `none`: no emails. Needs `SMTP_URL` |
+| `FORM_NOTIFY_EMAIL` | – | Who gets an email for every website form (comma separated). Not set: `noreply@ingageedutech.com`; `none`: no emails. Needs `SMTP_URL` |
 | `DAILY_REPORT_EMAIL` | – | Who gets the daily report at 9 PM India time: enrolments, payments and student details (comma separated). Not set: `santheesh@myingage.com`; `none`: no report. Needs `SMTP_URL`. See it without sending: `npm run daily-report` |
 | `PROGRAM_FEE` | `2499` | Fee of a Google program registration when the program is not in the database; the others are charged their own fee (Admin → Courses) |
 | `FORM_RATE_LIMIT` | `30` | Website form submissions per 10 minutes from one internet address |
