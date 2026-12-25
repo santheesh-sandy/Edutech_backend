@@ -11,6 +11,7 @@ import { encrypt, decrypt, gatewayUrl, createPaymentService } from '../src/servi
 import { seedCourses } from '../scripts/seed-courses.js';
 import { seedWebsite } from '../scripts/seed-website.js';
 import { LearnerProgress, StaffMember, OnlinePayment, Course, StudentRecord, PaymentError, LearnerEnrollment, Coupon } from '../src/models/index.js';
+import { saveEnrollments, enrollmentListOf } from '../src/models/learner-enrollments.js';
 import { toObjectId } from '../src/utils/ids.js';
 import { startDay, hasStarted } from '../src/services/course-start.js';
 import jwt from 'jsonwebtoken';
@@ -172,6 +173,14 @@ test('a course on sale before it starts: can be bought, lessons and questions op
   assert.ok(questions(await see(staff)) > 0);
   assert.equal((await call('/api/courses', { method: 'GET' })).body.data.find((c) => c.courseNumber === 2).learningStartsOn, day);
   assert.equal((await call('/api/payments/ccavenue/order', { body: { courseNumber: 2 }, token: other.access_token })).status, 200, 'on sale'); await OnlinePayment.deleteMany({ courseNumber: 2 });
+  // opened early for one learner (npm run open-early): stays so after their progress is saved; not for anyone else
+  const early = async (on) => { await LearnerEnrollment.updateOne({ userId: learner.user.id, courseNumber: 2 }, on ? { $set: { opensEarly: true } } : { $unset: { opensEarly: 1 } }); };
+  const uid = toObjectId(learner.user.id), save = async (done) => saveEnrollments(uid, (await enrollmentListOf(uid)).map((e) => ({ ...e, completedLessons: done })));
+  await save([]); await early(true); await save(['m1s1']);
+  const now = await see(learner);
+  assert.equal(now.learningStartsOn, ''); assert.ok(questions(now) > 0 && mediaLinks(now).length > 10);
+  const wait = await see(other); assert.deepEqual([wait.learningStartsOn, mediaLinks(wait).length, questions(wait)], [day, 0, 0]);
+  await early(false); assert.equal((await see(learner)).learningStartsOn, day);
   for (const open of ['2026-01-01', '']) { await from(open); const c = await see(learner); assert.ok(questions(c) > 0 && mediaLinks(c).length > 10, open); }
   await Course.updateOne({ courseNumber: 2 }, { $unset: { learningStartsOn: 1 } }); services.data.forgetCourses();
 });

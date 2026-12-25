@@ -13,6 +13,7 @@
     "dev": "node --watch src/server.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "daily-report": "node scripts/daily-report.js",
+    "open-early": "node scripts/open-early.js",
     "make-admin": "node scripts/make-admin.js",
     "dev:memory": "node scripts/dev-memory.js",
     "seed": "node scripts/seed-courses.js",

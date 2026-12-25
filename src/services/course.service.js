@@ -21,11 +21,11 @@ const MEDIA_KEYS = new Set(['fileUrl', 'alternateUrl', 'url', 'pdf', 'video', 's
 const isImage = (s) => s.startsWith('data:image/') || /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(s);
 
 export function createCourseService({ config, s3 }) {
-  // course ids this caller may watch: 'all' for staff, else the signed-in learner's enrolments
+  // courses this caller may watch: 'all' for staff, else the signed-in learner's enrolments (course number → opens early)
   async function watchable(ctx) {
     if (await ctx.isStaff()) return 'all';
-    if (!ctx.uid) return new Set();
-    return new Set((await enrollmentDocsOf(toObjectId(ctx.uid))).map((e) => String(e.courseNumber)));
+    if (!ctx.uid) return new Map();
+    return new Map((await enrollmentDocsOf(toObjectId(ctx.uid))).map((e) => [String(e.courseNumber), !!e.opensEarly]));
   }
   const canWatch = (can, id) => can === 'all' || (can && can.has(String(id)));
 
@@ -125,7 +125,8 @@ export function createCourseService({ config, s3 }) {
     const [can, map] = await Promise.all([watchable(ctx), coverMap()]);
     // the public page's fields are for Admin → Courses; the portal itself does not show them
     const own = (r) => (can === 'all' || !r || !r.content ? r : { ...r, content: Object.fromEntries(Object.entries(r.content).filter(([k]) => !COURSE_PAGE_FIELDS.includes(k))) });
-    const dated = (r) => { const day = r && r.content && startDay(r.courseNumber, r.content.learningStartsOn); return day ? { ...r, content: { ...r.content, learningStartsOn: day } } : r; };
+    const early = (r) => can !== 'all' && r && can.get(String(r.courseNumber)); // this learner does not wait for the start date
+    const dated = (r) => { if (r && r.content && early(r)) return { ...r, content: { ...r.content, learningStartsOn: '' } }; const day = r && r.content && startDay(r.courseNumber, r.content.learningStartsOn); return day ? { ...r, content: { ...r.content, learningStartsOn: day } } : r; };
     return Promise.all(rows.map(async (r) => viewRow(await imageLink(dated(own(r)), map), can, ctx)));
   }
 

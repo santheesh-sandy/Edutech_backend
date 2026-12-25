@@ -13,6 +13,7 @@ const learnerEnrollmentSchema = new mongoose.Schema({
   progressPercent: Number,      // 0–100, from the modules
   completedLessons: [String],   // lesson ids finished (m1s1, m1v2 …) and module tests passed (m1q …)
   capstoneCode: String,
+  opensEarly: Boolean,          // true: this learner does not wait for the course's start date (npm run open-early)
   // payment, as on the invoice
   invoiceNumber: String,
   transactionId: String,
