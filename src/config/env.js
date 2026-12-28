@@ -53,7 +53,7 @@ export function readConfig(env = process.env) {
     // noreply@ingageedutech.com; "none" = no emails), program registration fee
     formNotifyTo: /^none$/i.test(String(env.FORM_NOTIFY_EMAIL || '').trim()) ? '' : String(env.FORM_NOTIFY_EMAIL || '').trim() || 'noreply@ingageedutech.com',
     // who gets the daily report at 9 PM (comma-separated; "none" = no report)
-    dailyReportTo: /^none$/i.test(String(env.DAILY_REPORT_EMAIL || '').trim()) ? '' : String(env.DAILY_REPORT_EMAIL || '').trim() || 'santheesh@myingage.com',
+    dailyReportTo: /^none$/i.test(String(env.DAILY_REPORT_EMAIL || '').trim()) ? '' : String(env.DAILY_REPORT_EMAIL || '').trim() || 'noreply@ingageedutech.com',
     programFee: +(env.PROGRAM_FEE || 2499),
     formRateLimit: +(env.FORM_RATE_LIMIT || 30),
     ccavenue: {

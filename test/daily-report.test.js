@@ -101,7 +101,7 @@ test('sent once at 9 PM; a failed or missed day is sent later', async () => {
 });
 
 test('who gets it', () => {
-  assert.equal(readConfig({}).dailyReportTo, 'santheesh@myingage.com');
+  assert.equal(readConfig({}).dailyReportTo, 'noreply@ingageedutech.com');
   assert.equal(readConfig({ DAILY_REPORT_EMAIL: 'a@x.in' }).dailyReportTo, 'a@x.in');
   assert.equal(readConfig({ DAILY_REPORT_EMAIL: 'none' }).dailyReportTo, '');
 });
