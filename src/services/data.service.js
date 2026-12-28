@@ -18,7 +18,7 @@ import { guardEnrollments } from './enrollment-guard.js';
 import { guardProgress } from './progress-guard.js';
 import { createCoursePurge } from './course-purge.js';
 import { eraseAccounts } from './account-erase.js';
-import { openWaitingRegistrations } from './registration-access.js';
+import { openWaitingRegistrations, billingOf } from './registration-access.js';
 
 // per table: the fields of a GET answer (unless ?fields= asks for fewer), the fields sent back after a change, the date
 // used by ?since=, and the field ?mine=true compares with the signed-in account
@@ -351,19 +351,29 @@ export function createDataService({ courses, s3 }) {
       run('learner_state', ctx, { filters, single: 'maybe', columns: 'enrollments,lmsData' }),
       run('student_records', ctx, { filters: [['email', 'eq', ctx.email]], columns: 'studentCode,fullName,courses,coursePayments,batchName,status', limit: 1 }),
     ]);
-    return { profile, progress, student: students[0] || null };
+    return { profile, progress, student: students[0] || null, payments: await programPayments(ctx, students[0]) };
+  }
+
+  // one paid order as Admin → Payments and the learner's Profile show it, with what its invoice needs
+  const orderPayment = (o) => { const r = fromFlat('registration', o); return { orderNumber: o.orderNumber, email: o.email, fullName: r.name || '', phone: r.phone || '', courseTitle: o.courseTitle, amount: o.amount, listPrice: o.listPrice || o.amount,
+    couponCode: o.couponCode || '', trackingId: o.trackingId || '', paymentMode: o.paymentMode || '', invoiceNumber: o.invoiceNumber || '', billing: billingOf(o), paidAt: o.completedAt || o.createdAt, isWaiting: o.purpose === 'registration' && !o.accessOpenedAt }; };
+  const FORM_PAID = { purpose: { $in: ['registration', 'program'] }, status: 'paid' };
+  // the learner's own Google program payments that have an invoice (their email, or an order on their student record)
+  async function programPayments(ctx, student) {
+    const orders = ((student && student.coursePayments) || []).map((p) => p.orderNumber).filter(Boolean);
+    const list = await OnlinePayment.find({ ...FORM_PAID, invoiceNumber: { $gt: '' }, $or: [{ email: String(ctx.email || '-').toLowerCase() }, { orderNumber: { $in: orders } }] }).sort({ completedAt: -1 }).limit(50).lean();
+    return list.map(orderPayment);
   }
 
   // paid, without an enrolment that shows it: Fee Payment form (Google programs, payers who have no account yet) and
   // packages whose courses are not opened yet
   async function formPayments() {
-    const list = await OnlinePayment.find({ purpose: 'registration', status: 'paid' }).sort({ completedAt: -1 }).limit(1000).lean();
+    const list = await OnlinePayment.find(FORM_PAID).sort({ completedAt: -1 }).limit(1000).lean();
     const enrolled = new Set((await LearnerEnrollment.find({ orderNumber: { $in: list.map((o) => o.orderNumber) } }, { orderNumber: 1 }).lean()).map((e) => e.orderNumber));
     const subs = await LearnerSubscription.find({ amountPaid: { $gt: 0 }, $or: [{ coursesUnlocked: { $exists: false } }, { coursesUnlocked: { $size: 0 } }] }).sort({ createdAt: -1 }).limit(1000).lean();
     const packs = subs.map((s) => ({ orderNumber: s.orderNumber || '', email: s.email, fullName: '', phone: '', courseTitle: (s.packageName || s.packageCode) + ' package', amount: s.amountPaid, couponCode: s.couponCode || '',
       trackingId: s.paymentReference || '', paymentMethod: s.paymentMethod || '', invoiceNumber: s.invoiceNumber || '', paidAt: s.startsOn || s.createdAt, isWaiting: false, isPackage: true }));
-    return packs.concat(list.filter((o) => !enrolled.has(o.orderNumber)).map((o) => ({ ...o, registration: fromFlat('registration', o) })).map((o) => ({ orderNumber: o.orderNumber, email: o.email, fullName: (o.registration || {}).name || '', phone: (o.registration || {}).phone || '',
-      courseTitle: o.courseTitle, amount: o.amount, couponCode: o.couponCode || '', trackingId: o.trackingId || '', paymentMode: o.paymentMode || '', paidAt: o.completedAt || o.createdAt, isWaiting: !o.accessOpenedAt })));
+    return packs.concat(list.filter((o) => !enrolled.has(o.orderNumber)).map(orderPayment));
   }
 
   // The overview, the learners and the payments use the same enrollments, questions and student records.

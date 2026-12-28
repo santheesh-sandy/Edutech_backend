@@ -35,6 +35,7 @@ const onlinePaymentSchema = new mongoose.Schema({
   registrationName: String,       // the form's details (registration / program orders): registrationName, registrationEmail,
   registrationPhone: String,      // registrationCourse, registrationCoupon, registrationSubmission (→ websiteForms) …
   registrationCollege: String,
+  invoiceNumber: String,          // a Google program (no enrolment in the portal): its GST invoice; a course's invoice is on its enrolment
   accessOpenedAt: Date,                            // purpose "registration": when the paid course was opened (registration-access.js)
   createdAt: Date,
   completedAt: Date,

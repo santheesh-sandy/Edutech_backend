@@ -2,7 +2,8 @@
 // openPaidRegistration(order) runs when CCAvenue confirms the payment (payment.service.js):
 //   portal course    an enrolment, like a course bought in the portal, for the account with the email of the form; when there
 //                    is none, for the learner who was signed in while paying; else it waits for that email to sign up
-//   Google program   no lessons in the portal: it shows in the learner's "My programs" through their student record
+//   Google program   no lessons in the portal: it shows in the learner's "My programs" through their student record, and
+//                    its invoice number is kept on the order itself (programInvoice)
 // and the student record (studentRecords) gets the course and the payment, so Admin → Learners shows a payer at once.
 // openWaitingRegistrations(ctx) runs when a learner opens the dashboard and opens what was paid before they signed up.
 // Each order is opened once (ccavenuePayments.accessOpenedAt).
@@ -44,6 +45,12 @@ async function saveStudent(order, email) {
   }
 }
 
+// a paid Google program has no enrolment to carry its GST invoice number: the order gets it, once
+export async function programInvoice(order) {
+  if (order.invoiceNumber || !(order.amount > 0)) return;
+  await OnlinePayment.updateOne({ _id: order._id, status: 'paid' }, { $set: { invoiceNumber: await nextInvoiceNumber() } });
+}
+
 // → 'opened' | 'program' | 'waiting' (no account yet) | 'already' (this order was opened before)
 export async function openPaidRegistration(order) {
   const mine = await OnlinePayment.findOneAndUpdate({ _id: order._id, purpose: 'registration', status: 'paid', accessOpenedAt: null }, { $set: { accessOpenedAt: new Date() } }, { returnDocument: 'after', lean: true });
@@ -54,7 +61,7 @@ export async function openPaidRegistration(order) {
     if (!course) throw new Error('the course "' + mine.courseTitle + '" is not in the database any more');
     const owner = await ownerOf(mine);
     await saveStudent(mine, lc(owner ? owner.email : mine.email));
-    if (course.courseType === 'google') return 'program';
+    if (course.courseType === 'google') { await programInvoice(mine); return 'program'; }
     if (!owner) { await release(); return 'waiting'; }
     if (await hasEnrollment(owner._id, course.courseNumber)) {
       await logPaymentError({ stage: 'after-payment', message: 'Paid for a course this learner already has: please refund it', orderNumber: mine.orderNumber, courseNumber: course.courseNumber, userId: owner._id, email: owner.email, amount: mine.amount });
@@ -71,7 +78,7 @@ export async function openPaidRegistration(order) {
     throw e;
   }
 }
-const billingOf = (o) => { const b = fromFlat('billing', o), r = fromFlat('registration', o); return Object.keys(b).length ? b : { name: r.name || '', phone: r.phone || '' }; };
+export const billingOf = (o) => { const b = fromFlat('billing', o), r = fromFlat('registration', o); return Object.keys(b).length ? b : { name: r.name || '', phone: r.phone || '' }; };
 
 // paid registrations of this learner whose course is not open yet (paid before the account was made)
 export async function openWaitingRegistrations(ctx) {

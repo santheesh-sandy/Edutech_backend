@@ -15,7 +15,7 @@ import { nextInvoiceNumber } from './invoice-number.js';
 import { logPaymentError } from './payment-errors.js';
 import { toFlat, fromFlat } from '../models/flat-fields.js';
 import { fillProfile } from './package-invoice.js';
-import { courseByTitle, openPaidRegistration } from './registration-access.js';
+import { courseByTitle, openPaidRegistration, programInvoice } from './registration-access.js';
 import { hasEnrollment, addEnrollment } from '../models/learner-enrollments.js';
 import { toObjectId, isObjectIdText } from '../utils/ids.js';
 import { ApiError } from '../utils/api-error.js';
@@ -261,6 +261,7 @@ export function createPaymentService({ config, skillPlans }) {
     if (won && o.purpose === 'program') {
       const sub = fromFlat('registration', o).submission;
       if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
+      if (ok) await programInvoice(won);
     } else if (won && ok && o.purpose === 'package') {
       await skillPlans.activate({ userId: o.userId, email: o.email, packageCode: o.packageCode, amountPaid: o.amount, couponCode: o.couponCode || undefined, couponDiscount: o.couponDiscount || undefined, paymentMethod: 'CCAvenue' + (f.payment_mode ? ' · ' + f.payment_mode : ''), paymentReference: f.tracking_id || o.orderNumber, orderNumber: o.orderNumber, courses: o.packageCourses || [],
         creditApplied: o.creditApplied || 0, creditFrom: o.creditFrom || null });

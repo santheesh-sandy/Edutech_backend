@@ -97,7 +97,7 @@ export function createAdminReportService() {
       packages: subs.map((s) => pick(s, ['packageName', 'packageCode', 'status', 'price', 'amountPaid', 'creditApplied', 'couponCode', 'couponDiscount', 'invoiceNumber', 'paymentReference', 'orderNumber', 'paymentMethod', 'coursesUnlocked', 'chosenCourses', 'startsOn', 'endsOn', 'createdAt'])),
       // paid on the Fee Payment form, as they filled it in
       forms: orders.map((o) => ({ createdAt: o.completedAt || o.createdAt || null, isOpened: !!o.accessOpenedAt,
-        details: { ...pick(fromFlat('registration', o), ['name', 'phone', 'college', 'course', 'coupon']), amount: o.amount, transactionId: o.trackingId || '', paymentMethod: o.paymentMode || '', orderNumber: o.orderNumber } })),
+        details: { ...pick(fromFlat('registration', o), ['name', 'phone', 'college', 'course', 'coupon']), amount: o.amount, transactionId: o.trackingId || '', paymentMethod: o.paymentMode || '', orderNumber: o.orderNumber, invoiceNumber: o.invoiceNumber || '' } })),
       // false: enrolments are still in learnerProgress (npm run setup not run yet): no module progress worked out
       isLinked: !!isMoved,
       enrollments: enrolled.map((x) => ({

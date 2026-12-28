@@ -464,6 +464,27 @@ test('Fee Payment form, portal course: opens at once for the payer; before an ac
   await StaffMember.create({ userId: toObjectId(b.user.id), role: 'admin' });
   const pays = (await call('/rest/v1/staff-dashboard', { method: 'GET', token: b.access_token })).body.data.payments;
   assert.ok(pays.some((p) => p.courseTitle === 'Google Generative AI Program' && !p.isWaiting));
+
+  // 5. a Google program has no enrolment: its invoice number is on the order, given once, for Admin and the learner
+  await Course.create({ courseNumber: 900997, courseType: 'google', title: 'Invoice Program', programTitle: 'Invoice Program Page', slug: 'invoice-program', fee: 2499 });
+  const gform = (extra) => call('/api/payments/ccavenue/order', { body: { registration: { name: 'Gita', email: 'gita@example.test', phone: '9876543210', college: 'C', course: 'Invoice Program Page' }, ...extra } });
+  const g = await gform(), order = () => OnlinePayment.findOne({ orderNumber: g.body.orderId }).lean();
+  await answer(g, 'Failure'); assert.ok(!(await order()).invoiceNumber, 'a failed payment gets no invoice');
+  const g2 = await gform(), paidOrder = () => OnlinePayment.findOne({ orderNumber: g2.body.orderId }).lean();
+  await answer(g2); const no = (await paidOrder()).invoiceNumber;
+  assert.match(no, /^ING\/\d{4}-\d{2}\/\d+$/);
+  await answer(g2); assert.equal((await paidOrder()).invoiceNumber, no, 'the same number when CCAvenue answers twice');
+  assert.equal(await LearnerEnrollment.countDocuments({ invoiceNumber: no }), 0, 'no other payment has the number');
+  const row = (await call('/rest/v1/staff-dashboard', { method: 'GET', token: b.access_token })).body.data.payments.find((p) => p.orderNumber === g2.body.orderId);
+  assert.deepEqual([row.invoiceNumber, row.isWaiting, row.amount, row.billing.name], [no, false, 2499, 'Gita']);
+  const gita = await signup('gita@example.test'), dash = async (t) => (await call('/rest/v1/learner-dashboard', { method: 'GET', token: t })).body.data.payments;
+  assert.deepEqual((await dash(gita.access_token)).map((p) => [p.orderNumber, p.invoiceNumber]), [[g2.body.orderId, no]]);
+  assert.deepEqual(await dash(a.access_token), [], 'nobody else sees it');
+  // the program form of the website (purpose "program") too
+  const w = await createPaymentService({ config: { ccavenue: { merchantId: '1', accessCode: 'AC', workingKey: WK, live: false, encryption: 'aes-128' }, programFee: 499, publicUrl: base, siteUrl: 'https://site.test', coupons: {}, minFee: 1 } }).createProgramOrder({ name: 'Gita', email: 'gita@example.test', phone: '9876543210', college: 'C', program: 'Invoice Program Page' });
+  await answer({ body: { orderId: w.orderId, amount: w.amount } });
+  assert.match((await OnlinePayment.findOne({ orderNumber: w.orderId }).lean()).invoiceNumber, /^ING\//);
+  await Course.deleteOne({ courseNumber: 900997 });
   assert.ok(!pays.some((p) => [o2.body.orderId, o3.body.orderId].includes(p.orderNumber)), 'an enrolment shows its own payment');
   await StaffMember.deleteOne({ userId: toObjectId(b.user.id) });
 });
