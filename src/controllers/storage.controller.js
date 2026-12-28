@@ -16,6 +16,8 @@ export function storageController({ storage }) {
       const f = await storage.open(req.params.bucket, req.params[0], req.query.token);
       // a stored file is never run as a page on this site (sandbox), only shown or downloaded
       res.set({ 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=600', 'Content-Security-Policy': "sandbox; default-src 'none'; media-src 'self'; img-src 'self'", 'X-Content-Type-Options': 'nosniff' });
+      // a PDF (its content was checked at upload) opens in the lesson page's own viewer, which a sandbox or DENY would block
+      if (f.type === 'application/pdf') res.set({ 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'self'" });
       const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
       if (m && f.size) {
         const start = m[1] === '' ? Math.max(0, f.size - +m[2]) : +m[1];

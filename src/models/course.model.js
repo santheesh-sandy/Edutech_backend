@@ -86,7 +86,6 @@ const courseSchema = new mongoose.Schema({
   placementSupport: Mixed,      // Placement: { stats, points, note }
   courseMaterials: { type: [Mixed], default: undefined },     // files for the whole course
   moduleExplanationVideos: Mixed,   // course 1 with the built-in lessons: { moduleIndex: video link }
-  s3AutoSync: Boolean,          // false: new files in the course's S3 folder are not added by themselves
   isAddedByAdmin: Mixed,        // made in Admin (not one of the built-in courses)
   isRemoved: Mixed, wasHiddenBeforeRemoval: Mixed,   // Admin → Courses → Remove (Restore puts it back as it was)
   deletedForever: Boolean,      // its content was erased; the number is not used again

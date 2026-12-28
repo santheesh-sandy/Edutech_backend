@@ -15,7 +15,8 @@ const DOCS = { pdf: 'application/pdf', ppt: 'application/vnd.ms-powerpoint', ppt
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const ZIPS = { zip: 'application/zip' };   // a course material may also be a .zip (lab files, code), downloaded by the learner
-const PARTS = ['lesson', 'module-video', 'material', 'cover'];
+// material = a file for the whole course · module-material = a file of one module · lesson-material = a file of one lesson; all may also be a .zip or a picture
+const PARTS = ['lesson', 'module-video', 'material', 'module-material', 'lesson-material', 'cover'];
 const PICS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 // one folder or file name in S3: no slashes or odd characters
 const seg = (v, max = 80) => String(v || '').normalize('NFKC').replace(/[\\/\u0000-\u001f<>:"|?*#%{}^~[\]`]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
@@ -44,19 +45,21 @@ export function createCourseMediaService({ config, s3, courses }) {
     const courseNumber = parseInt(b.courseNumber, 10), part = PARTS.includes(b.part) ? b.part : 'lesson';
     if (!(courseNumber > 0)) throw new ApiError(400, 'Which course is this file for?', 'bad_request');
     if (part === 'cover') return startCover(ctx, courseNumber, b);
+    const isMaterial = part === 'material' || part === 'module-material' || part === 'lesson-material';
     const moduleNumber = part === 'material' ? null : parseInt(b.moduleNumber, 10);
     if (part !== 'material' && !(moduleNumber > 0)) throw new ApiError(400, 'Which module is this file for?', 'bad_request');
-    const lessonNumber = part === 'lesson' ? parseInt(b.lessonNumber, 10) || null : null;
+    const lessonNumber = part === 'lesson' || part === 'lesson-material' ? parseInt(b.lessonNumber, 10) || null : null;
+    if (part === 'lesson-material' && !(lessonNumber > 0)) throw new ApiError(400, 'Which lesson is this file for?', 'bad_request');
     const ext = (/\.([a-z0-9]+)$/i.exec(String(b.fileName || '')) || [])[1]?.toLowerCase() || '';
-    const kind = VIDEO[ext] ? 'video' : DOCS[ext] ? 'document' : part === 'material' && ZIPS[ext] ? 'archive' : null;
-    if (!kind || (part === 'module-video' && kind !== 'video')) throw new ApiError(400, part === 'module-video' ? 'Upload a video (.mp4, .webm or .mov).' : 'Upload a video (.mp4, .webm, .mov) or a .pdf / .pptx / .docx / .xlsx' + (part === 'material' ? ' / .zip' : '') + ' file.', 'bad_type');
+    const kind = VIDEO[ext] ? 'video' : DOCS[ext] ? 'document' : isMaterial && ZIPS[ext] ? 'archive' : isMaterial && PICS[ext] ? 'image' : null;
+    if (!kind || (part === 'module-video' && kind !== 'video')) throw new ApiError(400, part === 'module-video' ? 'Upload a video (.mp4, .webm or .mov).' : 'Upload a video (.mp4, .webm, .mov) or a .pdf / .pptx / .docx / .xlsx' + (isMaterial ? ' / .zip / .jpg / .png' : '') + ' file.', 'bad_type');
     const size = +b.size;
     if (!(size > 0)) throw new ApiError(400, 'The file is empty.', 'bad_request');
     if (size > maxBytes()) throw new ApiError(413, `The file is larger than ${config.aws.maxUploadMB} MB.`, 'too_large');
-    const contentType = VIDEO[ext] || DOCS[ext] || ZIPS[ext];
+    const contentType = VIDEO[ext] || DOCS[ext] || ZIPS[ext] || PICS[ext];
     const { folder, title } = await courseFolder(courseNumber, b.courseTitle);
     const now = new Date();
-    const where = part === 'material' ? 'materials' : `Module ${two(moduleNumber)}/${kind === 'video' ? 'videos' : 'documents'}`;
+    const where = part === 'material' ? 'materials' : `Module ${two(moduleNumber)}/${part === 'lesson-material' ? `Lesson ${two(lessonNumber)}/materials` : isMaterial ? 'materials' : kind === 'video' ? 'videos' : 'documents'}`;
     const s3Key = `${folder}/${where}/${stamp(now)}-${part === 'module-video' ? 'explanation-' : ''}${fileOf(b.fileName)}`;
     const doc = { courseNumber, courseTitle: title, moduleNumber, lessonNumber, part, kind, fileName: seg(b.fileName, 200), contentType, size,
       s3Key, fileUrl: s3.urlOf(s3Key), status: 'uploading', via: 'direct', uploadedBy: toObjectId(ctx.uid), uploadedByEmail: ctx.email || null, createdAt: now };

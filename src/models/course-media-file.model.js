@@ -2,6 +2,8 @@
 // one document each, with where it is in Amazon S3. Folders in the bucket:
 //   <course folder>/Module 01/videos/<date>-<file>       a lesson video or the module's explanation video
 //   <course folder>/Module 01/documents/<date>-<file>    lesson slides / documents
+//   <course folder>/Module 01/materials/<date>-<file>    extra files of that module
+//   <course folder>/Module 01/Lesson 02/materials/<date>-<file>  extra files of that lesson
 //   <course folder>/materials/<date>-<file>             course materials (whole course)
 // <course folder> is the folder the course's other S3 files are in (e.g. "PCB Design"), else the course title.
 import mongoose from 'mongoose';
@@ -11,9 +13,9 @@ const courseMediaFileSchema = new mongoose.Schema({
   courseNumber: Number,
   courseTitle: String,
   moduleNumber: Number,          // null for course materials
-  lessonNumber: Number,          // null for a module explanation video or a material
-  part: String,                  // lesson | module-video | material
-  kind: String,                  // video | document | archive (a .zip course material)
+  lessonNumber: Number,          // null for a module explanation video, a module or course material
+  part: String,                  // lesson | module-video | material (whole course) | module-material | lesson-material | cover
+  kind: String,                  // video | document | archive (a .zip material) | image
   fileName: String,              // as on the admin's computer
   contentType: String,
   size: Number,                  // bytes

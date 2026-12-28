@@ -17,6 +17,7 @@ import { Counter } from './counter.model.js';
 import { CourseModule } from './course-module.model.js';
 import { CourseLesson } from './course-lesson.model.js';
 import { CourseQuizQuestion } from './course-quiz-question.model.js';
+import { CourseModuleMaterial } from './course-module-material.model.js';
 import { CourseCapstone } from './course-capstone.model.js';
 import { JobOpening } from './job-opening.model.js';
 import { Hackathon } from './hackathon.model.js';
@@ -40,13 +41,13 @@ import { TABLES } from './tables.js';
 
 export {
   Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
-  OnlinePayment, StudentRecord, nextStudentCode, useStudentCode, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone, TABLES,
+  OnlinePayment, StudentRecord, nextStudentCode, useStudentCode, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone, TABLES,
   JobOpening, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 };
 
 export const ALL_MODELS = [
   Ambassador, User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
-  OnlinePayment, StudentRecord, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone,
+  OnlinePayment, StudentRecord, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone,
   JobOpening, Hackathon, SearchEntry, Coupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 ];
 

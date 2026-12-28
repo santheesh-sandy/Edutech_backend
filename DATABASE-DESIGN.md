@@ -124,6 +124,8 @@ Four parts of `lmsData` have their own collections (the API still sends one `lms
 
 **courseQuizQuestions**: `_id` · `courseId` · `courseNumber` · `moduleId` · `questionNumber` · `question` · `options` · `correctOption`
 
+**courseModuleMaterials**: `_id` · `courseId` · `courseNumber` · `moduleId` · `lessonNumber` (not there = for the whole module) · `materialNumber` · `materialCode` · `title` · `fileUrl` (extra files of one lesson or module)
+
 **courseCapstoneProjects**: `_id` · `courseId` · `courseNumber` · `capstoneNumber` · `capstoneCode` · `icon` · `title` · `brief` · `moduleNumbers` · `outcomes` · `tools` · `steps`
 
 **studentRecords** (one per student, also before they have an account): `_id` · `studentCode` (ING-000001) · `fullName` · `email` (one record per email) · `phone` · `college` · `city` · `origin` · `courses` [title] · `coursePayments` [{ courseTitle, amount, orderNumber, paidAt }] · `batchName` · `status` (active / inactive) · `loginMethod` · `passwordSetAt` · `notes` · `updatedBy` · `createdAt` · `updatedAt`

@@ -331,12 +331,21 @@ test('storage: resumes, receipts, course media rules and signed links', async ()
   assert.equal((await up('receipts', 'registration/x.exe', null, 'application/x-msdownload')).status, 415);
   assert.equal((await up('course-media', 'c1/intro.pdf', alice.access_token)).status, 403);
   assert.equal((await up('course-media', 'c1/intro.pdf', admin.access_token)).status, 200);
+  // module materials: pictures and .zip files too, when the content really is one
+  const upAs = (path, type, bytes) => call(`/storage/v1/object/course-media/${path}`, { body: Buffer.from(bytes), raw: true, token: admin.access_token, headers: { 'Content-Type': type, 'x-upsert': 'false' } });
+  assert.equal((await upAs('c1/wiring.png', 'image/png', [0x89, 0x50, 0x4e, 0x47, 1, 2])).status, 200);
+  assert.equal((await upAs('c1/lab.zip', 'application/zip', [0x50, 0x4b, 0x03, 0x04, 1, 2])).status, 200);
+  assert.equal((await upAs('c1/fake.png', 'image/png', [0x4d, 0x5a, 1, 2])).status, 415, 'a program renamed to .png is refused');
   const sign = (bucket, path, token) => call(`/storage/v1/object/sign/${bucket}/${path}`, { body: { expiresIn: 600 }, token });
   assert.equal((await sign('receipts', 'registration/r1.pdf', alice.access_token)).status, 400, 'learners cannot open receipts');
   const s1 = await sign('receipts', 'registration/r1.pdf', admin.access_token);
   assert.equal(s1.status, 200);
   const file = await fetch(s1.body.signedUrl);
   assert.equal(file.status, 200); assert.equal(await file.text(), '%PDF-1.4 test');
+  assert.equal(file.headers.get('x-frame-options'), 'SAMEORIGIN', 'a PDF opens inside the lesson page');
+  assert.doesNotMatch(file.headers.get('content-security-policy'), /sandbox/);
+  const pic = await fetch((await sign('course-media', 'c1/wiring.png', admin.access_token)).body.signedUrl);
+  assert.equal(pic.headers.get('x-frame-options'), 'DENY'); assert.match(pic.headers.get('content-security-policy'), /^sandbox/, 'other files stay closed');
   assert.equal((await sign('course-media', 'c1/intro.pdf', alice.access_token)).status, 200, 'alice is enrolled in course 1');
   assert.equal((await sign('course-media', 'c1/intro.pdf', bob.access_token)).status, 400, 'bob is not');
   assert.equal((await sign('resumes', `${alice.user.id}/resume.pdf`, admin.access_token)).status, 200, 'staff read resumes');

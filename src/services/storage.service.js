@@ -23,7 +23,8 @@ const RULES = {
     mime: ['video/mp4', 'video/webm', 'video/quicktime', 'video/ogg', 'application/pdf', 'application/vnd.ms-powerpoint',
       'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/zip', 'image/png', 'image/jpeg', 'image/webp'], // materials: lab files and pictures
     upload: (ctx) => ctx.isStaff(),
     read: async (ctx, path) => {
       if (await ctx.isStaff()) return true;
@@ -47,6 +48,7 @@ const SIGNATURES = {
   'image/jpeg': [[0xff, 0xd8, 0xff]], 'image/jpg': [[0xff, 0xd8, 0xff]],
   'image/gif': [[0x47, 0x49, 0x46, 0x38]],
   'image/webp': [[0x52, 0x49, 0x46, 0x46]],
+  'application/zip': [[0x50, 0x4b, 0x03, 0x04]],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [[0x50, 0x4b, 0x03, 0x04]],
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': [[0x50, 0x4b, 0x03, 0x04]],
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': [[0x50, 0x4b, 0x03, 0x04]],

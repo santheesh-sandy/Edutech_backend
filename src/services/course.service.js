@@ -99,16 +99,17 @@ export function createCourseService({ config, s3 }) {
 
   // one site_courses row ({ courseNumber, content, … }) as this caller may see it
   async function viewRow(row, can, ctx) {
-    if (!row || !row.content || typeof row.content !== 'object' || (!row.content.curriculum && !row.content.mediaBaseUrl)) return row;
+    if (!row || !row.content || typeof row.content !== 'object' || (!row.content.curriculum && !row.content.mediaBaseUrl && !row.content.courseMaterials)) return row;
     const content = { ...row.content };
     if (canWatch(can, row.courseNumber) && (can === 'all' || hasStarted(row.courseNumber, content.learningStartsOn))) {
-      const dirs = folders([content.curriculum, content.mediaBaseUrl]);
+      const dirs = folders([content.curriculum, content.courseMaterials, content.mediaBaseUrl]);
       if (!dirs.size) return row;
-      const paths = keyPaths(content.curriculum);
+      const paths = keyPaths([content.curriculum, content.courseMaterials]);
       const base = content.mediaBaseUrl && s3.parse(content.mediaBaseUrl);
       const inFolder = base ? await folderFiles(base.keyPath) : [];
       const signed = await sign([...paths, ...inFolder]);
       if (content.curriculum) content.curriculum = rewrite(content.curriculum, signed);
+      if (content.courseMaterials) content.courseMaterials = rewrite(content.courseMaterials, signed);
       if (base) {
         const token = mediaToken(row.courseNumber, ctx.uid, dirs), from = base.keyPath.replace(/\/?$/, '/');
         content.mediaBaseUrl = `${config.publicUrl}/api/media/${token}/${base.keyPath}`;
@@ -116,6 +117,7 @@ export function createCourseService({ config, s3 }) {
       }
     } else {
       if (content.curriculum) content.curriculum = lockQuizzes(rewrite(content.curriculum, null));
+      if (content.courseMaterials) content.courseMaterials = rewrite(content.courseMaterials, null);
       if (content.mediaBaseUrl) content.mediaBaseUrl = '';
     }
     return { ...row, content };

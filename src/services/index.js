@@ -10,7 +10,6 @@ import { createPaymentService } from './payment.service.js';
 import { createChatService } from './chat.service.js';
 import { createFormService } from './form.service.js';
 import { createWebsiteService } from './website.service.js';
-import { createCourseSyncService } from './course-sync.service.js';
 import { createWebsiteAdminService } from './website-admin.service.js';
 import { createAdminReportService } from './admin-report.service.js';
 import { createDailyReportService } from './daily-report.service.js';
@@ -32,7 +31,6 @@ export function createServices({ config, mailer = createMailer(config) }) {
     forms: createFormService({ config, mailer, payments }),
     colleges: createCollegeRegistrationService({ config, mailer }),
     data,
-    courseSync: createCourseSyncService({ s3, data }),
     accounts: createAccountService(),
     storage: createStorageService({ config, limit: auth.limit }),
     chat: createChatService({ config, auth }),

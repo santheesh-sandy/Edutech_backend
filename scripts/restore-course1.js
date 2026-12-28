@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadDotEnv, readConfig } from '../src/config/env.js';
 import { connect } from '../src/config/database.js';
-import { Course, CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone } from '../src/models/index.js';
+import { Course, CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone } from '../src/models/index.js';
 import { splitParts, joinParts, saveParts } from '../src/models/course-parts.js';
 import { relinkCourse } from '../src/models/learner-enrollments.js';
 
@@ -42,9 +42,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const doc = await Course.findOne({ courseNumber: 1 }).lean();
     if (!doc) throw new Error('Course 1 is not in the database (run npm run setup first)');
     const id = doc._id;
-    const [modules, lessons, quiz, capstones] = await Promise.all([CourseModule, CourseLesson, CourseQuizQuestion, CourseCapstone]
-      .map((M) => M.find({ courseId: id }).sort({ moduleNumber: 1, lessonNumber: 1, questionNumber: 1, capstoneNumber: 1 }).lean()));
-    const content = joinParts(doc, { modules, lessons, quiz, capstones });
+    const [modules, lessons, quiz, materials, capstones] = await Promise.all([CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone]
+      .map((M) => M.find({ courseId: id }).sort({ moduleNumber: 1, lessonNumber: 1, questionNumber: 1, materialNumber: 1, capstoneNumber: 1 }).lean()));
+    const content = joinParts(doc, { modules, lessons, quiz, materials, capstones });
     const builtIn = JSON.parse(readFileSync(FILE, 'utf8'));
     const cur = mergeCourse1(content.curriculum, builtIn, count);
     const line = (m, i) => `  Module ${i + 1}: ${m.title} · ${(m.lessons || []).filter((l) => l.type === 'video').length} videos, ${(m.lessons || []).length} lessons, ${(m.quiz || []).length} MCQs`;

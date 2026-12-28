@@ -96,6 +96,63 @@ test('Admin video upload goes to S3 under the course folder and module, with a r
 
   const list = await call('/api/admin/media?courseNumber=7', { method: 'GET', token: staff });
   assert.equal(list.status, 200); assert.equal(list.body.data.length, 4); // lesson, module video, material, zip material
+
+  // files of one module go to that module's materials folder; a module number is needed
+  const mm = (x) => call('/api/admin/media', { body: { courseNumber: 7, part: 'module-material', moduleNumber: 2, fileName: 'Wiring.png', size: 100, ...x }, token: staff });
+  const pic = await mm({});
+  assert.equal(pic.status, 201, JSON.stringify(pic.body));
+  assert.match(pic.body.s3Key, /^Mobile App Development\/Module 02\/materials\/\d{8}-\d{6}-Wiring\.png$/);
+  assert.equal((await mm({ fileName: 'Lab.zip' })).status, 201);
+  assert.equal((await mm({ moduleNumber: undefined })).status, 400);
+  assert.equal((await mm({ fileName: 'x.exe' })).status, 400);
+  assert.equal((await db.collection('courseFileUploads').findOne({ s3Key: pic.body.s3Key })).kind, 'image');
+  // files of one lesson: that lesson's own folder; a lesson number is needed
+  const lm = await mm({ part: 'lesson-material', lessonNumber: 3 });
+  assert.equal(lm.status, 201); assert.match(lm.body.s3Key, /^Mobile App Development\/Module 02\/Lesson 03\/materials\/\d{8}-\d{6}-Wiring\.png$/);
+  assert.equal((await db.collection('courseFileUploads').findOne({ s3Key: lm.body.s3Key })).lessonNumber, 3);
+  assert.equal((await mm({ part: 'lesson-material' })).status, 400);
+});
+
+test('module and course materials: stored flat, signed for staff, closed for visitors', async () => {
+  const { splitParts, saveParts, withParts } = await import('../src/models/course-parts.js');
+  const S = (k) => 'https://ingage-lms.s3.ap-south-1.amazonaws.com/' + k.split('/').map((p) => encodeURIComponent(p).replace(/%20/g, '+')).join('/');
+  const cur = [{ moduleCode: 'm1', title: 'One', lessons: [{ lessonCode: 'a', type: 'video', title: 'A', fileUrl: S('Mat Course/Videos/a.mp4') }] },
+    { moduleCode: 'm2', title: 'Two', lessons: [{ lessonCode: 'b', type: 'video', title: 'B', fileUrl: S('Mat Course/Videos/b.mp4') }],
+      materials: [{ materialCode: 'x1', title: 'Lab manual', fileUrl: S('Mat Course/Module 02/materials/lab.pdf') }, { materialCode: 'x2', title: 'Sheet', fileUrl: S('Mat Course/Module 02/materials/s.xlsx') }] }];
+  const id = (await db.collection('courses').insertOne({ courseNumber: 41, title: 'Mat Course', courseType: 'portal', isDeleted: false, moduleCount: 2, courseMaterials: [{ u: 'c', t: 'Guide', url: S('Mat Course/materials/guide.pdf') }] })).insertedId;
+  await saveParts(id, splitParts({ curriculum: cur }, id, 41).parts);
+  const rows = await db.collection('courseModuleMaterials').find({ courseNumber: 41 }).sort({ materialNumber: 1 }).toArray();
+  const m2 = await db.collection('courseModules').findOne({ courseNumber: 41, moduleNumber: 2 });
+  assert.deepEqual(rows.map((r) => [r.title, String(r.moduleId)]), [['Lab manual', String(m2._id)], ['Sheet', String(m2._id)]]);
+  assert.equal(m2.materials, undefined); assert.equal(m2.materialCount, 2);
+  // saved again: the same documents
+  const doc = await db.collection('courses').findOne({ _id: id }), back = (await withParts([doc]))[0];
+  assert.deepEqual(back.curriculum[1].materials, cur[1].materials); assert.equal(back.curriculum[0].materials, undefined);
+  await saveParts(id, splitParts(back, id, 41).parts);
+  assert.deepEqual((await db.collection('courseModuleMaterials').find({ courseNumber: 41 }).sort({ materialNumber: 1 }).toArray()).map((r) => String(r._id)), rows.map((r) => String(r._id)));
+
+  svc.s3.signedGet = async (kp) => 'https://signed.test/' + kp;
+  const read = async (token) => { const r = await fetch(base + '/rest/v1/course-catalog?courseNumber=41', { headers: { Origin: ORIGIN, Authorization: 'Bearer ' + token } }).then((x) => x.json()); return (Array.isArray(r) ? r : r.data)[0].content; };
+  const own = await read(staff), other = await read(learner);
+  assert.match(own.curriculum[1].materials[0].fileUrl, /signed|X-Amz/); assert.match(own.courseMaterials[0].url, /signed|X-Amz/);
+  assert.equal(other.curriculum[1].materials[0].title, 'Lab manual'); assert.equal(other.curriculum[1].materials[0].fileUrl, ''); assert.equal(other.courseMaterials[0].url, '');
+});
+
+test('lesson materials: flat, one document per file, back on the right lesson, closed for visitors', async () => {
+  const { splitParts, saveParts, withParts } = await import('../src/models/course-parts.js');
+  const S = (k) => 'https://ingage-lms.s3.ap-south-1.amazonaws.com/' + k, f = (n) => ({ materialCode: n, title: n, fileUrl: S('Les/' + n + '.pdf') });
+  const cur = [{ moduleCode: 'm1', title: 'One', materials: [f('mod')], lessons: [
+    { lessonCode: 'a', type: 'video', title: 'A', fileUrl: S('Les/a.mp4'), materials: [f('a1'), f('a2')] }, { lessonCode: 'b', type: 'video', title: 'B', fileUrl: S('Les/b.mp4') }, { lessonCode: 'c', type: 'video', title: 'C', fileUrl: S('Les/c.mp4'), materials: [f('c1')] }] }];
+  const id = (await db.collection('courses').insertOne({ courseNumber: 42, title: 'Les', courseType: 'portal', isDeleted: false, moduleCount: 1 })).insertedId;
+  const all = async () => (await db.collection('courseModuleMaterials').find({ courseNumber: 42 }).toArray()).map((r) => [r.title, r.lessonNumber ?? null, r.materialNumber, String(r._id)]).sort();
+  await saveParts(id, splitParts({ curriculum: cur }, id, 42).parts);
+  const first = await all(); assert.deepEqual(first.map((r) => r.slice(0, 3)), [['a1', 1, 1], ['a2', 1, 2], ['c1', 3, 1], ['mod', null, 1]]);
+  assert.equal((await db.collection('courseLessons').findOne({ courseNumber: 42, lessonNumber: 1 })).materials, undefined, 'nothing nested');
+  const back = (await withParts([await db.collection('courses').findOne({ _id: id })]))[0];
+  assert.deepEqual(back.curriculum, cur);
+  await saveParts(id, splitParts(back, id, 42).parts); assert.deepEqual(await all(), first, 'saved again: the same documents');
+  const r = await fetch(base + '/rest/v1/course-catalog?courseNumber=42', { headers: { Origin: ORIGIN, Authorization: 'Bearer ' + learner } }).then((x) => x.json());
+  const x = (Array.isArray(r) ? r : r.data)[0].content.curriculum[0].lessons[0].materials[0]; assert.equal(x.title, 'a1'); assert.equal(x.fileUrl, '');
 });
 
 test('course 1: the 9 modules come back, lessons the admin added stay, other modules stay at the end', () => {
@@ -145,39 +202,4 @@ test('course photos: a file in S3 course-image/ named after the course (title or
   const r11 = await photo(11);
   assert.equal(r11.status, 302, 'no waiting for the folder to be read again');
   assert.equal(r11.headers.get('location'), 'https://signed.test/course-image/11.jpg');
-});
-
-test('lessons from S3: files no lesson uses yet are added by module, nothing else changes', async () => {
-  const { moduleOf, titleOf } = await import('../src/services/course-sync.service.js');
-  assert.deepEqual(['Slides/Module-02_Session-1_X.pptx', 'Videos/M03-L01-P02_Y.mp4', 'Module 04/videos/a.mp4', 'Videos/Mod 4 - T3.mp4', 'Videos/1. Intro.mp4', 'PPT/Game.pptx'].map(moduleOf), [2, 3, 4, 4, null, null]);
-  assert.equal(titleOf('Slides/Module-01_Session-1_Cyber-Foundations-and-DigiLocker.pptx'), 'Cyber Foundations and DigiLocker');
-  assert.equal(titleOf('Videos/1. Phishing Threat Intelligence.mp4'), 'Phishing Threat Intelligence');
-  assert.equal(titleOf('Videos/M01-L01-P02_Threats_and_Protection.pptx.mp4'), 'Threats and Protection');
-
-  const S = (k) => 'https://ingage-lms.s3.ap-south-1.amazonaws.com/' + k.split('/').map((p) => encodeURIComponent(p).replace(/%20/g, '+')).join('/');
-  const courseId = (await db.collection('courses').insertOne({ courseNumber: 40, title: 'Sync Course', courseType: 'portal', moduleCount: 2, isDeleted: false })).insertedId;
-  const m1 = (await db.collection('courseModules').insertOne({ courseId, courseNumber: 40, moduleNumber: 1, moduleCode: 'm1', title: 'Basics', lessonCount: 1, quizQuestionCount: 1 })).insertedId;
-  const m2 = (await db.collection('courseModules').insertOne({ courseId, courseNumber: 40, moduleNumber: 2, moduleCode: 'm2', title: 'Advanced', lessonCount: 0, quizQuestionCount: null })).insertedId;
-  await db.collection('courseLessons').insertOne({ courseId, courseNumber: 40, moduleId: m1, lessonNumber: 1, lessonCode: 'm1s1', type: 'video', title: 'Kept title', fileUrl: S('Sync Course/Videos/M01-L01-P01_intro.mp4') });
-  await db.collection('courseQuizQuestions').insertOne({ courseId, courseNumber: 40, moduleId: m1, questionNumber: 1, question: 'Q?', options: ['a', 'b'], correctOption: 1 });
-  for (const k of ['Sync Course/Videos/M01-L01-P01_intro.mp4', 'Sync Course/Slides/Module_02_Routing_Part1.pptx', 'Sync Course/Slides/Module_03_Security.pptx', 'Sync Course/Videos/2. Extra demo.mp4', 'Sync Course/notes.txt']) STORE.set(k, Buffer.from('x'));
-
-  assert.equal((await call('/api/admin/s3-sync/40', { method: 'GET', token: learner })).status, 403);
-  const plan = await call('/api/admin/s3-sync/40', { method: 'GET', token: staff });
-  assert.equal(plan.status, 200);
-  assert.equal(plan.body.folder, 'Sync Course');
-  assert.deepEqual(plan.body.add.map((f) => [f.file, f.moduleTitle]), [
-    ['Slides/Module_02_Routing_Part1.pptx', 'Advanced'], ['Slides/Module_03_Security.pptx', 'Module 3 (new)'], ['Videos/2. Extra demo.mp4', 'More videos & slides (new)']]);
-  assert.equal((await db.collection('courseLessons').countDocuments({ courseId })), 1, 'a preview changes nothing');
-
-  const done = await call('/api/admin/s3-sync/40', { body: { apply: true, auto: true }, token: staff });
-  assert.equal(done.status, 200);
-  assert.equal(done.body.added, 3);
-  const rows = await fetch(base + '/rest/v1/course-catalog?courseNumber=40', { headers: { Origin: ORIGIN, Authorization: 'Bearer ' + staff } }).then((x) => x.json());
-  const cur = (Array.isArray(rows) ? rows : rows.data || [])[0].content.curriculum;
-  assert.deepEqual(cur.map((m) => [m.moduleCode, m.title, (m.lessons || []).map((l) => l.lessonCode + ' ' + l.title)]), [
-    ['m1', 'Basics', ['m1s1 Kept title']], ['m2', 'Advanced', ['m2s1 Routing Part 1']], ['m3', 'Module 3', ['m3s1 Security']], ['m4', 'More videos & slides', ['m4s1 Extra demo']]]);
-  assert.equal(cur[0].quiz.length, 1, 'the module test is kept');
-  assert.equal((await db.collection('courses').findOne({ courseNumber: 40 })).s3AutoSync, true);
-  assert.equal((await call('/api/admin/s3-sync/40', { method: 'GET', token: staff })).body.add.length, 0, 'nothing new the second time');
 });

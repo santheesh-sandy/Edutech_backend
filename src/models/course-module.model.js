@@ -10,6 +10,7 @@ const courseModuleSchema = new mongoose.Schema({
   title: String,
   lessonCount: Number,          // null = the module has no lesson list
   quizQuestionCount: Number,    // null = the module has no quiz
+  materialCount: Number,        // null = the module has no files of its own (courseModuleMaterials)
   explanation: String,          // shown at the start of the module
   explanationVideoUrl: String, explanationVideoTitle: String, explanationVideoDuration: String,
   explanationVideoCode: String, // the portal's lesson ids of the explanation video and the quiz (course 1)
