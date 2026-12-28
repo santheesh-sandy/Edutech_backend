@@ -7,7 +7,7 @@ import { readConfig } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
 import { ALL_MODELS } from '../src/models/index.js';
-import { moveEnrollments, relinkAll } from '../src/models/learner-enrollments.js';
+import { moveEnrollments, relinkAll, addEnrollment } from '../src/models/learner-enrollments.js';
 
 const ORIGIN = 'http://localhost:5173';
 let mongo, client, db, server, base, token, me;
@@ -243,4 +243,14 @@ test('Admin: application status and a reviewed task are saved in MongoDB, and an
   await put({ jobApplications: [0, 3], practicalTask: { ...task, note: 'v2', status: 'Reviewed' } });
   assert.equal((await lms()).practicalTask.status, 'Submitted', 'new work is reviewed again');
   assert.equal((await call('/rest/v1/course-catalog', { method: 'PUT', token: staff, body: { courseNumber: 60, content: { title: 'Free one', fee: -5 } } })).status, 400, 'a wrong fee is refused');
+});
+
+test('a course given to a brand-new learner shows on their dashboard', async () => {
+  await call('/auth/v1/signup', { body: { email: 'given@x.test', password: 'Passw0rd1', details: { fullName: 'G' } } });
+  const t = (await call('/auth/v1/login', { body: { email: 'given@x.test', password: 'Passw0rd1' } })).token;
+  const { _id } = await db.collection('users').findOne({ email: 'given@x.test' });
+  await db.collection('learnerProgress').deleteMany({ userId: _id }); // nothing saved by the website yet
+  await addEnrollment(_id, { courseNumber: 50, completedLessons: [], amountPaid: 0, paymentMethod: 'Free access (Admin)' });
+  const r = await call('/rest/v1/learner-dashboard', { method: 'GET', token: t });
+  assert.deepEqual(r.body.data.progress.enrollments.map((e) => e.courseNumber), [50]);
 });

@@ -105,6 +105,8 @@ export async function saveEnrollments(userId, list) {
 export async function addEnrollment(userId, e) {
   const list = (await enrollmentListOf(userId)).filter((x) => x.courseNumber !== +e.courseNumber);
   await saveEnrollments(userId, [...list, e]);
+  // the website reads the courses with this record: without it a new learner's dashboard shows no course
+  await LearnerProgress.collection.updateOne({ userId }, { $set: { updatedAt: new Date() }, $setOnInsert: { lmsData: {} } }, { upsert: true });
 }
 async function putEnrollment(userId, e, old) {
   const now = new Date();
