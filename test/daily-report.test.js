@@ -30,7 +30,8 @@ before(async () => {
   await pay({ orderNumber: 'O2', purpose: 'package', userId: ben, email: 'ben@example.test', packageCode: 'gold', amount: 8999, listPrice: 9999 });
   await LearnerSubscription.create({ userId: ben, orderNumber: 'O2', packageName: 'Gold', invoiceNumber: 'ING/2' });
   for (const n of [7, 8]) await enrol(ben, n, { courseTitle: 'Course ' + n, amountPaid: 8999, packageName: 'Gold', invoiceNumber: 'ING/2' });
-  await enrol(cara, 9, { courseTitle: 'Python', amountPaid: 0, paymentMethod: 'Free access (Admin)' });
+  await enrol(cara, 9, { courseTitle: 'Python', amountPaid: 0, paymentMethod: 'Free course' });
+  await enrol(await user('given'), 9, { courseTitle: 'Python', amountPaid: 0, paymentMethod: 'Free access (Admin)' }); // listed, not counted
   await enrol(late, 7, { courseTitle: 'Course 7', amountPaid: 2499, packageName: 'Silver' }); // opened today with a package bought before
   await enrol(boss, 9, { courseTitle: 'Python', amountPaid: 0 });
   // paid on the Fee Payment form for a student who has no account yet, by somebody else's account
@@ -52,7 +53,7 @@ test('the report: totals, highest payment first, every detail, free and register
   assert.deepEqual(r.counts, { enrolled: 5, package: 1, course: 2, before: 1, free: 1, registeredOnly: 1, total: 16498, allTime: 5, packageTotal: 8999, courseTotal: 7499 });
   assert.equal(r.subject, 'Daily report 24 Dec 2026: 5 enrolled, ₹16,498 paid, 1 free');
   assert.deepEqual([...r.text.matchAll(/^\d+\. (.*)$/gm)].map((m) => m[1]), ['ben: Package · Gold, ₹8,999', 'Asha <Kumar>: Course payment, ₹4,999', 'Nila: Course payment, ₹2,500',
-    ...['cara: Free', 'late: Paid earlier · Silver package'], 'dev: Registered only, nothing paid']);
+    ...['cara: Free', 'late: Paid earlier · Silver package'], 'given: Free access from Admin (not counted)', 'dev: Registered only, nothing paid']);
   assert.match(r.text, /Courses: Course 7, Course 8\n.*₹8,999 \(price ₹9,999\) · Gold package · UPI/);
   assert.match(r.text, /asha@example\.test\n.*9876543210\n.*Anna University\n.*1 Main Street, Chennai, Tamil Nadu, 600001\n.*Cyber Security\n.*order O1 · CCAvenue ref T1\n.*ING\/1/);
   assert.match(r.text, /new@example\.test\n.*9000000001\n.*PSG[\s\S]*No account/);

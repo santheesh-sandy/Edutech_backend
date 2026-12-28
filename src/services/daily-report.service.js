@@ -1,6 +1,6 @@
 // The daily report: every day at 9 PM (India time) the admin gets one email with who enrolled, what each student paid
 // (package, course or Fee Payment form), who got a course free, who registered without a course, how many students are
-// enrolled in all, and which ambassador referred each one.
+// enrolled in all, and which ambassador referred each one. A course given by Admin is listed but not counted.
 //   build(from, to)   the report of a period → { subject, text, html, counts }; reads only, sends nothing
 //   runIfDue(now)     sends the report when 9 PM has passed and it was not sent yet
 //   start()           checks every minute (server.js)
@@ -10,6 +10,7 @@
 import { Counter, Ambassador, User, StaffMember, LearnerProfile, LearnerEnrollment, LearnerProgress, LearnerSubscription, OnlinePayment, StudentRecord, SkillAssessment } from '../models/index.js';
 import { fromFlat } from '../models/flat-fields.js';
 
+const GIVEN = 'Free access (Admin)'; // paymentMethod of a course given by Admin without payment
 const NAME = 'dailyReportSentUpTo', HOUR = 21, DAY = 864e5, IST = 5.5 * 36e5; // India has no summer time
 const lc = (s) => String(s || '').trim().toLowerCase();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,8 +32,8 @@ export function createDailyReportService({ config, mailer }) {
   async function totalEnrolled(to, staffIds) {
     const staff = new Set(staffIds.map(String)), before = { $not: { $gte: to } }; // old records without a date count too
     const [moved, oldList, recorded, paid] = await Promise.all([
-      LearnerEnrollment.distinct('userId', { createdAt: before }),
-      LearnerProgress.distinct('userId', { 'enrollments.0': { $exists: true } }), // not moved to learnerEnrollments yet
+      LearnerEnrollment.distinct('userId', { createdAt: before, paymentMethod: { $ne: GIVEN } }),
+      LearnerProgress.distinct('userId', { enrollments: { $elemMatch: { paymentMethod: { $ne: GIVEN } } } }), // not moved to learnerEnrollments yet
       StudentRecord.distinct('email', { 'courses.0': { $exists: true }, createdAt: before }),
       OnlinePayment.find({ status: 'paid', completedAt: before }, { userId: 1, email: 1 }).lean(),
     ]);
@@ -89,6 +90,7 @@ export function createDailyReportService({ config, mailer }) {
     const mapBy = (list, key) => new Map(list.map((x) => [String(x[key]), x]));
     const P = mapBy(profiles, 'userId'), A = mapBy(assessments, 'userId'), R = mapBy(records, 'email'), S = mapBy(packages, 'orderNumber'), Amb = mapBy(ambassadors, '_id');
 
+    const last = (x) => ['given', 'none'].indexOf(x.kind) + 1; // not counted: after the students enrolled
     const rows = [...people.values()].map((x) => {
       const id = x.user ? String(x.user._id) : '', u = x.user || {}, p = P.get(id) || {}, a = A.get(id) || {}, r = R.get(x.email) || {}, amb = Amb.get(String(u.referredBy));
       const bill = Object.assign({}, ...x.enrolments.map((e) => fromFlat('billing', e)), ...x.payments.map((o) => fromFlat('billing', o)));
@@ -96,8 +98,8 @@ export function createDailyReportService({ config, mailer }) {
       const paid = x.payments.reduce((n, o) => n + (+o.amount || 0), 0), e0 = x.enrolments.find((e) => +e.amountPaid > 0);
       const pack = x.payments.find((o) => o.purpose === 'package');
       const packName = (o) => (S.get(o.orderNumber) || {}).packageName || String(o.packageCode || '').replace(/^./, (c) => c.toUpperCase());
-      const kind = pack ? 'package' : paid > 0 ? 'course' : e0 ? 'before' : x.enrolments.length ? 'free' : x.payments.length ? 'course' : 'none';
-      const type = { package: `Package${pack ? ' · ' + packName(pack) : ''}`, course: 'Course payment', before: `Paid earlier${e0 && e0.packageName ? ' · ' + e0.packageName + ' package' : ''}`, free: 'Free', none: 'Registered only, nothing paid' }[kind];
+      const kind = pack ? 'package' : paid > 0 ? 'course' : e0 ? 'before' : x.enrolments.some((e) => e.paymentMethod !== GIVEN) ? 'free' : x.payments.length ? 'course' : x.enrolments.length ? 'given' : 'none';
+      const type = { package: `Package${pack ? ' · ' + packName(pack) : ''}`, course: 'Course payment', before: `Paid earlier${e0 && e0.packageName ? ' · ' + e0.packageName + ' package' : ''}`, free: 'Free', given: 'Free access from Admin (not counted)', none: 'Registered only, nothing paid' }[kind];
       return {
         kind, type, paid, by: amb ? amb.fullName : '', at: +new Date(u.createdAt || 0),
         name: first(p.fullName, u.fullName, r.fullName, a.fullName, form.name, bill.name) || '(no name)',
@@ -114,15 +116,15 @@ export function createDailyReportService({ config, mailer }) {
           ['Registered on', u.createdAt ? show(u.createdAt, { day: 'numeric', month: 'short', year: 'numeric' }) : 'No account (not signed up yet, or deleted)'],
         ].filter(([, v]) => v),
       };
-    }).sort((a, b) => (a.kind === 'none') - (b.kind === 'none') || b.paid - a.paid || b.at - a.at); // highest payment first, "registered only" last
+    }).sort((a, b) => last(a) - last(b) || b.paid - a.paid || b.at - a.at); // highest payment first, then given by Admin, "registered only" last
 
     const n = (k) => rows.filter((x) => x.kind === k).length, sum = (f) => payments.filter(f).reduce((t, p) => t + (+p.amount || 0), 0);
-    const counts = { enrolled: rows.length - n('none'), package: n('package'), course: n('course'), before: n('before'), free: n('free'), registeredOnly: n('none'),
+    const counts = { enrolled: rows.length - n('none') - n('given'), package: n('package'), course: n('course'), before: n('before'), free: n('free'), registeredOnly: n('none'),
       total: sum(() => true), allTime: await totalEnrolled(to, staff.map((s) => s.userId)), packageTotal: sum((p) => p.purpose === 'package'), courseTotal: sum((p) => p.purpose !== 'package') };
     const date = show(to - 1, { day: 'numeric', month: 'short', year: 'numeric' });
     // new students per ambassador, most first; shown only when an ambassador referred someone
     const byAmb = new Map();
-    for (const x of rows) if (x.by && x.kind !== 'none') byAmb.set(x.by, [...(byAmb.get(x.by) || []), x]);
+    for (const x of rows) if (x.by && !last(x)) byAmb.set(x.by, [...(byAmb.get(x.by) || []), x]);
     const team = [...byAmb].map(([name, list]) => [name, list.length, list.reduce((t, x) => t + x.paid, 0), list.map((x) => x.name).join(', ')])
       .sort((a, b) => b[1] - a[1]);
     const summary = [['New students enrolled', counts.enrolled], ['Total students enrolled so far', counts.allTime], ['Total paid', rupees(counts.total)], ['Paid for a package', `${counts.package} (${rupees(counts.packageTotal)})`],
