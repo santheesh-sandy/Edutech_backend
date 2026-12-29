@@ -1,6 +1,7 @@
 // SubscriptionPackage → collection "subscriptionPackages": the yearly packages (Bronze, Silver, Gold, Platinum).
 // The list below is the source of truth: when PACKAGE_PRICING_VERSION goes up, the server writes it into MongoDB once
-// (new prices, package credit, which packages are on sale). Diamond is kept for old subscriptions but no longer sold.
+// (new prices, package credit, which packages are on sale), except into a package edited in Admin → Packages, which keeps
+// what Admin saved. Diamond is kept for old subscriptions but no longer sold.
 // The learner pays the full price; skillCredit is earned by BUYING the package and comes off the next other package
 // (services/package-credit.js).
 import mongoose from 'mongoose';
@@ -16,7 +17,11 @@ const subscriptionPackageSchema = new mongoose.Schema({
   durationDays: Number,           // 365
   sortOrder: Number,
   color: String,
-  isActive: Boolean,
+  isActive: Boolean,              // false: hidden (not shown, not sold); learners who bought it keep it
+  stage: String,                  // stage, note, includes: only when edited in Admin; otherwise PACKAGE_FEATURES below
+  note: String,
+  includes: { type: [String], default: undefined }, // 'Projects: 1 Mini Project' per feature; nothing after the colon = not included
+  updatedBy: mongoose.Schema.Types.ObjectId,        // the staff member who edited it
   createdAt: Date,
   updatedAt: Date,
 }, opts('subscriptionPackages'));
@@ -36,7 +41,8 @@ const PRICES = [
 export const STANDARD_PACKAGES = PRICES;
 
 // what each package includes (the package comparison on the website): a stage name and one line per feature (null = not
-// included). Shown on the package cards and with the package the skill report suggests; not stored in MongoDB.
+// included). Shown on the package cards and with the package the skill report suggests, until Admin → Packages saves other text
+// (stage, note, includes).
 const F = (courses, useCases, projects, hackathons, labs, assessment, certification, internship, placement, employer) =>
   [['Courses', courses], ['Use cases', useCases], ['Projects', projects], ['Hackathons', hackathons], ['Practical labs', labs], ['Assessment', assessment],
     ['Certification', certification], ['Internship screening', internship], ['Placement preparation', placement], ['Employer connect', employer]];

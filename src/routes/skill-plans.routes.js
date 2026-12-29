@@ -14,4 +14,6 @@ export function skillPlansRoutes(r, { services, json }) {
   r.get('/api/packages/mine', requireUser, S.mine);           // the learner's packages (learnerSubscriptions)
   r.post('/api/packages/unlock', json, requireUser, S.unlock); // open a course with the active package
   r.get('/api/admin/skills-packages', requireStaff, S.staffList); // Admin: assessments and packages bought
+  r.get('/api/admin/packages', requireStaff, S.adminPackages);                    // Admin → Packages: all, also hidden ones
+  r.patch('/api/admin/packages/:packageCode', requireStaff, json, S.savePackage); // price, credit, courses, text, isActive (shown or hidden)
 }

@@ -108,7 +108,9 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
       answers[p.code] = v;
     }
     if (answers.mirpInterest !== 'Interested') throw new ApiError(400, 'The MIRP questions are for learners interested in MIRP.', 'bad_request');
-    const mirp = (await onSale([MIRP_COURSE]))[0], pkg = await packageCard(MIRP_PACKAGE);
+    const mirp = (await onSale([MIRP_COURSE]))[0], packs = await packages();
+    // Silver; when Admin has hidden it, the next package that includes MIRP
+    const pkg = packs.find((p) => p.packageCode === MIRP_PACKAGE) || (mirp && packs.find((p) => inPackage(mirp, p.packageCode))) || null;
     const reasons = ['You are interested in the Manufacturing Industry Readiness Program (MIRP).'];
     if (pkg) reasons.push(pkg.name + ' is the first package that includes MIRP: 7 modules, 3 practical days at a partner manufacturing facility and placement support with hiring partners.');
     if (answers.mirpPractical !== 'Yes, I can attend') reasons.push('Our team will share the practical-day details (place, travel and stay) before you start.');
@@ -341,7 +343,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
   const GOAL_RANK = { 'Learn for a project or business': 1, 'Grow in my current job': 2, 'An industry certificate': 3, 'An internship': 3, 'Get my first job': 4 };
   const GOAL_FEATURES = { 'Learn for a project or business': ['Courses', 'Practical labs'], 'Grow in my current job': ['Use cases', 'Projects'], 'An industry certificate': ['Assessment', 'Certification'],
     'An internship': ['Internship screening', 'Employer connect'], 'Get my first job': ['Placement preparation', 'Employer connect'] };
-  const featureOf = (code, name) => { const f = ((PACKAGE_FEATURES[code] || {}).features || []).find((x) => x[0] === name); return f ? f[1] : null; };
+  const featureOf = (p, name) => { const f = (p.features || []).find((x) => x[0] === name); return f ? f[1] : null; };
   async function suggestPackage(goal, level, nCourses, learningStyle) {
     const list = await packages();
     if (!list.length) return { code: null, reasons: [] };
@@ -352,10 +354,10 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
       reasons.push(level === 'Advanced' ? 'Your strong scores mean you are ready for practical use cases and a project, not only the basics.' : 'It covers more than one of your recommended courses.');
     }
     const p = list.find((x) => x.sortOrder === rank) || list.filter((x) => x.sortOrder <= rank).pop() || list[0];
-    const has = (GOAL_FEATURES[goal] || []).map((k) => featureOf(p.packageCode, k)).filter(Boolean);
+    const has = (GOAL_FEATURES[goal] || []).map((k) => featureOf(p, k)).filter(Boolean);
     reasons.unshift('Your goal is “' + goal + '”: ' + p.name + (has.length ? ' includes ' + has.join(' and ') + '.' : ' fits it best.'));
     if (level === 'Beginner' && rank >= 3) reasons.push('Your scores show gaps to close first: start with the recommended courses, then the assessment and career steps follow in the same year.');
-    if (learningStyle === 'Hands-on labs and projects' && featureOf(p.packageCode, 'Projects')) reasons.push('You learn best hands-on: it includes ' + featureOf(p.packageCode, 'Projects') + ' and ' + featureOf(p.packageCode, 'Practical labs') + '.');
+    if (learningStyle === 'Hands-on labs and projects' && featureOf(p, 'Projects')) reasons.push('You learn best hands-on: it includes ' + [featureOf(p, 'Projects'), featureOf(p, 'Practical labs')].filter(Boolean).join(' and ') + '.');
     if (p.skillCredit) reasons.push('Buying it gives you ₹' + Number(p.skillCredit).toLocaleString('en-IN') + ' off your next upgrade.');
     return { code: p.packageCode, reasons };
   }
@@ -363,20 +365,27 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
 
   /* ---------- packages ---------- */
   let seeded = false;
+  const std = (p) => PACKAGE_FEATURES[p.packageCode] || {};
+  const toFeature = (line) => { const i = line.indexOf(':'); return [line.slice(0, i).trim(), line.slice(i + 1).trim() || null]; }; // 'Projects: 1 Mini Project'
   const pkView = (p) => ({ packageCode: p.packageCode, name: p.name, price: p.price, skillCredit: p.skillCredit || 0,
     courseLimit: p.courseLimit ?? null, durationDays: p.durationDays || 365, color: p.color || null, sortOrder: p.sortOrder,
-    stage: (PACKAGE_FEATURES[p.packageCode] || {}).stage || null, note: (PACKAGE_FEATURES[p.packageCode] || {}).note || null, features: (PACKAGE_FEATURES[p.packageCode] || {}).features || [] });
-  async function packages() {
+    // what Admin saved, else the standard text
+    stage: (p.stage ?? std(p).stage) || null, note: (p.note ?? std(p).note) || null, features: p.includes ? p.includes.map(toFeature) : std(p).features || [] });
+  async function seed() {
     if (!seeded) {
       for (const p of STANDARD_PACKAGES) {
         const now = new Date();
         await SubscriptionPackage.updateOne({ packageCode: p.packageCode }, { $setOnInsert: { packageCode: p.packageCode, createdAt: now } }, { upsert: true });
-        // once per pricing version: the prices and packages above replace what the database had
-        await SubscriptionPackage.updateOne({ packageCode: p.packageCode, pricingVersion: { $ne: PACKAGE_PRICING_VERSION } },
+        // once per pricing version: the prices and packages above replace what the database had, unless Admin edited it
+        await SubscriptionPackage.updateOne({ packageCode: p.packageCode, pricingVersion: { $ne: PACKAGE_PRICING_VERSION }, updatedBy: null },
           { $set: { ...p, pricingVersion: PACKAGE_PRICING_VERSION, updatedAt: now }, $unset: { effectiveValue: '' } });
       }
       seeded = true;
     }
+  }
+  // the packages on sale, in their order
+  async function packages() {
+    await seed();
     const list = await SubscriptionPackage.find({ isActive: { $ne: false } }).sort({ sortOrder: 1 }).lean();
     return list.map(pkView);
   }
@@ -387,7 +396,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
   }
   // a payment already made for a package that is no longer sold still starts it
   async function anyPackageOf(code) {
-    await packages();
+    await seed();
     const p = await SubscriptionPackage.findOne({ packageCode: String(code || '').toLowerCase() }).lean();
     if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
     return pkView(p);
@@ -404,16 +413,17 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     const [list, credits] = await Promise.all([LearnerSubscription.find({ userId: uid }).sort({ createdAt: -1 }).limit(20).lean(), availableCredits(uid)]);
     const active = list.find((s) => s.status === 'active');
     // each package with what THIS learner pays now (price − the credit of a package they bought)
-    const packs = await packages();
-    const withPay = packs.map((p) => ({ ...p, pay: payView(quote(p, creditFor(p, credits, packs))) }));
-    const best = credits.find((c) => packs.some((p) => creditFor(p, [c], packs).from)); // a credit some package can use
+    const packs = await packages(), all = await ranks();
+    const withPay = packs.map((p) => ({ ...p, pay: payView(quote(p, creditFor(p, credits, packs, all))) }));
+    const best = credits.find((c) => packs.some((p) => creditFor(p, [c], packs, all).from)); // a credit some package can use
     return { packages: withPay, credit: { amount: best ? best.amount : 0, fromPackage: best ? best.fromName : null }, subscriptions: list.map(subView), active: active ? subView(active) : null };
   }
   const payView = (q) => ({ amount: q.amount, creditApplied: q.creditApplied, creditFrom: q.creditFromName });
   // what the learner pays for package p now (CCAvenue charges it)
   async function quoteFor(userId, p) {
-    return quote(p, creditFor(p, await availableCredits(userId), await packages()));
+    return quote(p, creditFor(p, await availableCredits(userId), await packages(), await ranks()));
   }
+  const ranks = () => SubscriptionPackage.find({}, { _id: 0, packageCode: 1, sortOrder: 1 }).lean(); // the order of all packages, hidden ones too
 
   // the courses a learner picks before paying for a package (recommended ones first in the portal): each must be a course
   // that can be opened with a package and that the learner does not have yet, and no more than the package allows
@@ -493,6 +503,44 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
   }
 
   /* ---------- Admin ---------- */
+  // Admin → Packages: every package, hidden ones too, with how many were sold and how many are running now
+  async function adminPackages() {
+    await seed();
+    const [list, sold] = await Promise.all([SubscriptionPackage.find({}).sort({ sortOrder: 1 }).lean(),
+      LearnerSubscription.aggregate([{ $match: { status: { $in: ['active', 'expired'] } } },
+        { $group: { _id: '$packageCode', sold: { $sum: 1 }, active: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'active'] }, { $gt: ['$endsOn', new Date()] }] }, 1, 0] } } } }])]);
+    const by = new Map(sold.map((x) => [x._id, x]));
+    return { packages: list.map((p) => adminView(p, by.get(p.packageCode))) };
+  }
+  const adminView = (p, n) => ({ ...pkView(p), isActive: p.isActive !== false, sold: (n && n.sold) || 0, active: (n && n.active) || 0, updatedAt: p.updatedAt || null });
+  // only what is sent changes. Learners who already bought the package keep what they paid for (learnerSubscriptions has its own copy)
+  async function savePackage(ctx, code, body = {}) {
+    await seed();
+    const packageCode = String(code || '').toLowerCase(), p = await SubscriptionPackage.findOne({ packageCode }).lean();
+    if (!p) throw new ApiError(404, 'This package does not exist.', 'not_found');
+    const bad = (m) => { throw new ApiError(400, m, 'bad_request'); };
+    const has = (k) => Object.prototype.hasOwnProperty.call(body, k), set = {};
+    const whole = (k, min, max, label) => { const v = body[k]; if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) bad(`${label} must be a whole number from ${min.toLocaleString('en-IN')} to ${max.toLocaleString('en-IN')}.`); set[k] = v; };
+    const text = (k, max) => { set[k] = String(body[k] ?? '').replace(/\s+/g, ' ').trim().slice(0, max); };
+    if (has('name')) { text('name', 40); if (!set.name) bad('Type the package name.'); }
+    if (has('price')) whole('price', 1, 500000, 'The price');
+    if (has('skillCredit')) whole('skillCredit', 0, 500000, 'The credit');
+    if (has('courseLimit')) { if (body.courseLimit === null) set.courseLimit = null; else whole('courseLimit', 1, 500, 'The number of courses'); }
+    if (has('color')) { if (!/^#[0-9a-f]{6}$/i.test(String(body.color))) bad('Choose a colour.'); set.color = String(body.color).toLowerCase(); }
+    if (has('stage')) text('stage', 60);
+    if (has('note')) text('note', 300);
+    if (has('features')) {
+      if (!Array.isArray(body.features) || body.features.length > 20) bad('A package can have up to 20 features.');
+      const one = (v, max, off = /\s+/g) => String(v ?? '').replace(off, ' ').trim().slice(0, max);
+      set.includes = body.features.map((f) => (Array.isArray(f) ? [one(f[0], 40, /[\s:]+/g), one(f[1], 120)] : ['', ''])).filter((f) => f[0]).map((f) => f[0] + ': ' + f[1]);
+    }
+    if (has('isActive')) { if (typeof body.isActive !== 'boolean') bad('Choose shown or hidden.'); set.isActive = body.isActive; }
+    if (!Object.keys(set).length) bad('Nothing to save.');
+    if ((set.skillCredit ?? p.skillCredit ?? 0) > (set.price ?? p.price)) bad('The credit cannot be more than the price.');
+    if (set.isActive === false && !(await SubscriptionPackage.exists({ packageCode: { $ne: packageCode }, isActive: { $ne: false } }))) bad('Keep at least one package visible.');
+    await SubscriptionPackage.updateOne({ packageCode }, { $set: { ...set, updatedAt: new Date(), updatedBy: toObjectId(ctx.uid) } });
+    return { package: (await adminPackages()).packages.find((x) => x.packageCode === packageCode) };
+  }
   async function staffList(q = {}) {
     const lim = Math.min(500, Math.max(1, parseInt(q.limit, 10) || 200));
     const [assessments, subscriptions] = await Promise.all([
@@ -505,7 +553,7 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     return { assessments: assessments.map((d) => ({ email: d.email, ...report(d, by.get(String(d._id)) || [], (d.recommendedCourseNumbers || []).map((n) => ({ courseNumber: n }))) })), subscriptions: subscriptions.map((s) => ({ email: s.email, ...subView(s) })) };
   }
 
-  return { questions, start, answer, submit, latest, packages, mine, quoteFor, pickCourses, activate, unlock, staffList };
+  return { questions, start, answer, submit, latest, packages, mine, quoteFor, pickCourses, activate, unlock, staffList, adminPackages, savePackage };
 }
 
 export { AREAS };

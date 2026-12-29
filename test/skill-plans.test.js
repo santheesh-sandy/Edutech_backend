@@ -539,3 +539,46 @@ test('MIRP: an assessment saved before the MIRP course was on sale shows it once
   const back = (await get('/api/skills/latest', tok)).body.report;
   assert.deepEqual(back.recommendedCourses.map((c) => c.courseNumber), [27]);
 });
+
+test('Admin → Packages: staff see every package, edit it and hide or show it; learners who bought it keep it', async () => {
+  const patch = (code, body, token = staff) => call('/api/admin/packages/' + code, { method: 'PATCH', body, token });
+  assert.equal((await get('/api/admin/packages')).status, 401);
+  assert.equal((await get('/api/admin/packages', learner)).status, 403);
+  assert.equal((await patch('silver', { price: 1 }, learner)).status, 403, 'learners cannot change prices');
+  const list = (await get('/api/admin/packages', staff)).body.packages;
+  assert.deepEqual(list.map((p) => [p.packageCode, p.isActive]), [['bronze', true], ['silver', true], ['gold', true], ['platinum', true], ['diamond', false]]);
+  assert.ok(list[0].sold >= 1, 'how many were bought');
+  const before = await db.collection('subscriptionPackages').findOne({ packageCode: 'silver' });
+
+  for (const bad of [{}, { price: 0 }, { price: '4999' }, { price: 10.5 }, { name: ' ' }, { courseLimit: 0 }, { color: 'red' }, { isActive: 'no' }, { skillCredit: 9999 }, { features: 'x' }]) {
+    assert.equal((await patch('silver', bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await patch('ruby', { price: 10 })).status, 404);
+  const r = await patch('Silver', { name: 'Silver Plus', price: 5499, skillCredit: 1100, courseLimit: 4, color: '#112233', stage: 'Build', note: '', features: [['Projects', '3 Projects'], ['Employer: connect', ''], ['', 'x']] });
+  assert.equal(r.status, 200);
+  const pub = (await get('/api/packages')).body.packages.find((p) => p.packageCode === 'silver');
+  assert.deepEqual([pub.name, pub.price, pub.skillCredit, pub.courseLimit, pub.color, pub.stage, pub.note, pub.features],
+    ['Silver Plus', 5499, 1100, 4, '#112233', 'Build', null, [['Projects', '3 Projects'], ['Employer connect', null]]]);
+  const doc = await db.collection('subscriptionPackages').findOne({ packageCode: 'silver' });
+  assert.deepEqual(doc.includes, ['Projects: 3 Projects', 'Employer connect: '], 'flat in MongoDB');
+  assert.ok(doc.updatedBy);
+  assert.equal((await order('kid@x.test', { packageCode: 'silver' })).order.listPrice, 5499, 'the payment uses the new price');
+
+  // hidden: not listed, not sold, still running for those who bought it
+  const mineBefore = (await get('/api/packages/mine', learner)).body;
+  assert.equal((await patch('bronze', { isActive: false })).status, 200);
+  assert.ok(!(await get('/api/packages')).body.packages.some((p) => p.packageCode === 'bronze'));
+  assert.equal((await order('kid@x.test', { packageCode: 'bronze' })).status, 400);
+  const mineAfter = (await get('/api/packages/mine', learner)).body;
+  assert.deepEqual(mineAfter.subscriptions, mineBefore.subscriptions);
+  assert.deepEqual(mineAfter.credit, mineBefore.credit, 'the credit they earned still counts');
+  for (const k of ['silver', 'gold']) assert.equal((await patch(k, { isActive: false })).status, 200);
+  assert.equal((await patch('platinum', { isActive: false })).status, 400, 'one package stays visible');
+  // a later price list in the code does not replace what Admin saved
+  for (const k of ['bronze', 'silver', 'gold']) assert.equal((await patch(k, { isActive: true })).status, 200);
+  await db.collection('subscriptionPackages').updateOne({ packageCode: 'silver' }, { $set: { pricingVersion: 1 } });
+  const again = createApp({ config: readConfig({ JWT_SECRET: 'z'.repeat(40), ALLOWED_ORIGINS: ORIGIN }), mailer: null, log: () => {} }).services.skillPlans;
+  assert.equal((await again.packages()).find((p) => p.packageCode === 'silver').price, 5499);
+  const keep = { name: before.name, price: before.price, skillCredit: before.skillCredit, courseLimit: before.courseLimit, color: before.color, pricingVersion: before.pricingVersion };
+  await db.collection('subscriptionPackages').updateOne({ packageCode: 'silver' }, { $set: keep, $unset: { stage: '', note: '', includes: '', updatedBy: '' } });
+});

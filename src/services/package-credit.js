@@ -17,9 +17,10 @@ export async function availableCredits(userId) {
 }
 const NONE = { amount: 0, from: null, fromName: null, fromCode: null };
 // the credit that comes off package p (of the packages on sale, in their order): the largest one earned by buying a
-// lower package, or, for the top package, the top package itself
-export function creditFor(p, credits, packs) {
-  const rank = new Map(packs.map((x) => [x.packageCode, x.sortOrder || 0]));
+// lower package, or, for the top package, the top package itself. all: every package, also the hidden ones (the credit of
+// a package that Admin has hidden since still counts)
+export function creditFor(p, credits, packs, all = packs) {
+  const rank = new Map(all.map((x) => [x.packageCode, x.sortOrder || 0]));
   const top = Math.max(...packs.map((x) => x.sortOrder || 0));
   const mine = rank.get(p.packageCode);
   return credits.find((c) => rank.has(c.fromCode) && (rank.get(c.fromCode) < mine || (c.fromCode === p.packageCode && mine === top))) || NONE;
