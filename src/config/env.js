@@ -54,6 +54,10 @@ export function readConfig(env = process.env) {
     formNotifyTo: /^none$/i.test(String(env.FORM_NOTIFY_EMAIL || '').trim()) ? '' : String(env.FORM_NOTIFY_EMAIL || '').trim() || 'noreply@ingageedutech.com',
     // who gets the daily report at 9 PM (comma-separated; "none" = no report)
     dailyReportTo: /^none$/i.test(String(env.DAILY_REPORT_EMAIL || '').trim()) ? '' : String(env.DAILY_REPORT_EMAIL || '').trim() || 'noreply@ingageedutech.com, sriharsha@myingage.com',
+    // internships and jobs shown to learners, collected once a day: the openings list of the InGage internship website and its
+    // Google Sheet (JOB_FEED_URL=none: off; JOB_SHEET_ID=none: only the list)
+    jobFeedUrl: /^none$/i.test(String(env.JOB_FEED_URL || '').trim()) ? '' : String(env.JOB_FEED_URL || '').trim() || 'https://ingageintenship.vercel.app/data.js',
+    jobSheetId: /^none$/i.test(String(env.JOB_SHEET_ID || '').trim()) ? '' : String(env.JOB_SHEET_ID || '').trim() || '1zyoLl4LD04ItGSYkZo5orrUD9txcIcffRbvA4ya0EX4',
     programFee: +(env.PROGRAM_FEE || 2499),
     formRateLimit: +(env.FORM_RATE_LIMIT || 30),
     ccavenue: {
@@ -66,6 +70,8 @@ export function readConfig(env = process.env) {
       // for the merchant account. Default: the learner goes straight to CCAvenue's own payment page (non-seamless, as in
       // CCAvenue's integration kit), which needs nothing more than the website address registered for the access code.
       popup: String(env.CCAVENUE_POPUP || 'off').trim().toLowerCase() === 'on',
+      // ask CCAvenue about orders whose answer never came back (payment-recheck.js); needs the server's IP registered there
+      recheck: String(env.CCAVENUE_RECHECK || 'on').trim().toLowerCase() !== 'off',
       encryption: String(env.CCAVENUE_ENCRYPTION || 'aes-128').trim().toLowerCase(), // aes-128 | aes-256, see payment.service.js
     },
     env,

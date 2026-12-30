@@ -6,6 +6,7 @@
 //    them to CCAvenue's payment page (as encRequest and access_code, the names CCAvenue asks for).
 // 2. handleResponse: CCAvenue posts the encrypted result back (redirect_url / cancel_url). It is decrypted and checked
 //    against the saved order (order id, amount, currency). Each order is settled once.
+// 3. An order whose answer never came back is looked up at CCAvenue by the server (payment-recheck.js).
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Course, OnlinePayment, LearnerProgress, WebsiteForm, RateLimit } from '../models/index.js';
@@ -55,6 +56,9 @@ const CIPHERS = {
 export const encrypt = (text, workingKey, version = 'aes-128') => CIPHERS[version].encrypt(text, workingKey).toString('hex');
 export const decrypt = (hex, workingKey, version = 'aes-128') => CIPHERS[version].decrypt(Buffer.from(String(hex), 'hex'), workingKey).toString('utf8');
 export const gatewayUrl = ({ live, encryption }) => `https://${live ? 'secure' : 'test'}.ccavenue.com${CIPHERS[encryption].path}?command=initiateTransaction`;
+
+// what CCAvenue said, kept with any error (never card details)
+const gatewayOf = (f) => ({ orderStatus: f.order_status, statusCode: f.status_code, statusMessage: f.status_message, failureMessage: f.failure_message, amount: f.amount, currency: f.currency, paymentMode: f.payment_mode, cardName: f.card_name, trackingId: f.tracking_id, bankReference: f.bank_ref_no });
 
 const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 // billing fields with only the characters CCAvenue's billing page takes (integration kit: name/city/state letters and
@@ -236,10 +240,17 @@ export function createPaymentService({ config, skillPlans }) {
       await logPaymentError({ stage: 'response', message: 'CCAvenue answer could not be read (wrong working key or changed data): ' + (e && e.message), details: { length: String(encResp || '').length } });
       return site + '/payment-failed?status=failed';
     }
-    // what CCAvenue said, kept with any error (never card details)
-    const gateway = { orderStatus: f.order_status, statusCode: f.status_code, statusMessage: f.status_message, failureMessage: f.failure_message, amount: f.amount, currency: f.currency, paymentMode: f.payment_mode, cardName: f.card_name, trackingId: f.tracking_id, bankReference: f.bank_ref_no };
     const o = await OnlinePayment.findOne({ orderNumber: String(f.order_id || '') }).lean();
-    if (!o) { await logPaymentError({ stage: 'response', message: 'CCAvenue answered for an order that is not in MongoDB', orderNumber: f.order_id, gateway }); return site + '/payment-failed?status=failed'; }
+    if (!o) { const gateway = gatewayOf(f); await logPaymentError({ stage: 'response', message: 'CCAvenue answered for an order that is not in MongoDB', orderNumber: f.order_id, gateway }); return site + '/payment-failed?status=failed'; }
+    const { ok, st } = await settle(o, f);
+    const paid = ok || o.status === 'paid';
+    return site + (paid ? '/payment-success' : '/payment-failed') + '?order_id=' + encodeURIComponent(o.orderNumber) + (o.courseNumber ? '&course=' + o.courseNumber : '') + '&kind=' + (o.purpose || 'course') + (paid ? '' : '&status=' + st);
+  }
+
+  // CCAvenue's fields for a saved order → the payment is recorded once, and what was bought opens
+  // givenAlready: the learner has it by another payment since, so nothing is opened a second time
+  async function settle(o, f, { givenAlready = false } = {}) {
+    const gateway = gatewayOf(f);
     const ok = f.order_status === 'Success' && Number(f.amount) === o.amount && f.currency === 'INR';
     const st = ok ? 'paid' : f.order_status === 'Aborted' ? 'cancelled' : 'failed';
     // settle once: only an order still "initiated" changes (a repeated post cannot pay twice or undo a payment)
@@ -258,7 +269,9 @@ export function createPaymentService({ config, skillPlans }) {
     if (won && ok) await linkBuyer(o).catch((e) => console.error('referral not saved for order ' + o.orderNumber + ':', e.message));
     if (won && ok) await fillProfile(o).catch(() => {}); // the address typed at checkout, for Profile and Admin
     try {
-    if (won && o.purpose === 'program') {
+    if (won && ok && givenAlready) {
+      await logPaymentError({ ...about, stage: 'after-payment', message: 'Paid for something this learner already has: please refund it' });
+    } else if (won && o.purpose === 'program') {
       const sub = fromFlat('registration', o).submission;
       if (isObjectIdText(String(sub))) await WebsiteForm.updateOne({ _id: toObjectId(String(sub)) }, { $set: { paymentStatus: st, paymentTrackingId: f.tracking_id || null, paymentMode: f.payment_mode || null, updatedAt: new Date() } });
       if (ok) await programInvoice(won);
@@ -279,8 +292,7 @@ export function createPaymentService({ config, skillPlans }) {
       await logPaymentError({ ...about, stage: 'after-payment', status: 500, message: 'Paid, but saving the enrolment or registration failed: ' + (e && e.message) });
       throw e;
     }
-    const paid = ok || o.status === 'paid';
-    return site + (paid ? '/payment-success' : '/payment-failed') + '?order_id=' + encodeURIComponent(o.orderNumber) + (o.courseNumber ? '&course=' + o.courseNumber : '') + '&kind=' + (o.purpose || 'course') + (paid ? '' : '&status=' + st);
+    return { ok, st, won: !!won };
   }
 
   // GET /api/payments/ccavenue/status/:orderId → { status: paid | pending | failed | unknown } for the payment result page
@@ -306,5 +318,6 @@ export function createPaymentService({ config, skillPlans }) {
     return { saved: true };
   }
 
-  return { ready, banks, createOrder, createProgramOrder, payPage, handleResponse, orderStatus, reportError };
+  const seal = (text) => encrypt(text, cc.workingKey, cc.encryption), open = (hex) => decrypt(hex, cc.workingKey, cc.encryption);
+  return { ready, banks, createOrder, createProgramOrder, payPage, handleResponse, settle, seal, open, orderStatus, reportError };
 }

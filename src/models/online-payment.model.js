@@ -37,6 +37,8 @@ const onlinePaymentSchema = new mongoose.Schema({
   registrationCollege: String,
   invoiceNumber: String,          // a Google program (no enrolment in the portal): its GST invoice; a course's invoice is on its enrolment
   accessOpenedAt: Date,                            // purpose "registration": when the paid course was opened (registration-access.js)
+  recheckCount: Number,           // an unfinished order: how often the server has asked CCAvenue about it (payment-recheck.js)
+  recheckedAt: Date,
   createdAt: Date,
   completedAt: Date,
 }, opts('ccavenuePayments'));

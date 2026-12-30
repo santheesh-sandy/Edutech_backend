@@ -128,17 +128,17 @@ export function createAmbassadorService({ config, auth, mailer }) {
 
   // a learner who is logged in: no second login. The same answers as google()
   async function learner(ctx, b = {}) {
-    const u = await User.findById(toObjectId(ctx.uid), { email: 1, fullName: 1, phone: 1, emailConfirmedAt: 1 }).lean();
+    const u = await User.findById(toObjectId(ctx.uid), { email: 1, fullName: 1, phone: 1, emailVerifiedAt: 1 }).lean();
     if (!u) throw new ApiError(401, 'Please log in', 'no_session');
     const a = (await Ambassador.findOne({ learnerUserId: u._id }).lean()) || (await Ambassador.findOne({ email: u.email }).lean());
     if (!a) {
       const p = (await LearnerProfile.findOne({ userId: u._id }, { fullName: 1, phone: 1, college: 1 }).lean()) || {};
-      return joinForm('learnerUserId', u._id, !!u.emailConfirmedAt, { email: u.email, fullName: p.fullName || u.fullName || '', phone: p.phone || u.phone || '', college: p.college || '' });
+      return joinForm('learnerUserId', u._id, !!u.emailVerifiedAt, { email: u.email, fullName: p.fullName || u.fullName || '', phone: p.phone || u.phone || '', college: p.college || '' });
     }
     checkType(a, b.ambassadorType);
     if (String(a.learnerUserId) === String(u._id)) return signIn(a);
     // same email, but nobody has shown yet that it belongs to this learner
-    if (!u.emailConfirmedAt) throw new ApiError(403, 'Your email already has an ambassador account. Please log in with its password or with Google.', 'email_not_proven');
+    if (!u.emailVerifiedAt) throw new ApiError(403, 'Your email already has an ambassador account. Please log in with its password or with Google.', 'email_not_proven');
     return signIn(await link(a, 'learnerUserId', u._id));
   }
 

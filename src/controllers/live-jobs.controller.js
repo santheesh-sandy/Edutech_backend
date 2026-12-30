@@ -1,0 +1,13 @@
+// /api/live-jobs (public, read only) and /api/admin/live-jobs (staff)
+import { asyncHandler as h } from '../utils/api-error.js';
+
+export function liveJobsController({ liveJobs }) {
+  const fresh = (res) => res.set('Cache-Control', 'no-store');
+  return {
+    // load first, so an error answer is never marked as cacheable
+    list: h(async (_req, res) => { const body = await liveJobs.list(); res.set('Cache-Control', 'public, max-age=300').json(body); }),
+    adminList: h(async (_req, res) => fresh(res).json(await liveJobs.adminList())),
+    refresh: h(async (_req, res) => fresh(res).json({ data: await liveJobs.refreshNow() })),
+    setHidden: h(async (req, res) => fresh(res).json({ data: await liveJobs.setHidden(req.params.id, (req.body || {}).isHidden) })),
+  };
+}

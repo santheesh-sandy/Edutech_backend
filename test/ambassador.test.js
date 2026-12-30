@@ -225,9 +225,9 @@ test('a learner becomes an ambassador with the login they have, and logs in with
   // joined with a password before: a learner whose email is not confirmed cannot open it, a confirmed one can
   await call('POST', amb('join'), { ...nila, email: 'zoya@example.test' });
   const z = await learner('zoya@example.test'), zoya = await login('zoya@example.test');
-  await User.updateOne({ _id: z._id }, { $set: { emailConfirmedAt: null } });
+  await User.updateOne({ _id: z._id }, { $set: { emailVerifiedAt: null } });
   assert.equal((await open(zoya)).body.code, 'email_not_proven');
-  await User.updateOne({ _id: z._id }, { $set: { emailConfirmedAt: new Date() } });
+  await User.updateOne({ _id: z._id }, { $set: { emailVerifiedAt: new Date() } });
   assert.equal((await open(zoya)).status, 200);
   assert.equal(await Ambassador.countDocuments({ email: 'zoya@example.test' }), 1);
 });

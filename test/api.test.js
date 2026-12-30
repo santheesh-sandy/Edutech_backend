@@ -8,13 +8,13 @@ import { readConfig } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
 
-let mongo, client, db, server, base, mailer;
+let mongo, client, db, server, base, mailer, config;
 const ORIGIN = 'http://localhost:5173';
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
   ({ client, db } = await connect(mongo.getUri(), 'ingage_test'));
-  const config = readConfig({ JWT_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: ORIGIN, PUBLIC_API_URL: 'http://127.0.0.1:0' });
+  config = readConfig({ JWT_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: ORIGIN, PUBLIC_API_URL: 'http://127.0.0.1:0' });
   mailer = createMailer(config, () => {});
   const { app } = createApp({ config, mailer, log: () => {} });
   server = app.listen(0);
@@ -469,4 +469,29 @@ test('Admin deletes a student: the account and all its data are erased, payments
   const rec = await post('student-records', { fullName: 'Gone', email }, admin.access_token);
   assert.equal((await del('student-records', { ids: [rec.body.data.studentCode] }, admin.access_token)).status, 200);
   assert.equal(await db.collection('users').countDocuments({ email }), 0);
+});
+
+test('Google proves the email: a password typed by somebody else before stops working, a proven one stays', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; config.googleClientId = null; });
+  config.googleClientId = 'gid';
+  globalThis.fetch = async (url, o) => {
+    const u = String(url);
+    if (u.startsWith('https://oauth2.googleapis.com/')) return new Response('{"aud":"gid"}');
+    if (u.startsWith('https://www.googleapis.com/')) return new Response(JSON.stringify({ email: o.headers.Authorization.slice(7) + '@example.test', name: 'Owner', sub: 'g', email_verified: true }));
+    return real(url, o);
+  };
+  const google = (who) => call('/auth/v1/google-login', { body: { accessToken: who } });
+  const user = (email) => db.collection('users').findOne({ email });
+  await signup('victim@example.test'); const thief = await login('victim@example.test'); assert.ok(thief.refresh_token);
+  assert.equal((await google('victim')).status, 200);
+  assert.equal((await user('victim@example.test')).passwordHash, null);
+  const no = await call('/auth/v1/login', { body: { email: 'victim@example.test', password: 'Passw0rd1' } });
+  assert.deepEqual([no.status, no.body.code], [400, 'no_password']);
+  assert.notEqual((await call('/auth/v1/refresh', { headers: { Cookie: 'ig_rt=' + thief.refresh_token } })).status, 200, 'their open login ends too');
+  // the email was proven with our link, or the account is staff: both ways work
+  for (const [name, prove] of [['proven', (u) => db.collection('users').updateOne({ _id: u._id }, { $set: { emailVerifiedAt: new Date() } })], ['teamlead', (u) => db.collection('staffMembers').insertOne({ userId: u._id, role: 'admin' })]]) {
+    await signup(name + '@example.test'); await prove(await user(name + '@example.test'));
+    assert.equal((await google(name)).status, 200); assert.ok((await login(name + '@example.test')).access_token, name);
+  }
 });

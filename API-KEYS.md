@@ -18,6 +18,7 @@ put any of these in the website or portal code**: the browser only ever talks to
 | `CCAVENUE_WORKING_KEY` | CCAvenue working key (encrypts each payment; **secret**) | Same page |
 | `CCAVENUE_ENV` | `test` (test.ccavenue.com) or `live` (secure.ccavenue.com) | Start with `test`; switch to `live` when CCAvenue activates your account |
 | `CCAVENUE_ENCRYPTION` | `aes-128` (default) or `aes-256`: the version of CCAvenue's integration kit the account uses. Each has its own CCAvenue address | Ask CCAvenue which one is active for your merchant ID |
+| `CCAVENUE_RECHECK` | `on` (default) or `off`: unfinished payments are looked up at CCAvenue every 10 minutes, and a paid one opens its course | Ask CCAvenue to switch on the Order Status API and register the server's public IP address |
 | `AWS_ACCESS_KEY_ID` | Amazon S3 access key (course videos and slides) | AWS → **IAM → Users → Create user** (no console access) → attach the policy below → **Security credentials → Create access key** |
 | `AWS_SECRET_ACCESS_KEY` | Its secret (**secret**) | Shown once when the access key is created |
 | `AWS_REGION` | The bucket's region | `ap-south-1` (Mumbai) for `ingage-lms` |
@@ -86,6 +87,7 @@ a test learner, a few form submissions and unpaid CCAvenue orders: delete them a
 | `SITE_NAME` | `InGage EduTech` | Name in emails |
 | `FORM_NOTIFY_EMAIL` | – | Who gets an email for every website form (comma separated). Not set: `noreply@ingageedutech.com`; `none`: no emails. Needs `SMTP_URL` |
 | `DAILY_REPORT_EMAIL` | – | Who gets the daily report at 9 PM India time: enrolments, payments and student details (comma separated). Not set: `noreply@ingageedutech.com` and `sriharsha@myingage.com`; `none`: no report. Needs `SMTP_URL`. See it without sending: `npm run daily-report` |
+| `JOB_FEED_URL` · `JOB_SHEET_ID` | the InGage internship website | Where the internships and jobs matched to the courses come from, read once a day. `none`: off |
 | `PROGRAM_FEE` | `2499` | Fee of a Google program registration when the program is not in the database; the others are charged their own fee (Admin → Courses) |
 | `FORM_RATE_LIMIT` | `30` | Website form submissions per 10 minutes from one internet address |
 | `DNS_SERVERS` | `1.1.1.1,8.8.8.8` | Only if MongoDB Atlas fails with "querySrv ECONNREFUSED": DNS servers for the `mongodb+srv` lookup (used automatically) |

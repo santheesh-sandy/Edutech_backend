@@ -137,6 +137,7 @@ const items = [
     req('Course cards', 'GET', '/api/website/courses?type=google&page=1&size=10', { tests: [status(200), 'pm.test("has pagination", () => pm.expect(pm.response.json().pagination.page).to.eql(1));'] }),
     req('Course page', 'GET', '/api/website/courses/generative-ai', { tests: [status(200)] }),
     req('Unknown course → 404', 'GET', '/api/website/courses/zzz-unknown', { tests: [status(404)] }),
+    req('Internships and jobs matched to courses', 'GET', '/api/live-jobs', { tests: [status(200)] }),
     req('Jobs (Careers)', 'GET', '/api/website/jobs?listingType=career', { tests: [status(200)] }),
     req('Hackathons', 'GET', '/api/website/hackathons', { tests: [status(200)] }),
     req('Search', 'GET', '/api/website/search?q=cloud', { tests: [status(200)] }),

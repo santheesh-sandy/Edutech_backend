@@ -21,7 +21,7 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 | Learning portal data | `/rest/v1/*` (list in API.md, section 5) | data.routes.js | data.controller.js | data.service.js, account.service.js | see "Data API tables"; account.service also uses User, LearnerProfile, StaffMember, StudentRecord |
 | Uploaded files | `/storage/v1/object/*` | storage.routes.js | storage.controller.js | storage.service.js | LearnerProgress (who may open a file), GridFS `resumeFiles`, `courseMediaFiles`, `paymentReceiptFiles` |
 | Courses & videos | `/api/courses`, `/api/media/*` | course.routes.js | course.controller.js | course.service.js, s3.service.js | Course, LearnerProgress |
-| Payments | `/api/payments/*` | payment.routes.js | payment.controller.js | payment.service.js, registration-access.js (opens a paid course) | OnlinePayment, Course, LearnerProgress, StudentRecord, WebsiteForm |
+| Payments | `/api/payments/*` | payment.routes.js | payment.controller.js | payment.service.js, payment-recheck.js (asks CCAvenue about unfinished orders), registration-access.js (opens a paid course) | OnlinePayment, Course, LearnerProgress, StudentRecord, WebsiteForm |
 | Website forms | `POST /api/forms` | form.routes.js | form.controller.js | form.service.js | WebsiteForm, RateLimit, GridFS `formAttachmentFiles` |
 | Website content | `/api/website/*`, staff: `/api/admin/website/courses` | website.routes.js | website.controller.js | website.service.js, website-admin.service.js | Course, JobOpening, Hackathon, SearchEntry, Coupon |
 | AI chat | `/api/chat` | chat.routes.js | chat.controller.js | chat.service.js → chat-engine.service.js | LearnerProfile, LearnerProgress |
@@ -51,6 +51,7 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 | CourseBatch | course-batch.model.js | `courseBatches` | `batchCode` | batches of a course |
 | WebsiteForm | website-form.model.js | `websiteFormSubmissions` | `_id` | website forms |
 | JobOpening | job-opening.model.js | `jobOpenings` | `listingType` + `jobCode` | roles on Careers and Apply |
+| LiveJob | live-job.model.js | `liveJobs` | `jobKey` | internships and jobs of other companies, collected daily and matched to courses (`courseNumbers`) |
 | Hackathon | hackathon.model.js | `hackathons` | `hackathonCode` | Hackathons page |
 | SearchEntry | search-entry.model.js | `websiteSearchEntries` | `entryCode` | website search |
 | Coupon | coupon.model.js | `discountCoupons` | `couponCode` | website price card coupons |

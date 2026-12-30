@@ -139,7 +139,7 @@ export function createAuthService({ config, mailer }) {
     const u = {
       _id: newId(), email, passwordHash: password ? await hashPassword(password) : null, ...metadataFields(meta),
       signInMethod: provider, linkedAccounts: [provider],
-      emailConfirmedAt: confirmed ? now() : null, lastSignInAt: null, createdAt: now(),
+      emailConfirmedAt: confirmed ? now() : null, ...(provider === 'google' ? { emailVerifiedAt: now() } : {}), lastSignInAt: null, createdAt: now(),
       ...(referredBy ? { referredBy, referredAt: now() } : {}), // joined with an ambassador's link, or paid with the code before signing up
     };
     await User.collection.insertOne(u);
@@ -191,6 +191,7 @@ export function createAuthService({ config, mailer }) {
     if (!(await limit('login:' + email, 10, 300))) throw new ApiError(429, 'Too many attempts. Wait a few minutes and try again.');
     if (ip && !(await limit('loginip:' + ip, 60, 300))) throw new ApiError(429, 'Too many attempts from this network. Wait a few minutes and try again.');
     const u = await findUser({ email });
+    if (u && !u.passwordHash) throw new ApiError(400, 'This account signs in with Google. Use “Continue with Google”, or “Forgot password?” to set a password.', 'no_password');
     if (!u || !(await passwordMatches(password, u.passwordHash))) throw new ApiError(400, 'Invalid login credentials', 'invalid_credentials');
     if (config.requireEmailConfirm && !u.emailConfirmedAt) throw new ApiError(400, 'Email not confirmed', 'email_not_confirmed');
     return session(u);
@@ -222,12 +223,18 @@ export function createAuthService({ config, mailer }) {
     return { email, fullName: String(info.name || ''), googleAccountId: info.sub };
   }
 
-  // An account with the same email is linked.
+  // An account with the same email is linked. When nobody had proven that email yet, its password may be someone else's
+  // (anyone can type any address at sign-up): Google proves the owner, so that password, its logins and email links end.
   async function google(body, { referralCode } = {}) {
     const { email, fullName, googleAccountId } = await googleIdentity(body);
     let u = await findUser({ email });
     if (u) {
-      const set = { emailConfirmedAt: u.emailConfirmedAt || now() };
+      const proven = !!u.emailVerifiedAt || (u.linkedAccounts || []).some((a) => providerOf(a) === 'google');
+      const set = { emailConfirmedAt: u.emailConfirmedAt || now(), emailVerifiedAt: u.emailVerifiedAt || now() };
+      if (!proven && !(await StaffMember.exists({ userId: u._id }))) { // staff accounts are given by InGage
+        set.passwordHash = null;
+        await Promise.all([LoginSession.deleteMany({ userId: u._id }), EmailLink.deleteMany({ userId: u._id })]);
+      }
       if (!(u.linkedAccounts || []).some((a) => providerOf(a) === 'google')) await User.updateOne({ _id: u._id }, { $set: { ...set, googleAccountId, googleLinkedAt: now() }, $push: { linkedAccounts: 'google' } });
       else await User.updateOne({ _id: u._id }, { $set: set });
     } else {
@@ -268,6 +275,7 @@ export function createAuthService({ config, mailer }) {
     const back = (doc && doc.redirectTo) || safeRedirect(redirect_to);
     if (!doc || doc.expiresAt < now()) return back + '#error=access_denied&error_code=otp_expired&error_description=' + encodeURIComponent('Email link is invalid or has expired') + (type === 'recovery' ? '&type=recovery' : '');
     await User.updateOne({ _id: doc.userId, emailConfirmedAt: null }, { $set: { emailConfirmedAt: now() } });
+    await User.updateOne({ _id: doc.userId, emailVerifiedAt: null }, { $set: { emailVerifiedAt: now() } });
     const u = await findUser({ _id: doc.userId });
     if (!u) return back + '#error=access_denied&error_description=' + encodeURIComponent('Account not found');
     const s = await session(u);

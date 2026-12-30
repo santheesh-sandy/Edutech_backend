@@ -40,6 +40,7 @@ Website content (added December 2026; before that it was written in the React co
 | Collection | One document is | Found by |
 |---|---|---|
 | **jobOpenings** | one role on Careers or Apply | `listingType` + `jobCode` |
+| **liveJobs** | one internship or job of another company that matches a course | `jobKey` |
 | **hackathons** | one hackathon | `hackathonCode` |
 | **websiteSearchEntries** | one website search result | `entryCode` |
 | **discountCoupons** | one coupon of the website price card | `couponCode` |
@@ -75,7 +76,7 @@ collegeRegistrations, websiteFormSubmissions, website content collections: stand
 ## Fields
 
 **users**: `_id` ObjectId · `email` · `passwordHash` · `fullName` · `phone` · `signInMethod` (email / google) ·
-`linkedAccounts` [{ provider, providerUserId, linkedAt }] · `emailConfirmedAt` · `lastSignInAt` · `createdAt`. Sign-in data only: address, city, state, college … are in **learnerProfiles** (same `userId`)
+`linkedAccounts` [{ provider, providerUserId, linkedAt }] · `emailConfirmedAt` · `emailVerifiedAt` (proven by our email link or Google) · `lastSignInAt` · `createdAt`. Sign-in data only: address, city, state, college … are in **learnerProfiles** (same `userId`)
 
 **loginSessions**: `_id` · `userId` · `tokenHash` · `createdAt` · `expiresAt`
 
@@ -143,7 +144,7 @@ The old mixed `registrationsAndStudents` collection is copied into these with `n
 
 **ccavenuePayments**: `_id` · `orderNumber` (sent to CCAvenue) · `purpose` (course / registration / program) · `userId` ·
 `email` · `courseNumber` · `courseTitle` · `amount` · `status` (initiated / paid / failed / cancelled) ·
-`trackingId` · `bankReference` · `paymentMode` · `gatewayMessage` · `billing` {…} · `registration` {…} · `accessOpenedAt` (the course was opened) · `createdAt` · `completedAt`
+`trackingId` · `bankReference` · `paymentMode` · `gatewayMessage` · `billing` {…} · `registration` {…} · `accessOpenedAt` (the course was opened) · `recheckCount`, `recheckedAt` (asked at CCAvenue again: payment-recheck.js) · `createdAt` · `completedAt`
 
 
 **websiteFormSubmissions**: `_id` · `formType` · `subject` · `pageUrl` · `name` · `email` · `phone` · `answers` {…} ·
@@ -160,6 +161,11 @@ Every website content document also has `sortOrder` · `isActive` (false = hidde
 **jobOpenings**: `jobCode` · `listingType` (career / apply) · `title` · `department` · `location` · career: `type`, `level`,
 `experience`, `about`, `responsibilities`, `requirements` · apply: `category`, `experienceLevel`, `applicationType`,
 `targetJourney`, `description`, `highlights`, `skills`
+
+**liveJobs** (collected daily): `jobKey` · `jobType` (Internship / Apprenticeship / Fresher job) · `title` · `companyName` ·
+`location` · `cities` · `payText` · `monthlyPay` · `experience` · `applyLink` · `sourceName` · `courseNumbers` (→ courses) ·
+`lastDateText` · `closesAt` · `checkedAt` · `isOpen` · `isHidden` (set by Admin) · `createdAt` · `updatedAt`.
+The last update is in `numberCounters`, name `liveJobsUpdate`.
 
 **hackathons**: `hackathonCode` · `eventStatus` (active / previous) · `title` · `subtitle` · `badge` · `domain` · `image` ·
 `description` · `targetTools` · active: `registrationDeadline`, `finaleDate`, `prizePool`, `teamSize`, `eligibility`, `format` ·
