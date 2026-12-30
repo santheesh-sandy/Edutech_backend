@@ -9,7 +9,6 @@
 // Refused while a learner is enrolled (their progress and certificate point to the course): use Remove (hide) then.
 // Marking a course isDeleted through a save (PUT) still keeps its content, so a course can be restored.
 import { Course, CourseMediaFile, LearnerEnrollment } from '../models/index.js';
-import { COURSE_RECORD_FIELDS } from '../models/course.model.js';
 import { removeParts } from '../models/course-parts.js';
 import { bucket } from '../config/database.js';
 import { ApiError } from '../utils/api-error.js';

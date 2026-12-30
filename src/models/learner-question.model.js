@@ -14,5 +14,6 @@ const learnerQuestionSchema = new mongoose.Schema({
   answeredAt: Date,
 }, opts('learnerQuestions'));
 learnerQuestionSchema.index({ userId: 1, askedAt: -1 });
+learnerQuestionSchema.index({ askedAt: -1 });
 
 export const LearnerQuestion = model('LearnerQuestion', learnerQuestionSchema);

@@ -2,10 +2,11 @@
 //   paymentErrors()      payment problems (collection paymentErrors), newest first
 //   learnerDetail(email) one learner's details (contact, college, education, package, what they paid on the Fee Payment form),
 //                        enrolments with module progress, MCQ answers and certificates
+//   newForms(since)      college registrations and mentor questions sent after that time, newest first (Admin asks once a minute)
 //   setLearnerStatus()   Admin → Applications (status of one application) and Admin → Practical tasks (Mark reviewed)
 import { ObjectId } from '../utils/ids.js';
 import { User, PaymentError, LearnerEnrollment, LearnerModuleProgress, LearnerQuizResult, LearnerCertificate,
-  LearnerProfile, LearnerProgress, LearnerJobApplication, SkillAssessment, StudentRecord, OnlinePayment, LearnerSubscription } from '../models/index.js';
+  LearnerProfile, LearnerProgress, LearnerJobApplication, SkillAssessment, StudentRecord, OnlinePayment, LearnerSubscription, CollegeRegistration, LearnerQuestion } from '../models/index.js';
 import { enrollmentDocsOf } from '../models/learner-enrollments.js';
 import { fromFlat } from '../models/flat-fields.js';
 import { ApiError } from '../utils/api-error.js';
@@ -40,6 +41,19 @@ export function createAdminReportService() {
     const rows = await PaymentError.collection.find(q).sort({ createdAt: -1 }).limit(n).toArray();
     const count = await PaymentError.collection.countDocuments(q);
     return { data: rows.map(({ expiresAt, ...r }) => ({ ...r, id: String(r._id), _id: undefined })), total: count };
+  }
+
+  async function newForms({ since } = {}) {
+    const from = new Date(String(since || ''));
+    if (Number.isNaN(+from)) throw new ApiError(400, 'since must be a date', 'bad_request');
+    const [colleges, questions] = await Promise.all([
+      CollegeRegistration.find({ createdAt: { $gt: from } }, { collegeName: 1, createdAt: 1 }).sort({ createdAt: -1 }).limit(20).lean(),
+      LearnerQuestion.find({ askedAt: { $gt: from } }, { question: 1, askedAt: 1 }).sort({ askedAt: -1 }).limit(20).lean(),
+    ]);
+    return { data: [
+      ...colleges.map((c) => ({ kind: 'college', text: String(c.collegeName || '').slice(0, 60), sentAt: c.createdAt })),
+      ...questions.map((q) => ({ kind: 'question', text: String(q.question || '').slice(0, 60), sentAt: q.askedAt })),
+    ].sort((a, b) => b.sentAt - a.sentAt) };
   }
 
   async function learnerDetail(email) {
@@ -115,5 +129,5 @@ export function createAdminReportService() {
       certificates: certificates.map((c) => ({ ...pick(c, ['courseNumber', 'courseTitle', 'startedAt', 'completedAt', 'issuedOn']), enrollmentId: c.enrollmentId ? String(c.enrollmentId) : null })),
     };
   }
-  return { setLearnerStatus, paymentErrors, learnerDetail };
+  return { setLearnerStatus, paymentErrors, newForms, learnerDetail };
 }

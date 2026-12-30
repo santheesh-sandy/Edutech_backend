@@ -45,8 +45,6 @@ function courseTo(dir, data) {
 }
 
 export const contentToDb = (data) => (isSpecial(data) ? data : courseTo('toDb', data));
-export const contentToApi = (content) => (isSpecial(content) ? content : courseTo('toApi', content));
-
 // Enrolments: the portal keeps { "<course number>": { txn, inv, date, amt, list, cp, pm, done, bill } };
 // MongoDB keeps a list [{ courseNumber, transactionId, invoiceNumber, … }].
 const ENROLMENT = rename({
@@ -58,14 +56,3 @@ export function enrollmentsToDb(obj) {
   if (!obj || typeof obj !== 'object') return [];
   return Object.entries(obj).map(([course, e]) => ({ courseNumber: /^\d+$/.test(course) ? +course : course, ...keys(e || {}, ENROLMENT.toDb) }));
 }
-export function enrollmentsToApi(list) {
-  if (!Array.isArray(list)) return list && typeof list === 'object' ? list : {};
-  const out = {};
-  for (const e of list) {
-    if (!e || e.courseNumber == null) continue;
-    const { courseNumber, ...rest } = e;
-    out[String(courseNumber)] = keys(rest, ENROLMENT.toApi);
-  }
-  return out;
-}
-export const enrollmentToDb = (courseNumber, e) => enrollmentsToDb({ [courseNumber]: e })[0];

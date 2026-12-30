@@ -166,10 +166,15 @@ test('Admin reports: payment errors and a learner\'s details, for staff only', a
     { source: 'server', stage: 'after-payment', message: 'Enrolment could not be saved', orderNumber: 'ING1', courseNumber: 50, amount: 499, email: 'enr@x.test', createdAt: new Date() },
     { source: 'browser', stage: 'checkout', message: 'Network error', createdAt: new Date(Date.now() - 40 * 864e5) },
   ]);
-  for (const path of ['/api/admin/payment-errors', '/api/admin/learner-detail?email=enr@x.test']) {
+  for (const path of ['/api/admin/payment-errors', '/api/admin/new-forms?since=2026-01-01', '/api/admin/learner-detail?email=enr@x.test']) {
     assert.equal((await call(path, { method: 'GET' })).status, 401);
     assert.equal((await call(path, { method: 'GET', token })).status, 403, 'a learner cannot read it');
   }
+  const at = new Date(), forms = (since) => call('/api/admin/new-forms?since=' + since, { method: 'GET', token: staff });
+  await db.collection('collegeRegistrations').insertOne({ registrationNumber: 'CR-NF-1', collegeName: 'New College', createdAt: at });
+  assert.deepEqual((await forms(new Date(+at - 1).toISOString())).body.data.map((x) => [x.kind, x.text]), [['college', 'New College']]);
+  assert.deepEqual((await forms(at.toISOString())).body.data, []);
+  assert.equal((await forms('x')).status, 400);
   const pe = await call('/api/admin/payment-errors?days=30', { method: 'GET', token: staff });
   assert.equal(pe.status, 200);
   assert.deepEqual(pe.body.data.map((r) => r.stage), ['after-payment'], 'only the last 30 days');

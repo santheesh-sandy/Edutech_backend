@@ -1,12 +1,14 @@
 // Live internships and jobs (collection liveJobs): collected every day from the openings list (job-feed.js), matched to the
-// InGage courses by title (job-course-match.js) and stored. An opening that fits no course is not kept.
+// InGage courses by title (job-course-match.js) and stored. Internships and jobs only: openings that fit no
+// course, and apprenticeships, are not kept.
 //   refresh()         reads the list now and updates the database → { found, matched, added, closed }
 //   refreshIfDue()    the same, once a day (a failed try again after an hour); two servers never do it together
 //   start()           checks every 10 minutes (server.js)
-//   list()            what visitors see: open, not hidden, last date not passed
+//   list('6,17')      what visitors see: open, not hidden, last date not passed; with course numbers, only those courses
 //   adminList(), setHidden()   Admin → Jobs & internships
 // The list is another website: when it cannot be read, or suddenly has almost nothing, the stored openings stay as they are.
 import { LiveJob, Course, Counter } from '../models/index.js';
+import { LIVE_JOB_TYPES } from '../models/live-job.model.js';
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId } from '../utils/ids.js';
 import { readFeed } from './job-feed.js';
@@ -17,7 +19,7 @@ const NAME = 'liveJobsUpdate', DAY = 864e5, HOUR = 36e5, STALE = 30 * DAY, KEEP 
 const PUBLIC = { _id: 0, jobKey: 1, jobType: 1, title: 1, companyName: 1, location: 1, cities: 1, experience: 1, courseNumbers: 1, lastDateText: 1, closesAt: 1, checkedAt: 1 };
 const FACTS = ['jobType', 'title', 'companyName', 'location', 'cities', 'payText', 'monthlyPay', 'experience', 'applyLink', 'sourceName', 'courseNumbers', 'lastDateText', 'closesAt', 'checkedAt'];
 const visibleCourses = () => Course.find({ courseNumber: { $gt: 0 }, courseType: { $nin: ['google', 'jobRole'] }, isDeleted: { $ne: true }, isHidden: { $nin: [true, 1] } }, { _id: 0, courseNumber: 1, title: 1, jobRoles: 1 }).sort({ courseNumber: 1 }).lean();
-const openNow = (now) => ({ isOpen: true, updatedAt: { $gte: new Date(+now - STALE) }, $or: [{ closesAt: null }, { closesAt: { $gte: now } }] });
+const openNow = (now) => ({ isOpen: true, jobType: { $in: LIVE_JOB_TYPES }, updatedAt: { $gte: new Date(+now - STALE) }, $or: [{ closesAt: null }, { closesAt: { $gte: now } }] });
 
 export function createLiveJobsService({ config, fetch: doFetch, log = console.log }) {
   const on = () => !!config.jobFeedUrl;
@@ -76,13 +78,13 @@ export function createLiveJobsService({ config, fetch: doFetch, log = console.lo
     const s = await Counter.findOne({ name: NAME }).lean() || {};
     return { isOn: on(), updatedAt: s.lastUpdatedAt || null, found: s.foundCount || 0, matched: s.matchedCount || 0, added: s.addedCount || 0, closed: s.closedCount || 0, error: s.lastError || '' };
   };
-  async function list() {
-    const now = new Date();
+  async function list(only) {
+    const now = new Date(), ask = only === undefined ? null : String(only).split(',').slice(0, 100).map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const [rows, courses, s] = await Promise.all([
-      LiveJob.find({ ...openNow(now), isHidden: { $ne: true } }, PUBLIC).sort({ closesAt: 1, _id: 1 }).limit(1500).lean(), visibleCourses(), status(),
+      LiveJob.find({ ...openNow(now), isHidden: { $ne: true }, ...(ask && { courseNumbers: { $in: ask } }) }, PUBLIC).sort({ closesAt: 1, _id: 1 }).limit(1500).lean(), visibleCourses(), status(),
     ]);
     // a course hidden since the last update is not named
-    const names = new Map(courses.map((c) => [c.courseNumber, c.title]));
+    const names = new Set(courses.map((c) => c.courseNumber).filter((n) => !ask || ask.includes(n)));
     const data = rows.map(({ jobKey, ...j }) => ({ id: jobKey, ...j, courseNumbers: (j.courseNumbers || []).filter((n) => names.has(n)) })).filter((j) => j.courseNumbers.length);
     const used = new Set(data.flatMap((j) => j.courseNumbers));
     return { data, courses: courses.filter((c) => used.has(c.courseNumber)).map((c) => ({ courseNumber: c.courseNumber, title: c.title })), updatedAt: s.updatedAt };

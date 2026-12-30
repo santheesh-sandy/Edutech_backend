@@ -47,11 +47,11 @@ const cut = (s, n) => String(s || '').slice(0, n);
 
 function toOpening(row, base) {
   const title = row.role || row.title, companyName = row.organisation || row.company, applyLink = webLink(row.link || row['apply link']);
-  if (!title || !companyName || !applyLink) return null;
+  if (!title || !companyName || !applyLink || /apprentic/i.test(title + ' ' + base)) return null; // internships and jobs only
   const last = known(row['last date']), closes = parseDate(last), location = known(row.location), payText = known(row.stipend || row['stipend (per month)'] || row.salary);
   return {
     jobKey: createHash('sha256').update(`${companyName}|${title}|${linkKey(applyLink)}`.toLowerCase()).digest('hex').slice(0, 24),
-    jobType: /apprentic/i.test(title) ? 'Apprenticeship' : /^(internship|apprenticeship)$/i.test(base) ? base[0].toUpperCase() + base.slice(1).toLowerCase() : 'Fresher job',
+    jobType: /^internship$/i.test(base) ? 'Internship' : 'Fresher job',
     title: cut(title, 160), companyName: cut(companyName, 120), location: cut(location, 160), cities: CITIES.filter((c) => c[1].test(location)).map((c) => c[0]),
     payText: cut(payText, 120), monthlyPay: monthlyPay(payText) || null, experience: cut(known(row.experience), 120), applyLink,
     sourceName: row.source === 'Unstop' ? 'Unstop' : 'Company job page',
@@ -64,7 +64,7 @@ export function openingsOf(data, now = new Date()) {
     ...parseCsv(data.internships).map((r) => toOpening(r, 'Internship')),
     ...parseCsv(data.freshers).map((r) => toOpening(r, 'Fresher job')),
     ...parseCsv(data.openings).map((r) => toOpening(r, r.type)),
-    ...parseCsv(data.feed).filter((r) => /\b(intern|internship|apprentice|apprenticeship|trainee)\b/i.test(r.title)).map((r) => toOpening(r, 'Internship')),
+    ...parseCsv(data.feed).filter((r) => /\b(intern|internship|trainee)\b/i.test(r.title)).map((r) => toOpening(r, 'Internship')),
   ].filter((j) => {
     if (!j || (j.closesAt && j.closesAt < now)) return false;
     if (!j.closesAt && j.checkedAt && now - j.checkedAt > OLD) return false; // no last date and not checked for 45 days

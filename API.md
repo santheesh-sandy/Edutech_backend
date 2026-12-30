@@ -215,7 +215,7 @@ the frontend (`ingage-frontend/src/mocks/`). Answers are `{ data }`; lists add
 | GET | `/api/website/coupons/:code` | anyone | one coupon, 404 when unknown (20 tries per 5 minutes) |
 | GET / POST | `/api/admin/website/courses` | staff | Admin → Courses: list / add Google and job role program pages (portal courses are saved through `PUT /rest/v1/course-catalog`) |
 | PUT / DELETE | `/api/admin/website/courses/:id` | staff | change / remove |
-| GET | `/api/live-jobs` | anyone | internships and jobs matched to the courses: `{ data, courses, updatedAt }` (collection `liveJobs`, collected daily); no pay, no apply link |
+| GET | `/api/live-jobs` | anyone | internships and jobs matched to the courses: `{ data, courses, updatedAt }` (collection `liveJobs`, collected daily); no pay, no apply link. `?courses=1,6`: only these courses |
 | GET | `/api/admin/live-jobs` | staff | the same with hidden ones and the last update (`status`) |
 | POST | `/api/admin/live-jobs/refresh` | staff | update now → `{ data: { found, matched, added, closed } }` |
 | PATCH | `/api/admin/live-jobs/:id` | staff | `{ isHidden: true \| false }` |
@@ -236,6 +236,7 @@ What each page calls (About, Contact, Center of Excellence, Webinar and the poli
 
 | Method · path | What it gives |
 |---|---|
+| `GET /api/admin/new-forms?since=<date>` | `{ data: [{ kind: 'college' \| 'question', text, sentAt }] }`: forms sent after that time (Admin asks once a minute) |
 | `GET /api/admin/payment-errors?days=30&source=server\|browser&limit=200` | `{ data: [paymentErrors …], total }`, newest first (Admin → ⚠️ Payment errors) |
 | `GET /api/admin/learner-detail?email=…` | `{ learner, isLinked, enrollments: [{ …, modules: [learnerModuleProgress …] }], quizzes: [{ …, questions: [{ question, chosenAnswer, correctAnswer, isCorrect }] }], certificates }` (Admin → Learners → a name or Details) |
 

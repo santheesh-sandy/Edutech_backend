@@ -75,9 +75,9 @@ test('titles are matched to the right courses; sales, HR and casino work to none
 test('the list: closed, repeated and unsafe rows are left out; dates and pay are read', () => {
   const now = new Date();
   const L = openingsOf({ ...feed(line('A Intern', { pay: 'Rs 10,000 to 12,000 a month', place: 'Bangalore (hybrid)' }), line('A Intern'), line('Old', { last: on(-1) }), line('Today', { last: on(0) }), line('Bad', { link: 'javascript:alert(1)' }), line('Bad2', { link: 'www.jobs.test' })),
-    internships: `"Role","Organisation","Location","Stipend (per month)","Last date","Link","Date checked"\n"Apprentice, IT","BEL","Chennai","Not stated","Not stated","https://b.test/1","${on(-2)}"\n"Stale","Y","","","","https://b.test/2","${on(-60)}"` }, now);
-  assert.deepEqual(L.map((j) => j.title), ['Apprentice, IT', 'A Intern', 'Today']);
-  assert.deepEqual([L[0].jobType, L[0].payText, L[0].closesAt, L[0].monthlyPay], ['Apprenticeship', '', null, null]);
+    internships: `"Role","Organisation","Location","Stipend (per month)","Last date","Link","Date checked"\n"Apprentice, IT","BEL","Chennai","Not stated","Not stated","https://b.test/1","${on(-2)}"\n"IT Support","BEL","Chennai","Not stated","Not stated","https://b.test/3","${on(-2)}"\n"Stale","Y","","","","https://b.test/2","${on(-60)}"` }, now);
+  assert.deepEqual(L.map((j) => j.title), ['IT Support', 'A Intern', 'Today'], 'no apprenticeship');
+  assert.deepEqual([L[0].jobType, L[0].payText, L[0].closesAt, L[0].monthlyPay], ['Internship', '', null, null]);
   assert.deepEqual([L[1].cities, L[1].monthlyPay, L[1].jobType], [['Bengaluru'], 10000, 'Internship']);
   assert.equal(monthlyPay('Rs 3,00,000 to 4,80,000 a year'), 25000);
   assert.equal(monthlyPay('Unpaid'), 0);
@@ -85,17 +85,23 @@ test('the list: closed, repeated and unsafe rows are left out; dates and pay are
 });
 
 test('update: matching openings are stored flat, hidden courses are not used, closed ones disappear', async () => {
-  send(js(feed(line('Cyber Security Internship'), line('Embedded Software Intern'), line('SEO Internship', { place: 'Remote' }), line('Sales Intern'), line('Software Engineer'))));
+  send(js(feed(line('Cyber Security Internship'), line('Embedded Software Intern'), line('SEO Internship', { place: 'Remote' }), line('Sales Intern'), line('Cyber Security Apprentice'))));
   assert.equal((await call('/api/admin/live-jobs/refresh')).status, 401);
   assert.equal((await call('/api/admin/live-jobs/refresh', { token: learner })).status, 403);
   const r = await call('/api/admin/live-jobs/refresh', { token: staff });
-  assert.deepEqual([r.status, r.body.data], [200, { found: 5, matched: 3, added: 3, closed: 0 }]);
+  assert.deepEqual([r.status, r.body.data], [200, { found: 4, matched: 3, added: 3, closed: 0 }]);
   const doc = await db.collection('liveJobs').findOne({ title: 'Embedded Software Intern' });
   assert.deepEqual([doc.courseNumbers, doc.isOpen, doc.isHidden, doc.companyName], [[23], true, false, 'Acme'], 'course 10 is hidden');
   assert.ok(Object.values(doc).every((v) => v === null || typeof v !== 'object' || v instanceof Date || v._bsontype || Array.isArray(v)), 'nothing nested');
   const pub = await get('/api/live-jobs');
   assert.equal(pub.body.data.length, 3);
   assert.deepEqual(pub.body.courses.map((c) => c.courseNumber), [6, 17, 23]);
+  await db.collection('liveJobs').insertOne({ jobKey: 'old', jobType: 'Apprenticeship', title: 'Saved earlier', companyName: 'X', courseNumbers: [6], isOpen: true, isHidden: false, updatedAt: new Date() });
+  assert.ok(!(await titles()).includes('Saved earlier'), 'an apprenticeship saved earlier is not shown');
+  await db.collection('liveJobs').deleteOne({ jobKey: 'old' });
+  const some = (await get('/api/live-jobs?courses=17,99')).body;
+  assert.deepEqual([some.data.map((j) => j.title), some.courses.map((c) => c.courseNumber)], [['SEO Internship'], [17]], 'only the courses asked for');
+  assert.deepEqual((await get('/api/live-jobs?courses=x')).body.data, []);
   for (const k of ['isHidden', '_id', 'applyLink', 'payText', 'monthlyPay']) assert.ok(pub.body.data.every((j) => !(k in j)), k + ' is not sent to visitors');
   assert.match((await get('/api/admin/live-jobs', staff)).body.data[0].applyLink, /^https:/);
 

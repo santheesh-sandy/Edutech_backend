@@ -6,6 +6,7 @@ import { adminController } from '../controllers/admin.controller.js';
 export function adminRoutes(r, { services }) {
   const A = adminController(services);
   r.get('/api/admin/payment-errors', requireStaff, A.paymentErrors);   // ?days=90&limit=200&source=server|browser
+  r.get('/api/admin/new-forms', requireStaff, A.newForms);             // ?since=<date>: the notice of new forms
   r.get('/api/admin/learner-detail', requireStaff, A.learnerDetail);   // ?email=
   // Admin → Courses → Edit → "Upload video": the file goes to Amazon S3 under <course>/Module NN/videos|documents/
   const json = express.json({ limit: '20kb' });

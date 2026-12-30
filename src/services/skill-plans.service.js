@@ -389,11 +389,6 @@ export function createSkillPlansService({ auth, config = {} } = {}) {
     const list = await SubscriptionPackage.find({ isActive: { $ne: false } }).sort({ sortOrder: 1 }).lean();
     return list.map(pkView);
   }
-  async function packageOf(code) {
-    const p = (await packages()).find((x) => x.packageCode === String(code || '').toLowerCase());
-    if (!p) throw new ApiError(400, 'Choose a package.', 'bad_request');
-    return p;
-  }
   // a payment already made for a package that is no longer sold still starts it
   async function anyPackageOf(code) {
     await seed();

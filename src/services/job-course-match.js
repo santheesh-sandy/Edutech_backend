@@ -28,7 +28,7 @@ const RULES = {
   23: /\bembedded\b|\bfirmware\b|\bmicrocontroller|\bfpga\b|\bvlsi\b|\brtos\b/,
   24: /\b(qa|qae|sdet)\b|(software|api|manual|automation|system) test|test automation|in test\b|\btester\b|software quality|quality assurance (engineer|intern)/,
   25: /\bui ?[/&-]? ?ux\b|\bux\b|\bui design|product design|(experience|interaction) design/,
-  27: /\bmanufacturing\b|\bproduction (engineer|trainee|engineering)|(engineering trainee|apprentice trainee|engineer trainee|trainee engineer).*(production|quality|mechanical|warehouse)|machine shop|\bcnc\b|\bindustrial engineer|quality (engineer|control|check)|\bmechanical engineer|\bmechanical intern|(graduate|diploma|technician).*(trainee|apprentice)/,
+  27: /\bmanufacturing\b|\bproduction (engineer|trainee|engineering)|(engineering trainee|engineer trainee|trainee engineer).*(production|quality|mechanical|warehouse)|machine shop|\bcnc\b|\bindustrial engineer|quality (engineer|control|check)|\bmechanical engineer|\bmechanical intern|(graduate|diploma|technician).*trainee/,
   103: 20, 104: 14, // an overview course: the openings of its main course
   105: /\bdata (engineer|pipeline|automation)|\betl\b|\bml data operations/,
   106: /\brobot(s|ics|ic)?\b|cobot|humanoid/,

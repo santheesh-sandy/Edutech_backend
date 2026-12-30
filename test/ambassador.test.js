@@ -8,7 +8,7 @@ import { createApp } from '../src/app.js';
 import { encrypt } from '../src/services/payment.service.js';
 import { Ambassador, User, StaffMember, LearnerEnrollment, LearnerProfile, Course, OnlinePayment } from '../src/models/index.js';
 
-let mongo, client, server, base, services, admin;
+let mongo, client, server, base, admin;
 const mails = [];
 const nila = { ambassadorType: 'student', fullName: 'Nila K', email: 'Nila@Example.test', phone: '+91 98765 43210', college: 'Anna University', department: 'CSE, 3rd year', password: 'Passw0rd1' };
 const PW = 'Passw0rd1', WK = 'ABCDEF0123456789ABCDEF0123456789'; // a test working key
@@ -32,7 +32,6 @@ before(async () => {
   const config = readConfig({ JWT_SECRET: 'test-secret-test-secret-test-secret-1234', PUBLIC_API_URL: 'http://localhost:8787', SITE_URL: 'https://site.test', ALLOWED_ORIGINS: 'https://site.test', REQUIRE_EMAIL_CONFIRM: '0', DAILY_REPORT_EMAIL: 'none', GOOGLE_CLIENT_ID: 'gid',
     CCAVENUE_MERCHANT_ID: '123456', CCAVENUE_ACCESS_CODE: 'AVTEST00AA00AA', CCAVENUE_WORKING_KEY: WK });
   const made = createApp({ config, mailer: { send: async (m) => { mails.push(m); } } });
-  services = made.services;
   server = made.app.listen(0); await new Promise((r) => server.once('listening', r));
   base = 'http://127.0.0.1:' + server.address().port;
   const boss = await learner('boss@example.test');
