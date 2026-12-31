@@ -5,7 +5,7 @@
 //   stamp(ctx, set)    → what the server fills in on a change (who and when)
 //   touch              → updatedAt = now on every change
 //   remove(ctx)        → true when deleting is allowed (rows are still limited by read())
-// ctx: { uid, email, role: 'anon' | 'authenticated', isStaff() }
+// ctx: { uid, email, role: 'anon' | 'authenticated', isStaff() } (isStaff: admin or mentor, not coordinator)
 // Column names: models/tables.js.
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { STUDENT_STATUSES, nextStudentCode, useStudentCode } from '../models/student-record.model.js';
@@ -61,7 +61,7 @@ const keyOr = (k, next) => async (r) => ({ [k]: str(r[k], 40, k) || (await next(
 export const POLICIES = {
   staff: {
     read: (ctx) => staffOrOwn(ctx, 'userId'),
-    insert: () => deny('Staff are added by the site owner (npm run make-admin).'),
+    insert: () => deny('Staff are added by the site owner (Admin → Users).'),
     update: () => NONE,
     remove: () => false,
   },

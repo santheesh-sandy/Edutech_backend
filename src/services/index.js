@@ -34,7 +34,7 @@ export function createServices({ config, mailer = createMailer(config), jobFetch
     forms: createFormService({ config, mailer, payments }),
     colleges: createCollegeRegistrationService({ config, mailer }),
     data,
-    accounts: createAccountService(),
+    accounts: createAccountService({ auth }),
     storage: createStorageService({ config, limit: auth.limit }),
     chat: createChatService({ config, auth }),
     website: createWebsiteService({ auth, config, courseService: courses }),

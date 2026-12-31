@@ -27,8 +27,8 @@ React website / learning portal  ⇄  HTTP / REST  ⇄  routes → auth middlewa
 
 Code: `src/routes/<feature>.routes.js` · `src/middleware/` · `src/controllers/` · `src/services/` · `src/models/<name>.model.js`. Name mapping: STRUCTURE.md.
 
-Who: **anyone** = no sign-in needed · **user** = signed in · **owner** = only your own rows · **staff** = admin or mentor
-(collection `staff`; make one with `npm run make-admin -- email@domain admin`).
+Who: **anyone** = no sign-in needed · **user** = signed in · **owner** = only your own rows · **staff** = admin or mentor ·
+**coordinator** = Admin → Ambassadors only (collection `staffMembers`; Admin → Users → Add staff login, or `npm run make-admin -- email@domain admin`).
 
 **Test every endpoint in Postman:** import `postman/InGage-API.postman_collection.json` and
 `postman/InGage-Local.postman_environment.json` (or `InGage-Live`), pick the environment, then **Run collection**
@@ -160,6 +160,8 @@ Access rules: `src/policies/table-access.policy.js`.
 
 | Method | Path | Who | Does |
 |---|---|---|---|
+| POST | `/api/admin/staff` | admin | `{ email, fullName, role: admin\|mentor\|coordinator, password?, redirectTo }` adds a staff login or changes its role → `{ id, email, role, passwordKept, emailSent }`. No password: a link to choose one is emailed. An account whose email is proven keeps its password |
+| DELETE | `/api/admin/staff/:id` | admin | no Admin access any more; the account stays |
 | GET | `/rest/v1/login-accounts` | staff | every sign-in account (no passwords) for Admin → Users |
 | DELETE | `/rest/v1/login-accounts` | staff | `{ emails: [ … ] }` erases learners and their data; staff accounts and payment records are kept → `{ erased, kept }` |
 | POST | `/rest/v1/confirm-password-setup` | user | marks the student record once the student has set a password |
@@ -249,7 +251,7 @@ Signed out: 401. Not staff: 403. A wrong file type: 400. Larger than `MEDIA_UPLO
 
 | Method · path | What it gives |
 |---|---|
-| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors) |
+| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors; these three also for a coordinator) |
 | `PATCH /api/admin/ambassadors/:id` | `{ status: active\|paused, pageUrl }`; the first approval sends the ambassador an email |
 | `GET /api/admin/ambassadors/:id/members` | the same as `GET /api/ambassador/members` |
 

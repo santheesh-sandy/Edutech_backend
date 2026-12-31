@@ -3,7 +3,7 @@
 import { User } from './user.model.js';
 import { LoginSession } from './login-session.model.js';
 import { EmailLink } from './email-link.model.js';
-import { StaffMember } from './staff-member.model.js';
+import { StaffMember, STAFF_ROLES } from './staff-member.model.js';
 import { LearnerProfile } from './learner-profile.model.js';
 import { LearnerProgress } from './learner-progress.model.js';
 import { LearnerQuestion } from './learner-question.model.js';
@@ -41,7 +41,7 @@ import { Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES } from './ambassador.
 import { TABLES } from './tables.js';
 
 export {
-  Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
+  Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LoginSession, EmailLink, StaffMember, STAFF_ROLES, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
   OnlinePayment, StudentRecord, nextStudentCode, useStudentCode, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone, TABLES,
   JobOpening, LiveJob, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 };

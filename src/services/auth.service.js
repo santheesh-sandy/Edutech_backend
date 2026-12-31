@@ -93,7 +93,8 @@ export function createAuthService({ config, mailer }) {
     return o === self || config.allowedOrigins.includes(o);
   }
 
-  // who is calling: { uid, email, role: 'anon' | 'authenticated', isStaff() }
+  // who is calling: { uid, email, role: 'anon' | 'authenticated', staffRole(), isStaff() }
+  // isStaff(): admin or mentor. A coordinator is not: only routes with requireAmbassadorStaff let them in.
   function context(req) {
     const h = String((req.headers && req.headers.authorization) || '');
     const ctx = { uid: null, email: null, role: 'anon', _staff: undefined };
@@ -101,18 +102,19 @@ export function createAuthService({ config, mailer }) {
       if (!t || t.split('.').length !== 3) return false;
       try {
         const p = jwt.verify(t, config.jwtSecret, { algorithms: ['HS256'] });
-        if (p.role === 'authenticated' && toObjectId(p.sub)) { ctx.uid = p.sub; ctx.email = normEmail(p.email); ctx.role = 'authenticated'; return true; }
+        if (p.role === 'authenticated' && toObjectId(p.sub)) { ctx.uid = p.sub; ctx.email = normEmail(p.email); ctx.role = 'authenticated'; ctx._iat = p.iat; return true; }
       } catch { /* expired or not ours */ }
       return false;
     };
     if (!use(h.startsWith('Bearer ') ? h.slice(7) : '') && sameSite(req)) use(readCookie(req, ACCESS));
-    ctx.isStaff = async () => {
+    ctx.staffRole = async () => {
       // Parallel reads in one request share the same permission lookup.
       if (ctx._staff === undefined) ctx._staff = ctx.uid
-        ? StaffMember.exists({ userId: toObjectId(ctx.uid) }).then(Boolean)
-        : false;
+        ? StaffMember.findOne({ userId: toObjectId(ctx.uid) }, { role: 1, loginsAfter: 1 }).lean().then((s) => (!s || (s.loginsAfter && ctx._iat * 1000 + 999 < +s.loginsAfter) ? '' : s.role))
+        : '';
       return ctx._staff;
     };
+    ctx.isStaff = async () => ['admin', 'mentor'].includes(await ctx.staffRole());
     return ctx;
   }
 
@@ -283,6 +285,31 @@ export function createAuthService({ config, mailer }) {
     return { url: back + '#' + q.toString(), session: s };
   }
 
+  /* ---------- staff logins (Admin → Users) ---------- */
+  // the account that becomes staff: made here, or the one with this email → { user, passwordKept, invite }
+  async function staffAccount({ email, fullName, password, byUserId }) {
+    email = normEmail(email);
+    if (!okEmail(email)) throw new ApiError(400, 'Please enter a valid email address.');
+    if (password && !pwOk(password)) throw new ApiError(400, PASSWORD_RULE);
+    const u = await findUser({ email });
+    if (!u) {
+      const name = String(fullName || '').trim().slice(0, 120);
+      if (!name) throw new ApiError(400, 'Please enter the name.');
+      return { user: await newUser(email, { password, meta: { fullName: name }, confirmed: true }), passwordKept: false, invite: !password };
+    }
+    if (String(u._id) === String(byUserId)) throw new ApiError(400, 'You cannot change your own role.', 'own_account');
+    const proven = !!u.emailVerifiedAt || (u.linkedAccounts || []).some((a) => providerOf(a) === 'google') || await StaffMember.exists({ userId: u._id });
+    if (proven) return { user: u, passwordKept: true, invite: false, proven };
+    // anyone can sign up with any address: a password nobody proved must not open Admin
+    await User.updateOne({ _id: u._id }, { $set: { passwordHash: password ? await hashPassword(password) : null, emailConfirmedAt: u.emailConfirmedAt || now() } });
+    await Promise.all([LoginSession.deleteMany({ userId: u._id }), EmailLink.deleteMany({ userId: u._id })]);
+    return { user: u, passwordKept: false, invite: !password };
+  }
+  // → was the email sent (the login is saved either way; "Forgot password?" sends a link again)
+  async function inviteStaff(u, redirectTo) {
+    try { await emailLink(u, 'recovery', redirectTo, `Your ${config.siteName} staff login`, 'You have been given a staff login. Open this link to choose your password:'); return true; } catch { return false; }
+  }
+
   async function getUser(uid) {
     const u = await findUser({ _id: toObjectId(uid) });
     if (!u) throw new ApiError(401, 'User not found');
@@ -310,5 +337,5 @@ export function createAuthService({ config, mailer }) {
     if (ctx.uid && scope === 'global') await LoginSession.deleteMany({ userId: toObjectId(ctx.uid) });
   }
 
-  return { context, limit, safeRedirect, loginOptions, signup, passwordLogin, refresh, google, googleIdentity, otp, recover, verifyLink, getUser, updateUser, logout };
+  return { context, limit, safeRedirect, loginOptions, signup, passwordLogin, refresh, google, googleIdentity, otp, recover, verifyLink, getUser, updateUser, logout, staffAccount, inviteStaff };
 }

@@ -112,5 +112,5 @@ npm start
 |---|---|
 | `npm run setup` | Check settings, connect, add missing courses/programs, show counts (safe to repeat) |
 | `npm run seed -- --force` | Replace all courses with `data/courses.json` (Admin edits to courses are lost) |
-| `npm run make-admin -- email mentor` | Make someone a mentor (or `admin`) |
+| `npm run make-admin -- email mentor` | Make someone a mentor (or `admin`, `coordinator`) |
 | `npm start` | Run the backend |

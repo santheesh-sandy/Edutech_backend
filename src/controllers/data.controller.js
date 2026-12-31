@@ -35,6 +35,8 @@ export function dataController({ data, accounts }) {
       res.type('application/json').send(body);
     }),
     loginAccounts: answer((req) => accounts.loginAccounts(req.ctx)),
+    saveStaff: answer((req) => accounts.saveStaff(req.ctx, req.body || {})),
+    removeStaff: answer((req) => accounts.removeStaff(req.ctx, req.params.id)),
     eraseAccounts: answer((req) => accounts.eraseAccounts(req.ctx, req.body)),
     confirmPasswordSetup: answer((req) => accounts.confirmPasswordSetup(req.ctx)),
   };

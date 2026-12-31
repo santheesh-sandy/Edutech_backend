@@ -23,7 +23,7 @@ The existing `ingage` database is left untouched as a backup; its data was copie
 | users | **users** | accounts |
 | refresh_tokens | **loginSessions** | signed-in sessions |
 | email_tokens | **accountEmailLinks** | confirm / reset-password / invite links |
-| staff | **staffMembers** | admins and mentors |
+| staff | **staffMembers** | admins, mentors and Ambassador coordinators |
 | profiles | **learnerProfiles** | learner details |
 | learner_state | **learnerProgress** | enrolments and course progress |
 | doubts | **learnerQuestions** | doubts and answers |
@@ -82,7 +82,7 @@ collegeRegistrations, websiteFormSubmissions, website content collections: stand
 
 **accountEmailLinks**: `_id` · `userId` · `purpose` (confirmEmail / signInLink / resetPassword) · `tokenHash` · `redirectTo` · `expiresAt`
 
-**staffMembers**: `_id` · `userId` · `role` (admin / mentor) · `createdAt`
+**staffMembers**: `_id` · `userId` · `role` (admin / mentor / coordinator) · `createdAt` · `loginsAfter` (only when the email was not proven yet)
 
 **learnerProfiles**: `_id` · `userId` · `email` · `fullName` · `phone` · `college` · `address` · `city` · `state` · `pinCode` · `profilePhoto` ·
 `currentSituation` · `careerGoal` · `hoursPerWeek` · `education` · `resumeFilePath` · `resumeFileName` · `resumeDetails` · `updatedAt`

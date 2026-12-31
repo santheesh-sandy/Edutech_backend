@@ -33,7 +33,7 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 | User | user.model.js | `users` | `_id`, `email` | email, password hash, name, phone, linked sign-in accounts |
 | LoginSession | login-session.model.js | `loginSessions` | `tokenHash` | sign-in sessions (hashed, used once, expire) |
 | EmailLink | email-link.model.js | `accountEmailLinks` | `tokenHash` | links in account emails (confirmEmail, signInLink, resetPassword) |
-| StaffMember | staff-member.model.js | `staffMembers` | `userId` | admins and mentors |
+| StaffMember | staff-member.model.js | `staffMembers` | `userId` | admins, mentors and coordinators |
 | LearnerProfile | learner-profile.model.js | `learnerProfiles` | `userId` | name, phone, college, address, photo, resume |
 | LearnerProgress | learner-progress.model.js | `learnerProgress` | `userId` | enrolments (a list), completed lessons and the rest of the LMS progress |
 | LearnerEnrollment · LearnerModuleProgress | learner-enrollment / learner-module-progress.model.js | `learnerEnrollments` · `learnerModuleProgress` | `userId`+`courseNumber` · `enrollmentId`+`moduleNumber` | one document per enrolment (its `_id` is the enrollmentId) and per module of it; saved, read and linked in `models/learner-enrollments.js` (module progress, quiz questions and certificate dates are worked out there) |

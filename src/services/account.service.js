@@ -1,11 +1,27 @@
 // Sign-in accounts for the portal: GET / DELETE /rest/v1/login-accounts and POST /rest/v1/confirm-password-setup
-import { User, LearnerProfile, StaffMember, StudentRecord } from '../models/index.js';
+import { User, LearnerProfile, StaffMember, STAFF_ROLES, StudentRecord } from '../models/index.js';
 import { ApiError } from '../utils/api-error.js';
+import { toObjectId } from '../utils/ids.js';
 import { iso } from '../utils/helpers.js';
 import { eraseAccounts } from './account-erase.js';
 
-export function createAccountService() {
+export function createAccountService({ auth }) {
   return {
+    // Admin → Users: a staff login and its role (admins only: routes/data.routes.js)
+    saveStaff: async (ctx, { email, fullName, role, password, redirectTo }) => {
+      if (!STAFF_ROLES.includes(role)) throw new ApiError(400, 'Choose a role.', 'bad_request');
+      const { user, passwordKept, invite, proven } = await auth.staffAccount({ email, fullName, password, byUserId: ctx.uid });
+      await StaffMember.updateOne({ userId: user._id }, { $set: { role, ...(proven ? {} : { loginsAfter: new Date() }) }, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
+      const emailSent = invite ? await auth.inviteStaff(user, redirectTo) : null; // null: no email needed
+      return { id: String(user._id), email: user.email, role, passwordKept, emailSent };
+    },
+    removeStaff: async (ctx, id) => {
+      const userId = toObjectId(id);
+      if (userId && String(userId) === String(ctx.uid)) throw new ApiError(400, 'You cannot remove your own access.', 'own_account');
+      if (!userId || !(await StaffMember.deleteOne({ userId })).deletedCount) throw new ApiError(404, 'This staff login is no longer there', 'not_found');
+      return { id: String(userId) };
+    },
+
     // a student saved a password: kept on their student record (Admin → Learners shows "Has login")
     confirmPasswordSetup: async (ctx) => {
       if (!ctx.uid || !ctx.email) return 0;

@@ -1,6 +1,6 @@
 // Student and Faculty Ambassadors → ambassador.controller → ambassador.service → ambassadors, users.referredBy, learnerEnrollments
 import express from 'express';
-import { requireStaff, requireUser } from '../middleware/auth.middleware.js';
+import { requireAmbassadorStaff, requireUser } from '../middleware/auth.middleware.js';
 import { ambassadorController } from '../controllers/ambassador.controller.js';
 
 export function ambassadorRoutes(r, { services }) {
@@ -15,8 +15,8 @@ export function ambassadorRoutes(r, { services }) {
   r.get('/api/ambassador/me', A.me);
   r.get('/api/ambassador/members', A.members);                        // who joined with the link, and their progress
   r.get('/api/ambassador/referral/:code', A.referral);                // checkout: whose code it is
-  // Admin → Ambassadors
-  r.get('/api/admin/ambassadors', requireStaff, A.list);
-  r.patch('/api/admin/ambassadors/:id', requireStaff, json, A.setStatus); // { status: active | paused, pageUrl }
-  r.get('/api/admin/ambassadors/:id/members', requireStaff, A.staffMembers);
+  // Admin → Ambassadors (also for coordinators)
+  r.get('/api/admin/ambassadors', requireAmbassadorStaff, A.list);
+  r.patch('/api/admin/ambassadors/:id', requireAmbassadorStaff, json, A.setStatus); // { status: active | paused, pageUrl }
+  r.get('/api/admin/ambassadors/:id/members', requireAmbassadorStaff, A.staffMembers);
 }
