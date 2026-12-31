@@ -1,6 +1,6 @@
 // Student and Faculty Ambassadors → ambassador.controller → ambassador.service → ambassadors, users.referredBy, learnerEnrollments
 import express from 'express';
-import { requireAmbassadorStaff, requireUser } from '../middleware/auth.middleware.js';
+import { requireAmbassadorStaff, requireStaff, requireUser } from '../middleware/auth.middleware.js';
 import { ambassadorController } from '../controllers/ambassador.controller.js';
 
 export function ambassadorRoutes(r, { services }) {
@@ -15,8 +15,10 @@ export function ambassadorRoutes(r, { services }) {
   r.get('/api/ambassador/me', A.me);
   r.get('/api/ambassador/members', A.members);                        // who joined with the link, and their progress
   r.get('/api/ambassador/referral/:code', A.referral);                // checkout: whose code it is
-  // Admin → Ambassadors (also for coordinators)
+  // Admin → Ambassadors (a coordinator: everything but approving and pausing)
   r.get('/api/admin/ambassadors', requireAmbassadorStaff, A.list);
-  r.patch('/api/admin/ambassadors/:id', requireAmbassadorStaff, json, A.setStatus); // { status: active | paused, pageUrl }
+  r.patch('/api/admin/ambassadors/:id', requireStaff, json, A.setStatus); // { status: active | paused, pageUrl }
   r.get('/api/admin/ambassadors/:id/members', requireAmbassadorStaff, A.staffMembers);
+  r.get('/api/admin/ambassadors/:id/message', requireAmbassadorStaff, A.message);        // ?pageUrl= the welcome message, to read first
+  r.post('/api/admin/ambassadors/:id/message', requireAmbassadorStaff, json, A.sendMessage); // { pageUrl }: email it
 }

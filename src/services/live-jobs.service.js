@@ -4,6 +4,7 @@
 //   refresh()         reads the list now and updates the database → { found, matched, added, closed }
 //   refreshIfDue()    the same, once a week: from Friday 6:00 am India time (a failed try again after an hour); two servers never do it together
 //   start()           checks every 10 minutes (server.js)
+//   Openings added by staff (company-opening.service.js) come first in every list; the Friday update never touches them.
 //   list('6,17')      what visitors see: open, not hidden, last date not passed; with course numbers, only those courses
 //   adminList(), setHidden()   Admin → Jobs & internships
 // The list is another website: when it cannot be read, or suddenly has almost nothing, the stored openings stay as they are.
@@ -23,7 +24,7 @@ const FACTS = ['jobType', 'title', 'companyName', 'location', 'cities', 'payText
 const visibleCourses = () => Course.find({ courseNumber: { $gt: 0 }, courseType: { $nin: ['google', 'jobRole'] }, isDeleted: { $ne: true }, isHidden: { $nin: [true, 1] } }, { _id: 0, courseNumber: 1, title: 1, jobRoles: 1 }).sort({ courseNumber: 1 }).lean();
 const openNow = (now) => ({ isOpen: true, jobType: { $in: LIVE_JOB_TYPES }, updatedAt: { $gte: new Date(+now - STALE) }, $or: [{ closesAt: null }, { closesAt: { $gte: now } }] });
 
-export function createLiveJobsService({ config, fetch: doFetch, log = console.log }) {
+export function createLiveJobsService({ config, companyOpenings, fetch: doFetch, log = console.log }) {
   const on = () => !!config.jobFeedUrl;
   // value: the last try; lastUpdatedAt: the last update that worked
   const note = (set) => Counter.updateOne({ name: NAME }, { $set: set }, { upsert: true });
@@ -83,21 +84,23 @@ export function createLiveJobsService({ config, fetch: doFetch, log = console.lo
   };
   async function list(only) {
     const now = new Date(), ask = only === undefined ? null : String(only).split(',').slice(0, 100).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    const [rows, courses, s] = await Promise.all([
-      LiveJob.find({ ...openNow(now), isHidden: { $ne: true }, ...(ask && { courseNumbers: { $in: ask } }) }, PUBLIC).sort({ closesAt: 1, _id: 1 }).limit(1500).lean(), visibleCourses(), status(),
+    const [rows, courses, s, added] = await Promise.all([
+      LiveJob.find({ ...openNow(now), isHidden: { $ne: true }, ...(ask && { courseNumbers: { $in: ask } }) }, PUBLIC).sort({ closesAt: 1, _id: 1 }).limit(1500).lean(), visibleCourses(), status(), companyOpenings.visible(ask),
     ]);
     // a course hidden since the last update is not named
     const names = new Set(courses.map((c) => c.courseNumber).filter((n) => !ask || ask.includes(n)));
-    const data = rows.map(({ jobKey, ...j }) => ({ id: jobKey, ...j, courseNumbers: (j.courseNumbers || []).filter((n) => names.has(n)) })).filter((j) => j.courseNumbers.length);
+    const data = [...added, ...rows.map(({ jobKey, ...j }) => ({ id: jobKey, ...j }))].map((j) => ({ ...j, courseNumbers: (j.courseNumbers || []).filter((n) => names.has(n)) })).filter((j) => j.courseNumbers.length);
     const used = new Set(data.flatMap((j) => j.courseNumbers));
     return { data, courses: courses.filter((c) => used.has(c.courseNumber)).map((c) => ({ courseNumber: c.courseNumber, title: c.title })), updatedAt: s.updatedAt };
   }
   async function adminList() {
-    const [rows, courses, s] = await Promise.all([LiveJob.find(openNow(new Date()), { ...PUBLIC, _id: 1, applyLink: 1, sourceName: 1, isHidden: 1, createdAt: 1 }).sort({ createdAt: -1, _id: 1 }).limit(1500).lean(), visibleCourses(), status()]);
-    return { data: rows.map(({ _id, jobKey, ...j }) => ({ id: String(_id), ...j })), courses: courses.map((c) => ({ courseNumber: c.courseNumber, title: c.title })), status: s };
+    const [rows, courses, s, added] = await Promise.all([LiveJob.find(openNow(new Date()), { ...PUBLIC, _id: 1, applyLink: 1, sourceName: 1, isHidden: 1, createdAt: 1 }).sort({ createdAt: -1, _id: 1 }).limit(1500).lean(), visibleCourses(), status(), companyOpenings.list()]);
+    return { data: rows.map(({ _id, jobKey, ...j }) => ({ id: String(_id), ...j })), added, courses: courses.map((c) => ({ courseNumber: c.courseNumber, title: c.title })), status: s };
   }
-  async function setHidden(id, isHidden) {
+  async function setHidden(ctx, id, isHidden) {
     if (typeof isHidden !== 'boolean') throw new ApiError(400, 'isHidden must be true or false');
+    const own = await companyOpenings.setHidden(ctx, id, isHidden);
+    if (own) return own;
     const _id = toObjectId(id), j = _id && await LiveJob.findOneAndUpdate({ _id }, { $set: { isHidden } }, { returnDocument: 'after', lean: true });
     if (!j) throw new ApiError(404, 'Opening not found');
     return { id: String(j._id), isHidden: j.isHidden };

@@ -94,7 +94,7 @@ export function createAuthService({ config, mailer }) {
   }
 
   // who is calling: { uid, email, role: 'anon' | 'authenticated', staffRole(), isStaff() }
-  // isStaff(): admin or mentor. A coordinator is not: only routes with requireAmbassadorStaff let them in.
+  // isStaff(): admin or mentor. A coordinator or industry login is not: only routes with requireAmbassadorStaff / requireIndustryStaff let them in.
   function context(req) {
     const h = String((req.headers && req.headers.authorization) || '');
     const ctx = { uid: null, email: null, role: 'anon', _staff: undefined };

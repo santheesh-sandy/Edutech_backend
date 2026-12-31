@@ -38,18 +38,19 @@ import { LearnerEnrollment } from './learner-enrollment.model.js';
 import { LearnerModuleProgress } from './learner-module-progress.model.js';
 import { CollegeRegistration } from './college-registration.model.js';
 import { Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES } from './ambassador.model.js';
+import { CompanyOpening, EMPLOYMENT_TYPES } from './company-opening.model.js';
 import { TABLES } from './tables.js';
 
 export {
   Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LoginSession, EmailLink, StaffMember, STAFF_ROLES, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
   OnlinePayment, StudentRecord, nextStudentCode, useStudentCode, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone, TABLES,
-  JobOpening, LiveJob, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
+  JobOpening, LiveJob, CompanyOpening, EMPLOYMENT_TYPES, Hackathon, SearchEntry, Coupon, findCoupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, STANDARD_PACKAGES, PACKAGE_PRICING_VERSION, PACKAGE_FEATURES, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 };
 
 export const ALL_MODELS = [
   Ambassador, User, LoginSession, EmailLink, StaffMember, LearnerProfile, LearnerProgress, LearnerQuestion, Course,
   OnlinePayment, StudentRecord, CourseBatch, WebsiteForm, RateLimit, Counter, CourseModule, CourseLesson, CourseQuizQuestion, CourseModuleMaterial, CourseCapstone,
-  JobOpening, LiveJob, Hackathon, SearchEntry, Coupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
+  JobOpening, LiveJob, CompanyOpening, Hackathon, SearchEntry, Coupon, SkillAssessment, SkillAssessmentScore, SkillAssessmentAnswer, SkillAssessmentAttempt, SubscriptionPackage, LearnerSubscription, LearnerQuizResult, LearnerResume, LearnerJobApplication, LearnerCertificate, PaymentError, LearnerEnrollment, LearnerModuleProgress, BuiltInQuizQuestion, CourseMediaFile, CollegeRegistration,
 ];
 
 // next number of a sequence (questionNumber, collegeRegistration, courseBatch)

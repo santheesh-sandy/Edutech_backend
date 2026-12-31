@@ -28,7 +28,7 @@ React website / learning portal  ⇄  HTTP / REST  ⇄  routes → auth middlewa
 Code: `src/routes/<feature>.routes.js` · `src/middleware/` · `src/controllers/` · `src/services/` · `src/models/<name>.model.js`. Name mapping: STRUCTURE.md.
 
 Who: **anyone** = no sign-in needed · **user** = signed in · **owner** = only your own rows · **staff** = admin or mentor ·
-**coordinator** = Admin → Ambassadors only (collection `staffMembers`; Admin → Users → Add staff login, or `npm run make-admin -- email@domain admin`).
+**coordinator** = Admin → Ambassadors only, without approving or pausing; **industry** = Admin → Jobs & internships only (collection `staffMembers`; Admin → Users → Add staff login, or `npm run make-admin -- email@domain admin`).
 
 **Test every endpoint in Postman:** import `postman/InGage-API.postman_collection.json` and
 `postman/InGage-Local.postman_environment.json` (or `InGage-Live`), pick the environment, then **Run collection**
@@ -160,7 +160,7 @@ Access rules: `src/policies/table-access.policy.js`.
 
 | Method | Path | Who | Does |
 |---|---|---|---|
-| POST | `/api/admin/staff` | admin | `{ email, fullName, role: admin\|mentor\|coordinator, password?, redirectTo }` adds a staff login or changes its role → `{ id, email, role, passwordKept, emailSent }`. No password: a link to choose one is emailed. An account whose email is proven keeps its password |
+| POST | `/api/admin/staff` | admin | `{ email, fullName, role: admin\|mentor\|coordinator\|industry, password?, redirectTo }` adds a staff login or changes its role → `{ id, email, role, passwordKept, emailSent }`. No password: a link to choose one is emailed. An account whose email is proven keeps its password |
 | DELETE | `/api/admin/staff/:id` | admin | no Admin access any more; the account stays |
 | GET | `/rest/v1/login-accounts` | staff | every sign-in account (no passwords) for Admin → Users |
 | DELETE | `/rest/v1/login-accounts` | staff | `{ emails: [ … ] }` erases learners and their data; staff accounts and payment records are kept → `{ erased, kept }` |
@@ -218,9 +218,11 @@ the frontend (`ingage-frontend/src/mocks/`). Answers are `{ data }`; lists add
 | GET / POST | `/api/admin/website/courses` | staff | Admin → Courses: list / add Google and job role program pages (portal courses are saved through `PUT /rest/v1/course-catalog`) |
 | PUT / DELETE | `/api/admin/website/courses/:id` | staff | change / remove |
 | GET | `/api/live-jobs` | anyone | internships and jobs matched to the courses: `{ data, courses, updatedAt }` (collection `liveJobs`, collected every Friday, 6:00 am India time); no pay, no apply link. `?courses=1,6`: only these courses |
-| GET | `/api/admin/live-jobs` | staff | the same with hidden ones and the last update (`status`) |
-| POST | `/api/admin/live-jobs/refresh` | staff | update now → `{ data: { found, matched, added, closed } }` |
-| PATCH | `/api/admin/live-jobs/:id` | staff | `{ isHidden: true \| false }` |
+| GET | `/api/admin/live-jobs` | staff, industry | `{ data, added, courses, status }`: automatic openings, those added by staff (collection `companyOpenings`), also hidden ones; every course; the last update |
+| POST | `/api/admin/live-jobs` | staff, industry | adds an opening: `{ courseNumbers, clientCompany, industrySector, employmentType, roleDomain, vacancies, eligibility, experience, location, salaryStipend, perksBenefits }`; courses, company, type, role and vacancies are needed |
+| PUT · DELETE | `/api/admin/live-jobs/:id` | staff, industry | changes or deletes an added opening |
+| POST | `/api/admin/live-jobs/refresh` | staff, industry | update now → `{ data: { found, matched, added, closed } }` |
+| PATCH | `/api/admin/live-jobs/:id` | staff, industry | `{ isHidden: true \| false }`, either kind |
 
 What each page calls (About, Contact, Center of Excellence, Webinar and the policy pages call nothing):
 
@@ -251,9 +253,11 @@ Signed out: 401. Not staff: 403. A wrong file type: 400. Larger than `MEDIA_UPLO
 
 | Method · path | What it gives |
 |---|---|
-| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors; these three also for a coordinator) |
+| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors; also for a coordinator, all but the PATCH: theirs has `isMine`, their one code CA-XXXXXX, made at the first visit) |
 | `PATCH /api/admin/ambassadors/:id` | `{ status: active\|paused, pageUrl }`; the first approval sends the ambassador an email |
 | `GET /api/admin/ambassadors/:id/members` | the same as `GET /api/ambassador/members` |
+| `GET /api/admin/ambassadors/:id/message?pageUrl=` | the welcome message with the ambassador's link → `{ data: { subject, text, html } }`; 409 while not active |
+| `POST /api/admin/ambassadors/:id/message` | `{ pageUrl }` emails that message (up to 3 an hour each) → `{ id, welcomeSentAt }`; 502 when the email could not be sent |
 
 ## 7e. Student and Faculty Ambassadors (`/api/ambassador`)
 

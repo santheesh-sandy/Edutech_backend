@@ -1,9 +1,12 @@
 // Sign-in accounts for the portal: GET / DELETE /rest/v1/login-accounts and POST /rest/v1/confirm-password-setup
-import { User, LearnerProfile, StaffMember, STAFF_ROLES, StudentRecord } from '../models/index.js';
+import { Ambassador, User, LearnerProfile, StaffMember, STAFF_ROLES, StudentRecord } from '../models/index.js';
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId } from '../utils/ids.js';
 import { iso } from '../utils/helpers.js';
 import { eraseAccounts } from './account-erase.js';
+
+// the code of a coordinator works only while they are one
+const coordinatorCode = (userId, isOn) => Ambassador.updateOne({ learnerUserId: userId, ambassadorType: 'coordinator' }, { $set: { status: isOn ? 'active' : 'paused', updatedAt: new Date() } });
 
 export function createAccountService({ auth }) {
   return {
@@ -12,6 +15,7 @@ export function createAccountService({ auth }) {
       if (!STAFF_ROLES.includes(role)) throw new ApiError(400, 'Choose a role.', 'bad_request');
       const { user, passwordKept, invite, proven } = await auth.staffAccount({ email, fullName, password, byUserId: ctx.uid });
       await StaffMember.updateOne({ userId: user._id }, { $set: { role, ...(proven ? {} : { loginsAfter: new Date() }) }, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
+      await coordinatorCode(user._id, role === 'coordinator');
       const emailSent = invite ? await auth.inviteStaff(user, redirectTo) : null; // null: no email needed
       return { id: String(user._id), email: user.email, role, passwordKept, emailSent };
     },
@@ -19,6 +23,7 @@ export function createAccountService({ auth }) {
       const userId = toObjectId(id);
       if (userId && String(userId) === String(ctx.uid)) throw new ApiError(400, 'You cannot remove your own access.', 'own_account');
       if (!userId || !(await StaffMember.deleteOne({ userId })).deletedCount) throw new ApiError(404, 'This staff login is no longer there', 'not_found');
+      await coordinatorCode(userId, false);
       return { id: String(userId) };
     },
 

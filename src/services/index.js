@@ -16,6 +16,7 @@ import { createWebsiteAdminService } from './website-admin.service.js';
 import { createAdminReportService } from './admin-report.service.js';
 import { createDailyReportService } from './daily-report.service.js';
 import { createAmbassadorService } from './ambassador.service.js';
+import { createCompanyOpeningService } from './company-opening.service.js';
 import { createCourseMediaService } from './course-media.service.js';
 import { createSkillPlansService } from './skill-plans.service.js';
 import { createCollegeRegistrationService } from './college-registration.service.js';
@@ -27,6 +28,7 @@ export function createServices({ config, mailer = createMailer(config), jobFetch
   // skill assessment, report and yearly packages (a package paid by CCAvenue starts here)
   const skillPlans = createSkillPlansService({ auth, config });
   const payments = createPaymentService({ config, skillPlans });
+  const companyOpenings = createCompanyOpeningService();
   const data = createDataService({ courses, s3 });
   return {
     mailer, auth, s3, courses, payments, skillPlans,
@@ -38,10 +40,11 @@ export function createServices({ config, mailer = createMailer(config), jobFetch
     storage: createStorageService({ config, limit: auth.limit }),
     chat: createChatService({ config, auth }),
     website: createWebsiteService({ auth, config, courseService: courses }),
-    liveJobs: createLiveJobsService({ config, fetch: jobFetch }),
+    liveJobs: createLiveJobsService({ config, companyOpenings, fetch: jobFetch }),
     websiteAdmin: createWebsiteAdminService(),
     adminReports: createAdminReportService(),
     ambassadors: createAmbassadorService({ config, auth, mailer }),
+    companyOpenings,
     dailyReport: createDailyReportService({ config, mailer }),
     courseMedia: createCourseMediaService({ config, s3, courses }),
   };

@@ -5,7 +5,7 @@
 //   stamp(ctx, set)    → what the server fills in on a change (who and when)
 //   touch              → updatedAt = now on every change
 //   remove(ctx)        → true when deleting is allowed (rows are still limited by read())
-// ctx: { uid, email, role: 'anon' | 'authenticated', isStaff() } (isStaff: admin or mentor, not coordinator)
+// ctx: { uid, email, role: 'anon' | 'authenticated', isStaff() } (isStaff: admin or mentor, not coordinator or industry)
 // Column names: models/tables.js.
 import { PORTAL_COURSE } from '../models/course.model.js';
 import { STUDENT_STATUSES, nextStudentCode, useStudentCode } from '../models/student-record.model.js';

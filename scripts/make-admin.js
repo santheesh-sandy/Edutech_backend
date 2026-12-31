@@ -1,4 +1,4 @@
-// Make an account staff (Admin dashboard access):  npm run make-admin -- someone@ingageedutech.com [admin|mentor|coordinator]
+// Make an account staff (Admin dashboard access):  npm run make-admin -- someone@ingageedutech.com [admin|mentor|coordinator|industry]
 // The person signs up on the site first (or is migrated from the backend), then run this once.
 import { loadDotEnv, readConfig } from '../src/config/env.js';
 import { connect } from '../src/config/database.js';
@@ -7,7 +7,7 @@ import { User, StaffMember, STAFF_ROLES } from '../src/models/index.js';
 loadDotEnv();
 const [email, role = 'admin'] = process.argv.slice(2);
 if (!email || !STAFF_ROLES.includes(role)) {
-  console.error('Usage: npm run make-admin -- <email> [admin|mentor|coordinator]');
+  console.error('Usage: npm run make-admin -- <email> [admin|mentor|coordinator|industry]');
   process.exit(1);
 }
 const config = readConfig();

@@ -5,15 +5,17 @@ import jwt from 'jsonwebtoken';
 import { randomBytes, randomInt } from 'node:crypto';
 import { Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LearnerProfile, LearnerEnrollment, OnlinePayment } from '../models/index.js';
 import { hashPassword, passwordMatches, PASSWORD_RULE } from './auth.service.js';
+import { ambassadorMessage } from './ambassador-message.js';
 import { ApiError } from '../utils/api-error.js';
 import { toObjectId } from '../utils/ids.js';
 import { sha256, now, normEmail, okEmail, pwOk, indianMobile } from '../utils/helpers.js';
 
-const TITLE = { student: 'Student Ambassador', faculty: 'Faculty Ambassador' };
+const TITLE = { student: 'Student Ambassador', faculty: 'Faculty Ambassador', coordinator: 'Ambassador Coordinator' };
 export const AMBASSADOR_LOGIN_SECONDS = 7 * 86400;
 const JOIN_SECONDS = 3600; // known from Google or the learner account, still filling in the form
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: easy to read out
-const newCode = (type) => (type === 'faculty' ? 'FA-' : 'SA-') + Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+const LETTER = { student: 'SA-', faculty: 'FA-', coordinator: 'CA-' };
+const newCode = (type) => LETTER[type] + Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const bad = (message, code = 'invalid_fields') => new ApiError(400, message, code);
 
@@ -31,7 +33,7 @@ export async function ambassadorBadge({ uid, email }) {
 // the ambassador a referral code belongs to, while active (auth.service saves it on the new account)
 export async function referrerOf(code) {
   const c = String(code || '').trim().toUpperCase();
-  if (!/^[SF]A-[A-Z0-9]{6}$/.test(c)) return null;
+  if (!/^[SFC]A-[A-Z0-9]{6}$/.test(c)) return null;
   const a = await Ambassador.findOne({ referralCode: c, status: 'active' }, { _id: 1 }).lean();
   return a ? a._id : null;
 }
@@ -179,7 +181,7 @@ export function createAmbassadorService({ config, auth, mailer }) {
     const email = normEmail(b.email);
     if (!okEmail(email)) throw bad('Please enter a valid email address.');
     await allow('ambforgot:' + email, 3, 900);
-    const a = await Ambassador.findOne({ email }).lean();
+    const a = await Ambassador.findOne({ email, ambassadorType: { $in: AMBASSADOR_TYPES } }).lean();
     if (!a) return { ok: true }; // the same answer whether or not the account exists
     const token = randomBytes(32).toString('base64url');
     await Ambassador.updateOne({ _id: a._id }, { $set: { resetTokenHash: sha256(token), resetExpiresAt: new Date(Date.now() + 864e5) } });
@@ -227,7 +229,19 @@ export function createAmbassadorService({ config, auth, mailer }) {
   }
 
   /* ---------- staff: Admin → Ambassadors ---------- */
-  async function list() {
+  // a coordinator has one code of their own, like a student ambassador. Made the first time they open the page.
+  async function ownCode(ctx) {
+    const u = await User.findById(toObjectId(ctx.uid), { email: 1, fullName: 1 }).lean();
+    for (let i = 0; ; i++) {
+      const a = await ambassadorOf(u._id, u.email);
+      if (a) return a;
+      try {
+        await Ambassador.create({ ambassadorType: 'coordinator', status: 'active', referralCode: newCode('coordinator'), email: u.email, learnerUserId: u._id, fullName: u.fullName || 'Ambassador Coordinator', phone: '', college: config.siteName, department: '', approvedAt: now(), createdAt: now(), updatedAt: now() });
+      } catch (e) { if (!e || e.code !== 11000 || i > 4) throw e; } // made at the same moment, or the code was taken
+    }
+  }
+  async function list(ctx) {
+    const mine = (await ctx.staffRole()) === 'coordinator' ? String((await ownCode(ctx))._id) : '';
     const [rows, counts, learners] = await Promise.all([
       Ambassador.find({}, { passwordHash: 0, resetTokenHash: 0, resetExpiresAt: 0 }).sort({ createdAt: -1 }).lean(),
       User.aggregate([{ $match: { referredBy: { $type: 'objectId' } } }, { $group: { _id: '$referredBy', n: { $sum: 1 } } }]),
@@ -235,7 +249,7 @@ export function createAmbassadorService({ config, auth, mailer }) {
     ]);
     const learning = new Set(learners.map((u) => u.email));
     const n = new Map(counts.map((c) => [String(c._id), c.n]));
-    return rows.map((a) => ({ ...view(a), id: String(a._id), referralCode: a.referralCode, lastSignInAt: a.lastSignInAt || null, memberCount: n.get(String(a._id)) || 0, isLearner: learning.has(a.email) }));
+    return rows.filter((a) => !mine || a.ambassadorType !== 'coordinator' || String(a._id) === mine).map((a) => ({ ...view(a), id: String(a._id), isMine: String(a._id) === mine, referralCode: a.referralCode, lastSignInAt: a.lastSignInAt || null, welcomeSentAt: a.welcomeSentAt || null, memberCount: n.get(String(a._id)) || 0, isLearner: learning.has(a.email) }));
   }
   async function find(id) {
     const a = toObjectId(id) && await Ambassador.findById(toObjectId(id)).lean();
@@ -254,7 +268,26 @@ export function createAmbassadorService({ config, auth, mailer }) {
     }
     return { id: String(a._id), status: b.status };
   }
+  // the welcome message of an approved ambassador: read it first (also for WhatsApp), then email it
+  async function messageOf(id, pageUrl) {
+    const a = await find(id);
+    if (a.ambassadorType === 'coordinator') throw bad('This code belongs to the coordinator.', 'bad_request');
+    if (a.status !== 'active') throw new ApiError(409, 'This ambassador is not active, so the link does not work yet.', 'not_active');
+    return { a, m: ambassadorMessage({ company: config.siteName, origin: new URL(auth.safeRedirect(pageUrl)).origin, ambassadorType: a.ambassadorType, referralCode: a.referralCode }) };
+  }
+  const message = async (id, pageUrl) => (await messageOf(id, pageUrl)).m;
+  async function sendMessage(id, pageUrl) {
+    const { a, m } = await messageOf(id, pageUrl);
+    await allow('ambwelcome:' + a._id, 3, 3600);
+    try { await mailer.send({ to: a.email, ...m }); } catch (e) {
+      console.error('ambassador welcome email failed:', e.message);
+      throw new ApiError(502, 'The email could not be sent. Please try again later.', 'email_not_sent');
+    }
+    const welcomeSentAt = now();
+    await Ambassador.updateOne({ _id: a._id }, { $set: { welcomeSentAt } });
+    return { id: String(a._id), welcomeSentAt };
+  }
   const membersForStaff = async (id) => membersOf((await find(id))._id);
 
-  return { join, login, google, learner, current, referral, view, forgot, resetPassword, myMembers, list, setStatus, membersForStaff };
+  return { join, login, google, learner, current, referral, view, forgot, resetPassword, myMembers, list, setStatus, message, sendMessage, membersForStaff };
 }

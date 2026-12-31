@@ -1,8 +1,9 @@
-// StaffMember → collection "staffMembers": admins, mentors and coordinators (a coordinator opens Admin → Ambassadors only).
+// StaffMember → collection "staffMembers": admins, mentors, and two logins that open one Admin page only:
+// coordinator → Ambassadors (messages, no approving), industry → Jobs & internships.
 import mongoose from 'mongoose';
 import { opts, model, ObjectId } from './model-base.js';
 
-export const STAFF_ROLES = ['admin', 'mentor', 'coordinator'];
+export const STAFF_ROLES = ['admin', 'mentor', 'coordinator', 'industry'];
 
 const staffMemberSchema = new mongoose.Schema({
   userId: { type: ObjectId, unique: true },

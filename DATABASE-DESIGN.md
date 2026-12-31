@@ -23,7 +23,7 @@ The existing `ingage` database is left untouched as a backup; its data was copie
 | users | **users** | accounts |
 | refresh_tokens | **loginSessions** | signed-in sessions |
 | email_tokens | **accountEmailLinks** | confirm / reset-password / invite links |
-| staff | **staffMembers** | admins, mentors and Ambassador coordinators |
+| staff | **staffMembers** | admins, mentors, Ambassador coordinators and Industry Connect |
 | profiles | **learnerProfiles** | learner details |
 | learner_state | **learnerProgress** | enrolments and course progress |
 | doubts | **learnerQuestions** | doubts and answers |
@@ -41,6 +41,7 @@ Website content (added December 2026; before that it was written in the React co
 |---|---|---|
 | **jobOpenings** | one role on Careers or Apply | `listingType` + `jobCode` |
 | **liveJobs** | one internship or job of another company that matches a course | `jobKey` |
+| **companyOpenings** | one opening of a client company, added by staff | `_id` |
 | **hackathons** | one hackathon | `hackathonCode` |
 | **websiteSearchEntries** | one website search result | `entryCode` |
 | **discountCoupons** | one coupon of the website price card | `couponCode` |
@@ -82,7 +83,7 @@ collegeRegistrations, websiteFormSubmissions, website content collections: stand
 
 **accountEmailLinks**: `_id` · `userId` · `purpose` (confirmEmail / signInLink / resetPassword) · `tokenHash` · `redirectTo` · `expiresAt`
 
-**staffMembers**: `_id` · `userId` · `role` (admin / mentor / coordinator) · `createdAt` · `loginsAfter` (only when the email was not proven yet)
+**staffMembers**: `_id` · `userId` · `role` (admin / mentor / coordinator / industry) · `createdAt` · `loginsAfter` (only when the email was not proven yet)
 
 **learnerProfiles**: `_id` · `userId` · `email` · `fullName` · `phone` · `college` · `address` · `city` · `state` · `pinCode` · `profilePhoto` ·
 `currentSituation` · `careerGoal` · `hoursPerWeek` · `education` · `resumeFilePath` · `resumeFileName` · `resumeDetails` · `updatedAt`
@@ -131,7 +132,7 @@ Four parts of `lmsData` have their own collections (the API still sends one `lms
 
 **studentRecords** (one per student, also before they have an account): `_id` · `studentCode` (ING-000001) · `fullName` · `email` (one record per email) · `phone` · `college` · `city` · `origin` · `courses` [title] · `coursePayments` [{ courseTitle, amount, orderNumber, paidAt }] · `batchName` · `status` (active / inactive) · `loginMethod` · `passwordSetAt` · `notes` · `updatedBy` · `createdAt` · `updatedAt`
 
-**ambassadors**: `_id` · `ambassadorType` (student | faculty) · `status` (pending | active | paused) · `referralCode` (SA-XXXXXX | FA-XXXXXX, unique) · `email` (unique) · `passwordHash` (none: Google or learner login) · `googleAccountId` · `learnerUserId` (→ `users._id`, the learner account that may open it) · `emailVerifiedAt` · `fullName` · `phone` · `college` · `department` · `approvedAt` · `lastSignInAt` · `createdAt`. A learner who signed up with the link has `users.referredBy` → `ambassadors._id`.
+**ambassadors**: `_id` · `ambassadorType` (student | faculty | coordinator: the one code of a coordinator login) · `status` (pending | active | paused) · `referralCode` (SA-XXXXXX | FA-XXXXXX | CA-XXXXXX, unique) · `email` (unique) · `passwordHash` (none: Google or learner login) · `googleAccountId` · `learnerUserId` (→ `users._id`, the learner account that may open it) · `emailVerifiedAt` · `fullName` · `phone` · `college` · `department` · `approvedAt` · `welcomeSentAt` · `lastSignInAt` · `createdAt`. A learner who signed up with the link has `users.referredBy` → `ambassadors._id`.
 
 **collegeRegistrations**: `_id` · `registrationNumber` (CR-2026-00001) · `collegeName` · `collegeEmail` · `contactPersonName` · `mobileNumber` · `institutionType` · `studentCount` · `trainingInterest` · staff: `status` (new / contacted / scheduled / done) · `location` · `designation` · `departments` · `studyYear` · `webinarDate` · `notes` · `updatedBy` · `createdAt` · `updatedAt`
 
@@ -166,6 +167,9 @@ Every website content document also has `sortOrder` · `isActive` (false = hidde
 `location` · `cities` · `payText` · `monthlyPay` · `experience` · `applyLink` · `sourceName` · `courseNumbers` (→ courses) ·
 `lastDateText` · `closesAt` · `checkedAt` · `isOpen` · `isHidden` (set by Admin) · `createdAt` · `updatedAt`.
 The last update is in `numberCounters`, name `liveJobsUpdate`.
+
+**companyOpenings** (Admin → Jobs & internships): `courseNumbers` (→ courses) · `clientCompany` · `industrySector` · `employmentType` (Full-time / Part-time / Internship / Contract / Freelance) ·
+`roleDomain` · `vacancies` · `eligibility` · `experience` · `location` · `salaryStipend` · `perksBenefits` · `isHidden` · `createdBy` · `updatedBy` · `createdAt` · `updatedAt`
 
 **hackathons**: `hackathonCode` · `eventStatus` (active / previous) · `title` · `subtitle` · `badge` · `domain` · `image` ·
 `description` · `targetTools` · active: `registrationDeadline`, `finaleDate`, `prizePool`, `teamSize`, `eligibility`, `format` ·

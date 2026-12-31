@@ -3,7 +3,8 @@
 //   requireUser  401 unless signed in
 //   requireStaff 403 unless the account is staff (admin or mentor)
 //   requireAdmin 403 unless it is an admin
-//   requireAmbassadorStaff   admin, mentor or coordinator (Admin → Ambassadors)
+//   requireAmbassadorStaff   admin, mentor or coordinator (Admin → Ambassadors: list, members, message)
+//   requireIndustryStaff     admin, mentor or industry (Admin → Jobs & internships)
 import { ApiError } from '../utils/api-error.js';
 
 export const attachUser = (auth) => (req, res, next) => { req.ctx = auth.context(req); next(); };
@@ -20,3 +21,4 @@ const requireRole = (...roles) => (req, res, next) => {
 export const requireStaff = requireRole('admin', 'mentor');
 export const requireAdmin = requireRole('admin');
 export const requireAmbassadorStaff = requireRole('admin', 'mentor', 'coordinator');
+export const requireIndustryStaff = requireRole('admin', 'mentor', 'industry');
