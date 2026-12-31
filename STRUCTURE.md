@@ -51,7 +51,7 @@ Database: `ingageEdutech` (live, online), `ingageEdutechQa` (QA), `ingageEdutech
 | CourseBatch | course-batch.model.js | `courseBatches` | `batchCode` | batches of a course |
 | WebsiteForm | website-form.model.js | `websiteFormSubmissions` | `_id` | website forms |
 | JobOpening | job-opening.model.js | `jobOpenings` | `listingType` + `jobCode` | roles on Careers and Apply |
-| LiveJob | live-job.model.js | `liveJobs` | `jobKey` | internships and jobs of other companies, collected daily and matched to courses (`courseNumbers`) |
+| LiveJob | live-job.model.js | `liveJobs` | `jobKey` | internships and jobs of other companies, collected every Friday and matched to courses (`courseNumbers`) |
 | Hackathon | hackathon.model.js | `hackathons` | `hackathonCode` | Hackathons page |
 | SearchEntry | search-entry.model.js | `websiteSearchEntries` | `entryCode` | website search |
 | Coupon | coupon.model.js | `discountCoupons` | `couponCode` | website price card coupons |

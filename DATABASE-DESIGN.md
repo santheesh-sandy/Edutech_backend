@@ -162,7 +162,7 @@ Every website content document also has `sortOrder` · `isActive` (false = hidde
 `experience`, `about`, `responsibilities`, `requirements` · apply: `category`, `experienceLevel`, `applicationType`,
 `targetJourney`, `description`, `highlights`, `skills`
 
-**liveJobs** (collected daily): `jobKey` · `jobType` (Internship / Fresher job) · `title` · `companyName` ·
+**liveJobs** (collected every Friday): `jobKey` · `jobType` (Internship / Fresher job) · `title` · `companyName` ·
 `location` · `cities` · `payText` · `monthlyPay` · `experience` · `applyLink` · `sourceName` · `courseNumbers` (→ courses) ·
 `lastDateText` · `closesAt` · `checkedAt` · `isOpen` · `isHidden` (set by Admin) · `createdAt` · `updatedAt`.
 The last update is in `numberCounters`, name `liveJobsUpdate`.

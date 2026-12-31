@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { createMailer } from '../src/services/mail.service.js';
 import { ALL_MODELS } from '../src/models/index.js';
 import { coursesFor } from '../src/services/job-course-match.js';
+import { lastFriday } from '../src/services/live-jobs.service.js';
 import { openingsOf, monthlyPay, parseDate } from '../src/services/job-feed.js';
 
 const ORIGIN = 'http://localhost:5173', DAY = 864e5;
@@ -134,16 +135,23 @@ test('a list that fails, changes format or is empty changes nothing, and Admin s
   assert.match((await get('/api/admin/live-jobs', staff)).body.status.error, /only 0/);
 });
 
-test('once a day: not again before, a failed try again after an hour; the last date passes', async () => {
-  send(js(feed(line('Cyber Security Internship'), line('SEO Internship'))));
-  await svc.refresh();
-  const t = Date.now();
-  assert.equal(await svc.refreshIfDue(new Date(t + 36e5)), 'not-due');
+test('every Friday at 6:00 am India time; a failed try again after an hour; the last date passes', async () => {
+  const at = (s) => new Date(s + '+05:30'), rows = () => send(js(feed(...['Cyber Security Internship', 'SEO Internship'].map((t) => line(t, { last: '30-Dec-2099' })))));
+  assert.equal(+lastFriday(at('2027-01-08T06:00')), +at('2027-01-08T06:00'));
+  assert.equal(+lastFriday(at('2027-01-08T05:59')), +at('2027-01-01T06:00'));
+  assert.equal(+lastFriday(at('2027-01-14T23:59')), +at('2027-01-08T06:00'));
+  rows();
+  await svc.refresh(at('2027-01-05T10:00')); // Admin's "Update now" on a Tuesday
+  for (const s of ['2027-01-05T12:00', '2027-01-07T23:00', '2027-01-08T05:50']) assert.equal(await svc.refreshIfDue(at(s)), 'not-due', s);
   reply = () => new Response('x', { status: 500 });
-  await assert.rejects(svc.refreshIfDue(new Date(t + DAY + 6e4)));
-  assert.equal(await svc.refreshIfDue(new Date(t + DAY + 12e4)), 'not-due');
-  send(js(feed(line('Cyber Security Internship'), line('SEO Internship'))));
-  assert.equal(await svc.refreshIfDue(new Date(t + DAY + 37e5)), 'done');
-  await db.collection('liveJobs').updateMany({}, { $set: { closesAt: new Date(t - 1000) } });
+  await assert.rejects(svc.refreshIfDue(at('2027-01-08T06:05')));
+  assert.equal(await svc.refreshIfDue(at('2027-01-08T06:15')), 'not-due');
+  rows();
+  assert.equal(await svc.refreshIfDue(at('2027-01-08T07:05')), 'done');
+  for (const s of ['2027-01-08T08:10', '2027-01-09T09:00', '2027-01-14T23:00']) assert.equal(await svc.refreshIfDue(at(s)), 'not-due', s);
+  // the server was off on Friday: updated when it starts again
+  assert.equal(await svc.refreshIfDue(at('2027-01-17T11:00')), 'done');
+  assert.equal(await svc.refreshIfDue(at('2027-01-22T06:01')), 'done', 'the next Friday is kept');
+  await db.collection('liveJobs').updateMany({}, { $set: { closesAt: new Date(Date.now() - 1000) } });
   assert.deepEqual(await titles(), []);
 });

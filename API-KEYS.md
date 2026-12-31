@@ -87,7 +87,7 @@ a test learner, a few form submissions and unpaid CCAvenue orders: delete them a
 | `SITE_NAME` | `InGage EduTech` | Name in emails |
 | `FORM_NOTIFY_EMAIL` | – | Who gets an email for every website form (comma separated). Not set: `noreply@ingageedutech.com`; `none`: no emails. Needs `SMTP_URL` |
 | `DAILY_REPORT_EMAIL` | – | Who gets the daily report at 9 PM India time: enrolments, payments and student details (comma separated). Not set: `noreply@ingageedutech.com` and `sriharsha@myingage.com`; `none`: no report. Needs `SMTP_URL`. See it without sending: `npm run daily-report` |
-| `JOB_FEED_URL` · `JOB_SHEET_ID` | the InGage internship website | Where the internships and jobs matched to the courses come from, read once a day. `none`: off |
+| `JOB_FEED_URL` · `JOB_SHEET_ID` | the InGage internship website | Where the internships and jobs matched to the courses come from, read every Friday. `none`: off |
 | `PROGRAM_FEE` | `2499` | Fee of a Google program registration when the program is not in the database; the others are charged their own fee (Admin → Courses) |
 | `FORM_RATE_LIMIT` | `30` | Website form submissions per 10 minutes from one internet address |
 | `DNS_SERVERS` | `1.1.1.1,8.8.8.8` | Only if MongoDB Atlas fails with "querySrv ECONNREFUSED": DNS servers for the `mongodb+srv` lookup (used automatically) |

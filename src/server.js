@@ -9,7 +9,7 @@ await connect(config.mongoUri, config.dbName);
 const { app, services } = createApp({ config });
 // every day at 9 PM (India time): the day's enrolments and payments, by email to the admin
 services.dailyReport.start();
-// once a day: internships and jobs that match the courses, from the openings list to MongoDB (liveJobs)
+// every Friday: internships and jobs that match the courses, from the openings list to MongoDB (liveJobs)
 services.liveJobs.start();
 // every 10 minutes: payments whose answer never came back are looked up at CCAvenue
 services.paymentRecheck.start();

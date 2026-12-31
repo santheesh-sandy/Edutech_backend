@@ -54,7 +54,7 @@ export function readConfig(env = process.env) {
     formNotifyTo: /^none$/i.test(String(env.FORM_NOTIFY_EMAIL || '').trim()) ? '' : String(env.FORM_NOTIFY_EMAIL || '').trim() || 'noreply@ingageedutech.com',
     // who gets the daily report at 9 PM (comma-separated; "none" = no report)
     dailyReportTo: /^none$/i.test(String(env.DAILY_REPORT_EMAIL || '').trim()) ? '' : String(env.DAILY_REPORT_EMAIL || '').trim() || 'noreply@ingageedutech.com, sriharsha@myingage.com',
-    // internships and jobs shown to learners, collected once a day: the openings list of the InGage internship website and its
+    // internships and jobs shown to learners, collected every Friday: the openings list of the InGage internship website and its
     // Google Sheet (JOB_FEED_URL=none: off; JOB_SHEET_ID=none: only the list)
     jobFeedUrl: /^none$/i.test(String(env.JOB_FEED_URL || '').trim()) ? '' : String(env.JOB_FEED_URL || '').trim() || 'https://ingageintenship.vercel.app/data.js',
     jobSheetId: /^none$/i.test(String(env.JOB_SHEET_ID || '').trim()) ? '' : String(env.JOB_SHEET_ID || '').trim() || '1zyoLl4LD04ItGSYkZo5orrUD9txcIcffRbvA4ya0EX4',

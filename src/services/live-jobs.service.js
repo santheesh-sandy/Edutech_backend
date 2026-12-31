@@ -1,8 +1,8 @@
-// Live internships and jobs (collection liveJobs): collected every day from the openings list (job-feed.js), matched to the
+// Live internships and jobs (collection liveJobs): collected every Friday from the openings list (job-feed.js), matched to the
 // InGage courses by title (job-course-match.js) and stored. Internships and jobs only: openings that fit no
 // course, and apprenticeships, are not kept.
 //   refresh()         reads the list now and updates the database → { found, matched, added, closed }
-//   refreshIfDue()    the same, once a day (a failed try again after an hour); two servers never do it together
+//   refreshIfDue()    the same, once a week: from Friday 6:00 am India time (a failed try again after an hour); two servers never do it together
 //   start()           checks every 10 minutes (server.js)
 //   list('6,17')      what visitors see: open, not hidden, last date not passed; with course numbers, only those courses
 //   adminList(), setHidden()   Admin → Jobs & internships
@@ -14,7 +14,9 @@ import { toObjectId } from '../utils/ids.js';
 import { readFeed } from './job-feed.js';
 import { coursesFor } from './job-course-match.js';
 
-const NAME = 'liveJobsUpdate', DAY = 864e5, HOUR = 36e5, STALE = 30 * DAY, KEEP = 90 * DAY;
+const NAME = 'liveJobsUpdate', DAY = 864e5, HOUR = 36e5, WEEK = 7 * DAY, STALE = 30 * DAY, KEEP = 90 * DAY;
+const FIRST_FRIDAY = Date.UTC(1970, 0, 2, 0, 30); // Friday 6:00 am India time; every update day is whole weeks later
+export const lastFriday = (now) => new Date(FIRST_FRIDAY + Math.floor((+now - FIRST_FRIDAY) / WEEK) * WEEK);
 // visitors see the job only: pay and the apply link stay in the database (Admin can open the link)
 const PUBLIC = { _id: 0, jobKey: 1, jobType: 1, title: 1, companyName: 1, location: 1, cities: 1, experience: 1, courseNumbers: 1, lastDateText: 1, closesAt: 1, checkedAt: 1 };
 const FACTS = ['jobType', 'title', 'companyName', 'location', 'cities', 'payText', 'monthlyPay', 'experience', 'applyLink', 'sourceName', 'courseNumbers', 'lastDateText', 'closesAt', 'checkedAt'];
@@ -23,6 +25,7 @@ const openNow = (now) => ({ isOpen: true, jobType: { $in: LIVE_JOB_TYPES }, upda
 
 export function createLiveJobsService({ config, fetch: doFetch, log = console.log }) {
   const on = () => !!config.jobFeedUrl;
+  // value: the last try; lastUpdatedAt: the last update that worked
   const note = (set) => Counter.updateOne({ name: NAME }, { $set: set }, { upsert: true });
   let running = null;
 
@@ -49,7 +52,7 @@ export function createLiveJobsService({ config, fetch: doFetch, log = console.lo
         await note({ value: +now, lastUpdatedAt: now, foundCount: r.found, matchedCount: r.matched, addedCount: r.added, closedCount: r.closed, lastError: '' });
         return r;
       } catch (e) {
-        await note({ value: +now - DAY + HOUR, lastError: String((e && e.message) || e).slice(0, 300), lastErrorAt: now }).catch(() => {});
+        await note({ value: +now, lastError: String((e && e.message) || e).slice(0, 300), lastErrorAt: now }).catch(() => {});
         throw e;
       }
     })();
@@ -59,8 +62,8 @@ export function createLiveJobsService({ config, fetch: doFetch, log = console.lo
   async function refreshIfDue(now = new Date()) {
     if (!on()) return 'off';
     const last = await Counter.findOne({ name: NAME }).lean();
-    if (last && +now - last.value < DAY) return 'not-due';
-    // claimed first: a server that stops half-way leaves it free again after a day
+    if (last && (+(last.lastUpdatedAt || 0) >= +lastFriday(now) || +now - last.value < HOUR)) return 'not-due';
+    // claimed first: a server that stops half-way leaves it free again after an hour
     if (last) { if (!(await Counter.updateOne({ name: NAME, value: last.value }, { $set: { value: +now } })).modifiedCount) return 'taken'; } else await note({ value: +now });
     await refresh(now);
     return 'done';

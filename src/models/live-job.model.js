@@ -1,5 +1,5 @@
 // LiveJob → collection "liveJobs": internships and fresher jobs of other companies that match an InGage
-// course. Collected automatically every day (services/live-jobs.service.js); Admin can only hide or show one.
+// course. Collected automatically every Friday (services/live-jobs.service.js); Admin can only hide or show one.
 // One flat document per opening. Roles at InGage itself are in jobOpenings.
 import mongoose from 'mongoose';
 import { opts, model } from './model-base.js';
