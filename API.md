@@ -28,7 +28,7 @@ React website / learning portal  ⇄  HTTP / REST  ⇄  routes → auth middlewa
 Code: `src/routes/<feature>.routes.js` · `src/middleware/` · `src/controllers/` · `src/services/` · `src/models/<name>.model.js`. Name mapping: STRUCTURE.md.
 
 Who: **anyone** = no sign-in needed · **user** = signed in · **owner** = only your own rows · **staff** = admin or mentor ·
-**coordinator** = Admin → Ambassadors only, without approving or pausing; **industry** = Admin → Jobs & internships only (collection `staffMembers`; Admin → Users → Add staff login, or `npm run make-admin -- email@domain admin`).
+**coordinator** = Admin → Ambassadors only, with their own code and members, no other ambassador; **industry** = Admin → Jobs & internships only (collection `staffMembers`; Admin → Users → Add staff login, or `npm run make-admin -- email@domain admin`).
 
 **Test every endpoint in Postman:** import `postman/InGage-API.postman_collection.json` and
 `postman/InGage-Local.postman_environment.json` (or `InGage-Live`), pick the environment, then **Run collection**
@@ -253,11 +253,10 @@ Signed out: 401. Not staff: 403. A wrong file type: 400. Larger than `MEDIA_UPLO
 
 | Method · path | What it gives |
 |---|---|
-| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors; also for a coordinator, all but the PATCH: theirs has `isMine`, their one code CA-XXXXXX, made at the first visit) |
+| `GET /api/admin/ambassadors` | `{ data: [{ id, ambassadorType, status, fullName, email, phone, college, department, referralCode, memberCount, isLearner … }] }`, newest first (Admin → Ambassadors). A coordinator gets only their own: one code CA-XXXXXX, made at the first visit, with `isMine` and `joined` (who joined, as in `/api/ambassador/members`); the routes below refuse them |
 | `PATCH /api/admin/ambassadors/:id` | `{ status: active\|paused, pageUrl }`; the first approval sends the ambassador an email |
 | `GET /api/admin/ambassadors/:id/members` | the same as `GET /api/ambassador/members` |
-| `GET /api/admin/ambassadors/:id/message?pageUrl=` | the welcome message with the ambassador's link → `{ data: { subject, text, html } }`; 409 while not active |
-| `POST /api/admin/ambassadors/:id/message` | `{ pageUrl }` emails that message (up to 3 an hour each) → `{ id, welcomeSentAt }`; 502 when the email could not be sent |
+| `GET /api/admin/ambassadors/:id/message?pageUrl=` | the welcome message with the ambassador's link, for WhatsApp → `{ data: { text } }`; 409 while not active |
 
 ## 7e. Student and Faculty Ambassadors (`/api/ambassador`)
 

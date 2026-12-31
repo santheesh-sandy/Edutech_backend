@@ -15,10 +15,9 @@ export function ambassadorRoutes(r, { services }) {
   r.get('/api/ambassador/me', A.me);
   r.get('/api/ambassador/members', A.members);                        // who joined with the link, and their progress
   r.get('/api/ambassador/referral/:code', A.referral);                // checkout: whose code it is
-  // Admin → Ambassadors (a coordinator: everything but approving and pausing)
+  // Admin → Ambassadors (a coordinator: only the list, which holds their own code and members and nobody else's)
   r.get('/api/admin/ambassadors', requireAmbassadorStaff, A.list);
   r.patch('/api/admin/ambassadors/:id', requireStaff, json, A.setStatus); // { status: active | paused, pageUrl }
-  r.get('/api/admin/ambassadors/:id/members', requireAmbassadorStaff, A.staffMembers);
-  r.get('/api/admin/ambassadors/:id/message', requireAmbassadorStaff, A.message);        // ?pageUrl= the welcome message, to read first
-  r.post('/api/admin/ambassadors/:id/message', requireAmbassadorStaff, json, A.sendMessage); // { pageUrl }: email it
+  r.get('/api/admin/ambassadors/:id/members', requireStaff, A.staffMembers);
+  r.get('/api/admin/ambassadors/:id/message', requireStaff, A.message);        // ?pageUrl= the welcome message for WhatsApp
 }

@@ -3,7 +3,7 @@
 //   requireUser  401 unless signed in
 //   requireStaff 403 unless the account is staff (admin or mentor)
 //   requireAdmin 403 unless it is an admin
-//   requireAmbassadorStaff   admin, mentor or coordinator (Admin → Ambassadors: list, members, message)
+//   requireAmbassadorStaff   admin, mentor or coordinator (Admin → Ambassadors; a coordinator gets their own code only)
 //   requireIndustryStaff     admin, mentor or industry (Admin → Jobs & internships)
 import { ApiError } from '../utils/api-error.js';
 

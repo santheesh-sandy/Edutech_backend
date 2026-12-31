@@ -241,7 +241,10 @@ export function createAmbassadorService({ config, auth, mailer }) {
     }
   }
   async function list(ctx) {
-    const mine = (await ctx.staffRole()) === 'coordinator' ? String((await ownCode(ctx))._id) : '';
+    if ((await ctx.staffRole()) === 'coordinator') { // other ambassadors are for admins only
+      const a = await ownCode(ctx), joined = await membersOf(a._id);
+      return [{ ...view(a), id: String(a._id), isMine: true, referralCode: a.referralCode, memberCount: joined.members.length, joined }];
+    }
     const [rows, counts, learners] = await Promise.all([
       Ambassador.find({}, { passwordHash: 0, resetTokenHash: 0, resetExpiresAt: 0 }).sort({ createdAt: -1 }).lean(),
       User.aggregate([{ $match: { referredBy: { $type: 'objectId' } } }, { $group: { _id: '$referredBy', n: { $sum: 1 } } }]),
@@ -249,7 +252,7 @@ export function createAmbassadorService({ config, auth, mailer }) {
     ]);
     const learning = new Set(learners.map((u) => u.email));
     const n = new Map(counts.map((c) => [String(c._id), c.n]));
-    return rows.filter((a) => !mine || a.ambassadorType !== 'coordinator' || String(a._id) === mine).map((a) => ({ ...view(a), id: String(a._id), isMine: String(a._id) === mine, referralCode: a.referralCode, lastSignInAt: a.lastSignInAt || null, welcomeSentAt: a.welcomeSentAt || null, memberCount: n.get(String(a._id)) || 0, isLearner: learning.has(a.email) }));
+    return rows.map((a) => ({ ...view(a), id: String(a._id), referralCode: a.referralCode, lastSignInAt: a.lastSignInAt || null, memberCount: n.get(String(a._id)) || 0, isLearner: learning.has(a.email) }));
   }
   async function find(id) {
     const a = toObjectId(id) && await Ambassador.findById(toObjectId(id)).lean();
@@ -268,26 +271,14 @@ export function createAmbassadorService({ config, auth, mailer }) {
     }
     return { id: String(a._id), status: b.status };
   }
-  // the welcome message of an approved ambassador: read it first (also for WhatsApp), then email it
-  async function messageOf(id, pageUrl) {
+  // the welcome message of an approved ambassador, for WhatsApp
+  async function message(id, pageUrl) {
     const a = await find(id);
     if (a.ambassadorType === 'coordinator') throw bad('This code belongs to the coordinator.', 'bad_request');
     if (a.status !== 'active') throw new ApiError(409, 'This ambassador is not active, so the link does not work yet.', 'not_active');
-    return { a, m: ambassadorMessage({ company: config.siteName, origin: new URL(auth.safeRedirect(pageUrl)).origin, ambassadorType: a.ambassadorType, referralCode: a.referralCode }) };
-  }
-  const message = async (id, pageUrl) => (await messageOf(id, pageUrl)).m;
-  async function sendMessage(id, pageUrl) {
-    const { a, m } = await messageOf(id, pageUrl);
-    await allow('ambwelcome:' + a._id, 3, 3600);
-    try { await mailer.send({ to: a.email, ...m }); } catch (e) {
-      console.error('ambassador welcome email failed:', e.message);
-      throw new ApiError(502, 'The email could not be sent. Please try again later.', 'email_not_sent');
-    }
-    const welcomeSentAt = now();
-    await Ambassador.updateOne({ _id: a._id }, { $set: { welcomeSentAt } });
-    return { id: String(a._id), welcomeSentAt };
+    return ambassadorMessage({ company: config.siteName, origin: new URL(auth.safeRedirect(pageUrl)).origin, ambassadorType: a.ambassadorType, referralCode: a.referralCode });
   }
   const membersForStaff = async (id) => membersOf((await find(id))._id);
 
-  return { join, login, google, learner, current, referral, view, forgot, resetPassword, myMembers, list, setStatus, message, sendMessage, membersForStaff };
+  return { join, login, google, learner, current, referral, view, forgot, resetPassword, myMembers, list, setStatus, message, membersForStaff };
 }

@@ -1,5 +1,5 @@
 // StaffMember → collection "staffMembers": admins, mentors, and two logins that open one Admin page only:
-// coordinator → Ambassadors (messages, no approving), industry → Jobs & internships.
+// coordinator → Ambassadors (their own code and members), industry → Jobs & internships.
 import mongoose from 'mongoose';
 import { opts, model, ObjectId } from './model-base.js';
 

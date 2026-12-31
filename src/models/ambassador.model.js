@@ -24,7 +24,6 @@ const ambassadorSchema = new mongoose.Schema({
   resetTokenHash: String,         // password reset link: works once, 24 hours
   resetExpiresAt: Date,
   lastSignInAt: Date,
-  welcomeSentAt: Date,            // the last welcome message (services/ambassador-message.js)
   approvedAt: Date,               // the first time it became active
   updatedBy: ObjectId,            // the staff account that changed the status last
   createdAt: Date,

@@ -50,33 +50,29 @@ test('a coordinator: Ambassadors only, everything else of Admin is refused by th
   assert.deepEqual([s.body.user.isStaff, s.body.user.role], [true, 'coordinator']);
   const a = await Ambassador.create({ ambassadorType: 'student', fullName: 'Nila', email: 'nila@example.test', phone: '9876543210', college: 'AU', department: 'CSE', status: 'pending', referralCode: 'SA-AAAAAA', createdAt: new Date() });
   const list = await call('GET', '/api/admin/ambassadors', null, c);
-  assert.equal(list.status, 200); assert.equal(list.body.data.length, 2, 'the student and their own code');
+  assert.equal(list.status, 200); assert.equal(list.body.data.length, 1, 'their own code, no other ambassador'); assert.doesNotMatch(JSON.stringify(list.body), /Nila|nila@|SA-AAAAAA/);
   // one code of their own, like a student ambassador
   const own = list.body.data.find((x) => x.isMine), seen = (await call('GET', '/api/admin/ambassadors', null, c)).body.data.filter((x) => x.isMine);
   assert.match(own.referralCode, /^CA-[A-Z0-9]{6}$/); assert.deepEqual([own.ambassadorType, own.status], ['coordinator', 'active']);
   assert.deepEqual(seen.map((x) => x.referralCode), [own.referralCode], 'the same one every time');
   await Promise.all([1, 2, 3].map(() => call('GET', '/api/admin/ambassadors', null, c))); assert.equal(await Ambassador.countDocuments({ ambassadorType: 'coordinator' }), 1);
   await fetch(base + '/auth/v1/signup', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'ig_ref=' + own.referralCode }, body: JSON.stringify({ email: 'joined@example.test', password: PW, details: { fullName: 'Joined One' } }) });
-  assert.deepEqual((await call('GET', '/api/admin/ambassadors/' + own.id + '/members', null, c)).body.data.members.map((x) => x.fullName), ['Joined One'], 'who joined with the code');
-  assert.equal((await call('GET', '/api/admin/ambassadors/' + own.id + '/message', null, c)).status, 400);
+  assert.deepEqual((await call('GET', '/api/admin/ambassadors', null, c)).body.data[0].joined.members.map((x) => x.fullName), ['Joined One'], 'who joined with the code');
+  assert.equal((await call('GET', '/api/admin/ambassadors/' + own.id + '/message', null, boss)).status, 400);
   assert.equal((await call('POST', '/api/ambassador/join', { ambassadorType: 'coordinator', fullName: 'Xx Yy', email: 'x@example.test', phone: '9876543210', college: 'AU', department: 'CSE', password: PW })).status, 400, 'nobody joins as a coordinator');
   const msg = '/api/admin/ambassadors/' + a._id + '/message';
-  assert.equal((await call('GET', msg, null, c)).status, 409, 'no message before approval: the link does not work yet');
+  for (const [m, p, b] of [['GET', msg], ['GET', '/api/admin/ambassadors/' + a._id + '/members']]) assert.equal((await call(m, p, b, c)).status, 403, 'other ambassadors are for admins: ' + m + ' ' + p);
+  assert.equal((await call('GET', msg, null, boss)).status, 409, 'no message before approval: the link does not work yet');
   for (const status of ['active', 'paused']) assert.equal((await call('PATCH', '/api/admin/ambassadors/' + a._id, { status }, c)).status, 403, 'a coordinator does not ' + status);
   assert.equal((await Ambassador.findById(a._id).lean()).status, 'pending');
   assert.equal((await call('PATCH', '/api/admin/ambassadors/' + a._id, { status: 'active' }, boss)).status, 200);
-  const m = (await call('GET', msg + '?pageUrl=' + encodeURIComponent('https://site.test/courses'), null, c)).body.data;
+  const m = (await call('GET', msg + '?pageUrl=' + encodeURIComponent('https://site.test/courses'), null, boss)).body.data;
   assert.match(m.text, /happy to have you as a Student Ambassador of InGage EduTech!/); assert.ok(m.text.includes('https://site.test/courses?ref=SA-AAAAAA'));
-  for (const t of [m.text, m.html]) { assert.match(t, /7\.5%/); assert.match(t, /Team InGage EduTech/); assert.doesNotMatch(t, /Nila|coord/i, 'no name of a person'); }
-  mails.length = 0;
-  const sent = await call('POST', msg, { pageUrl: 'https://evil.test/x' }, c);
-  assert.equal(sent.status, 200); assert.equal(mails[0].to, 'nila@example.test'); assert.ok(mails[0].text.includes('https://site.test/courses?ref=SA-AAAAAA'), 'only our own site in the link');
-  assert.ok((await call('GET', '/api/admin/ambassadors', null, c)).body.data.find((x) => !x.isMine).welcomeSentAt);
-  mailFails = true; assert.equal((await call('POST', msg, {}, c)).status, 502); mailFails = false;
-  await call('POST', msg, {}, c); assert.equal((await call('POST', msg, {}, c)).status, 429, 'not again and again');
+  assert.match(m.text, /7\.5%/); assert.match(m.text, /Team InGage EduTech/); assert.doesNotMatch(m.text, /Nila|coord/i, 'no name of a person');
+  assert.ok((await call('GET', msg + '?pageUrl=' + encodeURIComponent('https://evil.test/x'), null, boss)).body.data.text.includes('https://site.test/courses?ref=SA-AAAAAA'), 'only our own site in the link');
   await Ambassador.updateOne({ _id: a._id }, { $set: { ambassadorType: 'faculty' } });
-  const f = (await call('GET', msg, null, c)).body.data; assert.match(f.text, /Faculty Ambassador/); assert.doesNotMatch(f.text, /7\.5%/, 'the benefits are for students');
-  assert.equal((await call('GET', '/api/admin/ambassadors/' + a._id + '/members', null, c)).status, 200);
+  const f = (await call('GET', msg, null, boss)).body.data; assert.match(f.text, /Faculty Ambassador/); assert.doesNotMatch(f.text, /7\.5%/, 'the benefits are for students');
+  assert.equal((await call('GET', '/api/admin/ambassadors/' + a._id + '/members', null, boss)).status, 200);
   for (const [m, p, b] of [['GET', '/rest/v1/staff-dashboard'], ['GET', '/rest/v1/login-accounts'], ['DELETE', '/rest/v1/login-accounts', { emails: ['second@example.test'] }], ['GET', '/api/admin/payment-errors'], ['GET', '/api/admin/new-forms'],
     ['GET', '/api/admin/learner-detail?email=second@example.test'], ['GET', '/api/admin/packages'], ['GET', '/api/admin/skills-packages'], ['GET', '/api/admin/live-jobs'], ['POST', '/api/admin/live-jobs', {}], ['GET', '/api/admin/website/courses'], ['GET', '/api/admin/media'],
     ['POST', '/api/admin/staff', { email: 'more@example.test', fullName: 'M', role: 'admin', password: PW }], ['DELETE', '/api/admin/staff/' + a._id]]) assert.equal((await call(m, p, b, c)).status, 403, m + ' ' + p);

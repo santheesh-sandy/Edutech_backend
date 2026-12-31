@@ -26,7 +26,6 @@ export function ambassadorController({ ambassadors: S }) {
     list: h(async (req, res) => res.json({ data: await S.list(req.ctx) })),
     setStatus: h(async (req, res) => res.json({ data: await S.setStatus(req.ctx, req.params.id, req.body) })),
     message: h(async (req, res) => res.json({ data: await S.message(req.params.id, req.query.pageUrl) })),
-    sendMessage: h(async (req, res) => res.json({ data: await S.sendMessage(req.params.id, (req.body || {}).pageUrl) })),
     staffMembers: h(async (req, res) => res.json({ data: await S.membersForStaff(req.params.id) })),
   };
 }
