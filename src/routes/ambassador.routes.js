@@ -8,7 +8,7 @@ export function ambassadorRoutes(r, { services }) {
   r.post('/api/ambassador/join', json, A.join);                       // { ambassadorType, fullName, email, phone, college, department, password | joinToken }
   r.post('/api/ambassador/login', json, A.login);                     // { ambassadorType, email, password }
   r.post('/api/ambassador/google-login', json, A.google);             // { ambassadorType, accessToken } → logged in, or { join } for the form
-  r.post('/api/ambassador/learner-login', requireUser, json, A.learner); // { ambassadorType }, with the learner login of this browser → the same answers
+  r.post('/api/ambassador/learner-login', requireUser, json, A.learner); // the student dashboard: {} or, to connect an account once, { email, password } → the same answers
   r.post('/api/ambassador/logout', A.logout);
   r.post('/api/ambassador/forgot-password', json, A.forgot);          // { email, pageUrl }
   r.post('/api/ambassador/reset-password', json, A.resetPassword);    // { token, password }

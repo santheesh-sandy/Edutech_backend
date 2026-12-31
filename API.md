@@ -262,7 +262,7 @@ They log in with a password, with Google, or with the learner account they alrea
 | `POST /api/ambassador/join` | `{ ambassadorType: student\|faculty, fullName, email, phone, college, department, password }` → 201, logged in with `status: pending`; 409 when the email has an ambassador account |
 | `POST /api/ambassador/login` | `{ email, password, ambassadorType }`; 403 `other_type` on the other kind's page |
 | `POST /api/ambassador/google-login` | `{ accessToken, ambassadorType }` from Google's popup → logged in; no account yet: `{ data: { join: { email, fullName, joinToken } } }`, and `join` takes `joinToken` (1 hour) in place of `email` and `password` |
-| `POST /api/ambassador/learner-login` | `{ ambassadorType }` with the learner login → the same answers (`join` also has `phone` and `college`); 403 `email_not_proven` when the email has an ambassador account and the learner never confirmed it |
+| `POST /api/ambassador/learner-login` | with the learner login (student dashboard → Ambassador): `{}`, or `{ email, password }` of an ambassador account to connect it to this learner once → the same answers (`join` also has `phone` and `college`); 403 `email_not_proven` when the email has an ambassador account and the learner never confirmed it |
 | `POST /api/ambassador/logout` | ends the login in this browser |
 | `GET /api/ambassador/me` | the ambassador; `referralCode` only while `active`; 401 when signed out |
 | `GET /api/ambassador/members` | `{ totals: { members, learning, completed, averageProgress }, members: [{ fullName, joinedOn, lastSignInAt, status, progressPercent, courses: [{ courseTitle, progressPercent, isCompleted }] }] }`; no email, phone or payment; 403 `not_active` |

@@ -231,6 +231,36 @@ test('a learner becomes an ambassador with the login they have, and logs in with
   assert.equal(await Ambassador.countDocuments({ email: 'zoya@example.test' }), 1);
 });
 
+test('student dashboard: the learner login shows the ambassador account, and connects one with another email once', async () => {
+  const login = async (email) => (await call('POST', '/auth/v1/login', { email, password: PW })).cookie;
+  const open = (cookie, body = {}) => call('POST', amb('learner-login'), body, cookie);
+  const badge = async (cookie) => (await call('GET', '/rest/v1/learner-dashboard', null, cookie)).body.data.ambassador;
+  await call('POST', amb('join'), { ...nila, email: 'mani.college@example.test', fullName: 'Mani' });
+  const u = await learner('mani@example.test'), mani = await login('mani@example.test');
+  assert.equal(await badge(mani), null, 'not an ambassador');
+  assert.ok((await open(mani)).body.data.join, 'no account with this email');
+  const wrong = await open(mani, { email: 'mani.college@example.test', password: 'Wrong1234' });
+  assert.equal(wrong.body.code, 'invalid_credentials'); assert.equal(wrong.cookie, '');
+  assert.equal((await open(mani, { email: 'mani.college@example.test', password: { $ne: 1 } })).status, 400);
+  assert.equal(await badge(mani), null);
+  const ok = await open(mani, { email: 'Mani.College@example.test', password: PW });
+  assert.equal(ok.body.data.fullName, 'Mani'); assert.match(ok.cookie, /^ig_amb=/);
+  assert.deepEqual(await badge(mani), { ambassadorType: 'student', status: 'pending' });
+  assert.equal((await open(mani)).body.data.email, 'mani.college@example.test', 'the student login is enough from now on');
+  assert.equal((await call('POST', amb('login'), { email: 'mani.college@example.test', password: PW })).status, 200, 'its own login still works');
+  // the code of the connected account is their own, although the email is another
+  await Ambassador.updateOne({ learnerUserId: u._id }, { $set: { status: 'active' } });
+  const { referralCode } = await Ambassador.findOne({ learnerUserId: u._id }).lean();
+  assert.equal((await call('GET', amb('referral/') + referralCode, null, mani)).body.code, 'own_referral');
+  // the same email, not confirmed: the password connects it
+  await call('POST', amb('join'), { ...nila, email: 'ravi@example.test' });
+  const r = await learner('ravi@example.test'), ravi = await login('ravi@example.test');
+  await User.updateOne({ _id: r._id }, { $set: { emailVerifiedAt: null } });
+  assert.equal((await open(ravi)).body.code, 'email_not_proven');
+  assert.equal((await open(ravi, { email: 'ravi@example.test', password: PW })).status, 200);
+  assert.equal((await open(ravi)).status, 200);
+});
+
 test('too many wrong passwords are stopped', async () => {
   let last; for (let i = 0; i < 12; i++) last = await call('POST', amb('login'), { email: 'guess@example.test', password: 'Wrong1234' });
   assert.equal(last.status, 429);

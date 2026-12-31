@@ -1,6 +1,6 @@
 // Student and Faculty Ambassadors: join, their own login, the members who signed up with their link and how far each one
 // has learned; for staff: the list, and approving or pausing. Login: email + password, Google, or the learner account they have already;
-// it is a signed cookie of its own (utils/cookies.js AMBASSADOR), so learning and the ambassador page can be open side by side.
+// it is a signed cookie of its own (utils/cookies.js AMBASSADOR). A learner opens it inside the student dashboard, with no second login.
 import jwt from 'jsonwebtoken';
 import { randomBytes, randomInt } from 'node:crypto';
 import { Ambassador, AMBASSADOR_TYPES, AMBASSADOR_STATUSES, User, LearnerProfile, LearnerEnrollment, OnlinePayment } from '../models/index.js';
@@ -20,6 +20,14 @@ const bad = (message, code = 'invalid_fields') => new ApiError(400, message, cod
 const view = (a) => ({ ambassadorType: a.ambassadorType, status: a.status, fullName: a.fullName, email: a.email, phone: a.phone, college: a.college,
   department: a.department || '', referralCode: a.status === 'active' ? a.referralCode : null, createdAt: a.createdAt });
 
+// the ambassador account of a learner: the one linked to the login, else the one with the same email
+export const ambassadorOf = async (userId, email) => (await Ambassador.findOne({ learnerUserId: toObjectId(userId) }).lean()) || (await Ambassador.findOne({ email: normEmail(email) }).lean());
+// for the student dashboard's menu (data.service learnerDashboard): null when the learner is not an ambassador
+export async function ambassadorBadge({ uid, email }) {
+  const a = await ambassadorOf(uid, email);
+  return a ? { ambassadorType: a.ambassadorType, status: a.status } : null;
+}
+
 // the ambassador a referral code belongs to, while active (auth.service saves it on the new account)
 export async function referrerOf(code) {
   const c = String(code || '').trim().toUpperCase();
@@ -32,8 +40,8 @@ export async function referrerOf(code) {
 export async function referralFor(code, { uid, email } = {}) {
   const id = await referrerOf(code);
   if (!id) throw new ApiError(400, 'This referral code is not valid.', 'invalid_referral');
-  const a = await Ambassador.findById(id, { fullName: 1, ambassadorType: 1, referralCode: 1, email: 1 }).lean();
-  if (a.email === normEmail(email)) throw new ApiError(400, 'You cannot use your own referral code.', 'own_referral');
+  const a = await Ambassador.findById(id, { fullName: 1, ambassadorType: 1, referralCode: 1, email: 1, learnerUserId: 1 }).lean();
+  if (a.email === normEmail(email) || (uid && String(a.learnerUserId) === String(uid))) throw new ApiError(400, 'You cannot use your own referral code.', 'own_referral');
   const u = toObjectId(uid) && await User.findById(toObjectId(uid), { referredBy: 1 }).lean();
   if (u && u.referredBy && String(u.referredBy) !== String(id)) throw new ApiError(400, 'Your account is already linked to another ambassador. Please remove the referral code.', 'already_referred');
   return a;
@@ -97,13 +105,18 @@ export function createAmbassadorService({ config, auth, mailer }) {
     return signIn(a);
   }
 
-  async function login(b = {}, ip) {
+  // the account of an email and its password
+  async function byPassword(b, ip) {
     const email = normEmail(b.email);
     await allow('amblogin:' + email, 10, 300);
     await allow('ambloginip:' + (ip || ''), 60, 300);
     const a = await Ambassador.findOne({ email }).lean();
     if (a && !a.passwordHash) throw bad('This account has no password. Please continue with Google or your learner login, or use "Forgot password?" to set one.', 'no_password');
     if (!a || !(await passwordMatches(b.password, a.passwordHash))) throw bad('The email or password is not right.', 'invalid_credentials');
+    return a;
+  }
+  async function login(b = {}, ip) {
+    const a = await byPassword(b, ip);
     checkType(a, b.ambassadorType);
     return signIn(a);
   }
@@ -126,19 +139,24 @@ export function createAmbassadorService({ config, auth, mailer }) {
     return Ambassador.findOneAndUpdate({ _id: a._id }, { $set: { [via]: id, emailVerifiedAt: a.emailVerifiedAt || now(), updatedAt: now() }, ...(a.emailVerifiedAt ? {} : { $unset: before }) }, { returnDocument: 'after' }).lean();
   }
 
-  // a learner who is logged in: no second login. The same answers as google()
-  async function learner(ctx, b = {}) {
+  // a learner who is logged in: no second login. The same answers as google(). An ambassador account made with another
+  // email, or before the email was proven, is connected once with its email and password; after that the learner login opens it.
+  async function learner(ctx, b = {}, ip) {
     const u = await User.findById(toObjectId(ctx.uid), { email: 1, fullName: 1, phone: 1, emailVerifiedAt: 1 }).lean();
     if (!u) throw new ApiError(401, 'Please log in', 'no_session');
-    const a = (await Ambassador.findOne({ learnerUserId: u._id }).lean()) || (await Ambassador.findOne({ email: u.email }).lean());
+    const a = await ambassadorOf(u._id, u.email), linked = a && String(a.learnerUserId) === String(u._id);
+    if (b.password && !linked) {
+      const mine = await byPassword(b, ip);
+      return signIn(await Ambassador.findOneAndUpdate({ _id: mine._id }, { $set: { learnerUserId: u._id, updatedAt: now() } }, { returnDocument: 'after' }).lean());
+    }
     if (!a) {
       const p = (await LearnerProfile.findOne({ userId: u._id }, { fullName: 1, phone: 1, college: 1 }).lean()) || {};
       return joinForm('learnerUserId', u._id, !!u.emailVerifiedAt, { email: u.email, fullName: p.fullName || u.fullName || '', phone: p.phone || u.phone || '', college: p.college || '' });
     }
     checkType(a, b.ambassadorType);
-    if (String(a.learnerUserId) === String(u._id)) return signIn(a);
+    if (linked) return signIn(a);
     // same email, but nobody has shown yet that it belongs to this learner
-    if (!u.emailVerifiedAt) throw new ApiError(403, 'Your email already has an ambassador account. Please log in with its password or with Google.', 'email_not_proven');
+    if (!u.emailVerifiedAt) throw new ApiError(403, 'Your email already has an ambassador account. Please enter its password once to connect it.', 'email_not_proven');
     return signIn(await link(a, 'learnerUserId', u._id));
   }
 

@@ -18,6 +18,7 @@ import { guardEnrollments } from './enrollment-guard.js';
 import { guardProgress } from './progress-guard.js';
 import { createCoursePurge } from './course-purge.js';
 import { eraseAccounts } from './account-erase.js';
+import { ambassadorBadge } from './ambassador.service.js';
 import { openWaitingRegistrations, billingOf } from './registration-access.js';
 
 // per table: the fields of a GET answer (unless ?fields= asks for fewer), the fields sent back after a change, the date
@@ -345,13 +346,14 @@ export function createDataService({ courses, s3 }) {
   async function learnerDashboard(ctx) {
     await openWaitingRegistrations(ctx); // a course paid on the Fee Payment form before this account was made
     const filters = [['userId', 'eq', ctx.uid]];
-    const [profile, progress, students] = await Promise.all([
+    const [profile, progress, students, ambassador] = await Promise.all([
       run('profiles', ctx, { filters, single: 'maybe',
         columns: 'fullName,phone,college,address,city,state,pinCode,currentSituation,careerGoal,hoursPerWeek,education,profilePhoto' }),
       run('learner_state', ctx, { filters, single: 'maybe', columns: 'enrollments,lmsData' }),
       run('student_records', ctx, { filters: [['email', 'eq', ctx.email]], columns: 'studentCode,fullName,courses,coursePayments,batchName,status', limit: 1 }),
+      ambassadorBadge(ctx),
     ]);
-    return { profile, progress, student: students[0] || null, payments: await programPayments(ctx, students[0]) };
+    return { profile, progress, student: students[0] || null, ambassador, payments: await programPayments(ctx, students[0]) };
   }
 
   // one paid order as Admin → Payments and the learner's Profile show it, with what its invoice needs
